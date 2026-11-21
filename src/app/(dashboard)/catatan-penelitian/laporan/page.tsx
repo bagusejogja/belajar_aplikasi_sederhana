@@ -330,7 +330,13 @@ export default function LaporanCatatanPenelitianPage() {
     setEditFormMode(isKasbon ? 'kasbon' : 'langsung');
     setEditTanggal(item.tanggal_transaksi);
     setEditKategori(item.kategori || 'Penelitian');
-    setEditNominal(String(item.nominal));
+    
+    // Nominal yang diedit: untuk Kasbon adalah nominal_kasbon (uang muka), untuk langsung adalah nominal
+    const initialNominal = isKasbon
+      ? Number(item.nominal_kasbon || item.nominal || 0)
+      : Number(item.nominal || 0);
+    setEditNominal(initialNominal > 0 ? String(initialNominal) : '');
+
     setEditUraian(item.uraian || '');
     setEditCatatan(item.catatan || '');
     setEditNamaPenerima(item.nama_penerima || '');
@@ -398,24 +404,6 @@ export default function LaporanCatatanPenelitianPage() {
 
       const isKasbon = editFormMode === 'kasbon';
       const numNominal = Number(editNominal);
-      const nominalFields: Record<string, number> = {};
-
-      if (isKasbon) {
-        if (editingItem.status_kasbon === 'Selesai') {
-          const awal = Number(editingItem.nominal_kasbon || numNominal);
-          nominalFields.nominal_realisasi = numNominal;
-          nominalFields.selisih_kasbon = awal - numNominal;
-        } else {
-          nominalFields.nominal_kasbon = numNominal;
-          nominalFields.nominal_realisasi = 0;
-          nominalFields.selisih_kasbon = numNominal;
-        }
-      } else {
-        nominalFields.nominal_realisasi = numNominal;
-        nominalFields.nominal_kasbon = 0;
-        nominalFields.selisih_kasbon = 0;
-      }
-
       const cleanLines = editLines
         .map(l => ({
           nama: l.nama.trim(),
@@ -424,6 +412,24 @@ export default function LaporanCatatanPenelitianPage() {
           harga: Number(l.harga) || 0,
         }))
         .filter(l => l.nama && l.qty > 0);
+      const linesTotal = cleanLines.reduce((s, l) => s + l.qty * l.harga, 0);
+
+      const nominalFields: Record<string, number> = {};
+
+      if (isKasbon) {
+        nominalFields.nominal_kasbon = numNominal;
+        const currentReal = Number(editingItem.nominal_realisasi || 0);
+        const finalRealisasi = linesTotal > 0 ? linesTotal : currentReal;
+        nominalFields.nominal_realisasi = finalRealisasi;
+        nominalFields.selisih_kasbon = numNominal - finalRealisasi;
+        nominalFields.nominal = (editingItem.status_kasbon === 'Selesai' && finalRealisasi > 0) ? finalRealisasi : numNominal;
+      } else {
+        const finalNominal = linesTotal > 0 ? linesTotal : numNominal;
+        nominalFields.nominal = finalNominal;
+        nominalFields.nominal_realisasi = finalNominal;
+        nominalFields.nominal_kasbon = 0;
+        nominalFields.selisih_kasbon = 0;
+      }
 
       const payload = {
         id: editingItem.id,
@@ -432,7 +438,6 @@ export default function LaporanCatatanPenelitianPage() {
         status_kasbon: isKasbon ? (editingItem.status_kasbon || 'Menunggu Nota') : 'Selesai',
         tanggal_transaksi: editTanggal,
         kategori: editKategori,
-        nominal: numNominal,
         nama_penerima: editNamaPenerima.trim() || null,
         toko: editToko.trim() || null,
         items: cleanLines,
@@ -1754,7 +1759,7 @@ export default function LaporanCatatanPenelitianPage() {
                     <DollarSign size={13} className={editFormMode === 'kasbon' ? 'text-amber-600' : 'text-emerald-600'} />
                     <span>
                       {editFormMode === 'kasbon' 
-                        ? (editingItem.status_kasbon === 'Selesai' ? 'Nominal Realisasi Belanja (Rp)' : 'Nominal Uang Kasbon (Uang Muka)')
+                        ? 'Nominal Uang Kasbon / Uang Muka (Rp)'
                         : 'Total Nominal Pengeluaran Riil (Rp)'}
                     </span>
                     <span className="text-rose-500">*</span>
@@ -1778,6 +1783,12 @@ export default function LaporanCatatanPenelitianPage() {
                     className="w-full text-xs font-bold text-gray-900 border border-gray-200 rounded-xl p-2.5 pl-10 bg-slate-50/50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all font-mono"
                   />
                 </div>
+                {editFormMode === 'kasbon' && editingItem && (
+                  <div className="text-[11px] text-gray-600 flex flex-wrap gap-4 pt-1 bg-amber-50/50 p-2 rounded-lg border border-amber-200/60 font-medium">
+                    <span>Realisasi Belanja Riil: <strong className="text-emerald-700 font-mono font-bold">{formatRupiah(totalEditLines > 0 ? totalEditLines : Number(editingItem.nominal_realisasi || 0))}</strong></span>
+                    <span>Sisa Kasbon: <strong className="text-indigo-700 font-mono font-bold">{formatRupiah(Number(editNominal || 0) - (totalEditLines > 0 ? totalEditLines : Number(editingItem.nominal_realisasi || 0)))}</strong></span>
+                  </div>
+                )}
               </div>
 
               {/* Baris 5: Uraian Kegiatan */}
