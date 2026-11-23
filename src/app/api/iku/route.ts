@@ -701,40 +701,48 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 8. Aksi Pindah IKU atau Lepas/Hapus
-    if (!id) {
+    // 8. Aksi Pindah IKU atau Lepas/Hapus (Mendukung Satuan dan Massal / Bulk)
+    const targetIds: number[] = Array.isArray(ids) 
+      ? ids.map(Number).filter(n => !isNaN(n)) 
+      : (id ? [Number(id)] : []);
+
+    if (targetIds.length === 0) {
       return NextResponse.json({ success: false, error: 'ID kegiatan wajib diisi' }, { status: 400 });
     }
 
     const data = loadIkuData();
     const allMappings = data?.mappings || [];
-    const targetItem = allMappings.find(item => item.id === Number(id));
+    const targetItems = allMappings.filter(item => targetIds.includes(item.id));
 
-    if (!targetItem) {
+    if (targetItems.length === 0) {
       return NextResponse.json({ success: false, error: 'Kegiatan tidak ditemukan' }, { status: 404 });
     }
 
-    if (action === 'remove' || action === 'hapus') {
-      targetItem.ref_iku = 'Belum Ada IKU';
-    } else if (action === 'move') {
-      targetItem.ref_iku = target_iku && target_iku.trim() ? target_iku.trim() : 'Belum Ada IKU';
-    }
+    const destinationIku = (action === 'remove' || action === 'hapus' || action === 'bulk_remove')
+      ? 'Belum Ada IKU'
+      : (target_iku && target_iku.trim() ? target_iku.trim() : 'Belum Ada IKU');
+
+    targetItems.forEach(item => {
+      item.ref_iku = destinationIku;
+    });
 
     // Sinkronisasi perpindahan ke Supabase app_iku_custom_kegiatan agar persisten di cloud
     try {
-      await supabase.from('app_iku_custom_kegiatan').upsert({
-        kegiatan_id: targetItem.id,
-        kegiatan_nama: targetItem.kegiatan_nama,
-        kegiatan_kode: targetItem.kegiatan_kode,
-        program_nama: targetItem.program_nama,
-        sasaran_nama: targetItem.sasaran_nama,
-        tujuan_nama: targetItem.tujuan_nama,
-        ref_iku: targetItem.ref_iku,
-        ref_tahun_iku: targetItem.ref_tahun_iku || 2026,
+      const upsertRows = targetItems.map(item => ({
+        kegiatan_id: item.id,
+        kegiatan_nama: item.kegiatan_nama,
+        kegiatan_kode: item.kegiatan_kode,
+        program_nama: item.program_nama,
+        sasaran_nama: item.sasaran_nama,
+        tujuan_nama: item.tujuan_nama,
+        ref_iku: item.ref_iku,
+        ref_tahun_iku: item.ref_tahun_iku || 2026,
         updated_at: new Date().toISOString()
-      }, { onConflict: 'kegiatan_id' });
+      }));
+
+      await supabase.from('app_iku_custom_kegiatan').upsert(upsertRows, { onConflict: 'kegiatan_id' });
     } catch (err) {
-      console.warn('Gagal sinkron move ke Supabase:', err);
+      console.warn('Gagal sinkron move/remove ke Supabase:', err);
     }
 
     // Simpan perubahan ke memory & file
@@ -742,10 +750,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: action === 'remove' 
-        ? 'Kegiatan berhasil dipindahkan ke daftar Belum Ada IKU' 
-        : `Kegiatan berhasil dipindahkan ke ${targetItem.ref_iku}`,
-      data: targetItem
+      message: (action === 'remove' || action === 'hapus' || action === 'bulk_remove')
+        ? `${targetItems.length} kegiatan berhasil dilepas ke daftar Belum Ada IKU` 
+        : `${targetItems.length} kegiatan berhasil dipindahkan ke ${destinationIku}`,
+      count: targetItems.length,
+      ids: targetIds
     });
   } catch (error: any) {
     console.error('API IKU POST error:', error);

@@ -152,6 +152,48 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
   const [moveSearchText, setMoveSearchText] = useState<string>('');
   const movePopoverRef = useRef<HTMLDivElement>(null);
 
+  // Fasilitas Checkbox Multi-Select untuk Lepas IKU / Pindah Massal
+  const [selectedItemIds, setSelectedItemIds] = useState<Record<number, boolean>>({});
+  const [isBulkProcessing, setIsBulkProcessing] = useState<boolean>(false);
+  const [isBulkMovePopoverOpen, setIsBulkMovePopoverOpen] = useState<boolean>(false);
+  const [bulkMoveSearchText, setBulkMoveSearchText] = useState<string>('');
+  const bulkMovePopoverRef = useRef<HTMLDivElement>(null);
+
+  const selectedCount = useMemo(() => {
+    return Object.values(selectedItemIds).filter(Boolean).length;
+  }, [selectedItemIds]);
+
+  const selectedIdList = useMemo(() => {
+    return Object.keys(selectedItemIds)
+      .map(Number)
+      .filter(id => !!selectedItemIds[id]);
+  }, [selectedItemIds]);
+
+  const toggleSelectItem = (id: number) => {
+    setSelectedItemIds(prev => {
+      const next = { ...prev };
+      if (next[id]) delete next[id];
+      else next[id] = true;
+      return next;
+    });
+  };
+
+  const toggleSelectAllInItems = (items: IkuItem[], checkAll: boolean) => {
+    setSelectedItemIds(prev => {
+      const next = { ...prev };
+      items.forEach(it => {
+        if (checkAll) next[it.id] = true;
+        else delete next[it.id];
+      });
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedItemIds({});
+    setIsBulkMovePopoverOpen(false);
+  };
+
   // Kunci / Penanda IKU Sudah Dipetakan (Persisten Global via Supabase & Caching LocalStorage)
   const [lockedItemIds, setLockedItemIds] = useState<Record<number, boolean>>({});
 
@@ -426,13 +468,18 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       if (movePopoverRef.current && !movePopoverRef.current.contains(event.target as Node)) {
         setActiveMoveItemId(null);
       }
+      if (bulkMovePopoverRef.current && !bulkMovePopoverRef.current.contains(event.target as Node)) {
+        setIsBulkMovePopoverOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const fetchIkuData = async () => {
-    setLoading(true);
+  const fetchIkuData = async (options?: { silent?: boolean; preserveExpanded?: boolean }) => {
+    if (!options?.silent) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams({
         tahun: selectedTahun,
@@ -460,13 +507,17 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
           } catch (e) {}
         }
 
-        // POIN 2: Default tertutup semua saja saat fetch data
-        setExpandedGroups({});
+        // Hanya tutup grup accordion jika fetch awal / tidak preserve
+        if (!options?.preserveExpanded) {
+          setExpandedGroups({});
+        }
       }
     } catch (err) {
       console.error('Error fetching IKU data:', err);
     } finally {
-      setLoading(false);
+      if (!options?.silent) {
+        setLoading(false);
+      }
     }
   };
 
@@ -524,10 +575,63 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
     setExpandedGroups({});
   };
 
-  // POIN 3 & 4: Fungsi Memindahkan IKU
+  // Helper in-place optimistic update: pindahkan item antar grup di memori layar secara instan
+  const moveItemsInLocalState = (targetIds: number[], destinationIku: string) => {
+    setGroups(prevGroups => {
+      const movedItems: IkuItem[] = [];
+      const updatedGroups = prevGroups.map(group => {
+        const remainingItems = group.items.filter(it => {
+          if (targetIds.includes(it.id)) {
+            movedItems.push({ ...it, ref_iku: destinationIku });
+            return false;
+          }
+          return true;
+        });
+        return {
+          ...group,
+          items: remainingItems,
+          count: remainingItems.length
+        };
+      });
+
+      if (movedItems.length === 0) return prevGroups;
+
+      let targetGroupFound = false;
+      const nextGroups = updatedGroups.map(group => {
+        if (group.ref_iku === destinationIku) {
+          targetGroupFound = true;
+          const merged = [...group.items, ...movedItems];
+          return {
+            ...group,
+            items: merged,
+            count: merged.length
+          };
+        }
+        return group;
+      });
+
+      if (!targetGroupFound) {
+        nextGroups.push({
+          ref_iku: destinationIku,
+          ref_tahun_iku: Number(selectedTahun) || 2026,
+          count: movedItems.length,
+          items: movedItems
+        });
+      }
+
+      return nextGroups;
+    });
+  };
+
+  // POIN 3 & 4: Fungsi Memindahkan IKU (In-place tanpa reload layar)
   const handleMoveIku = async (itemId: number, newRefIku: string) => {
     setIsUpdatingId(itemId);
     setActiveMoveItemId(null);
+
+    // Optimistic Update instan di layar
+    moveItemsInLocalState([itemId], newRefIku);
+    showToast(`Kegiatan berhasil dipindahkan ke: "${newRefIku}"`, 'success');
+
     try {
       const res = await fetch('/api/iku', {
         method: 'POST',
@@ -539,26 +643,33 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         })
       });
       const json = await res.json();
-      if (json.success) {
-        showToast(`Kegiatan berhasil dipindahkan ke: "${newRefIku}"`, 'success');
-        await fetchIkuData();
+      if (!json.success) {
+        showToast(json.error || 'Gagal memindahkan kegiatan di server', 'error');
+        await fetchIkuData({ silent: true, preserveExpanded: true });
       } else {
-        showToast(json.error || 'Gagal memindahkan kegiatan', 'error');
+        await fetchIkuData({ silent: true, preserveExpanded: true });
       }
     } catch (err: any) {
       console.error(err);
       showToast('Koneksi gagal: ' + err.message, 'error');
+      await fetchIkuData({ silent: true, preserveExpanded: true });
     } finally {
       setIsUpdatingId(null);
     }
   };
 
-  // POIN 5: Melepas IKU (Hapus) -> tertampung di Belum Ada IKU
+  // POIN 5: Melepas IKU (Hapus) -> In-Place Instan Tanpa Refresh Halaman
   const handleRemoveIku = async (item: IkuItem) => {
     if (!confirm(`Lepas kegiatan "${item.kegiatan_nama}" dari ${item.ref_iku}?\nKegiatan ini akan otomatis tertampung di grup "Belum Ada IKU".`)) {
       return;
     }
     setIsUpdatingId(item.id);
+
+    // 1. Optimistic Update Instan di Layar
+    moveItemsInLocalState([item.id], 'Belum Ada IKU');
+    showToast(`Kegiatan "${item.kegiatan_kode}" berhasil dilepas ke tampungan "Belum Ada IKU".`, 'info');
+
+    // 2. Kirim update ke API di background tanpa reload halaman penuh
     try {
       const res = await fetch('/api/iku', {
         method: 'POST',
@@ -569,17 +680,115 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         })
       });
       const json = await res.json();
-      if (json.success) {
-        showToast(`Kegiatan "${item.kegiatan_kode}" berhasil dilepas dan kini tersimpan di tabel "Belum Ada IKU".`, 'info');
-        await fetchIkuData();
+      if (!json.success) {
+        showToast(json.error || 'Gagal melepaskan IKU di server', 'error');
+        await fetchIkuData({ silent: true, preserveExpanded: true });
       } else {
-        showToast(json.error || 'Gagal melepaskan IKU', 'error');
+        // Silent sync di background (tanpa layar loading dan tanpa menutup accordion)
+        await fetchIkuData({ silent: true, preserveExpanded: true });
       }
     } catch (err: any) {
       console.error(err);
       showToast('Koneksi gagal: ' + err.message, 'error');
+      await fetchIkuData({ silent: true, preserveExpanded: true });
     } finally {
       setIsUpdatingId(null);
+    }
+  };
+
+  // Aksi Massal: Melepas Banyak IKU Sekaligus via Checkbox
+  const handleBulkRemoveIku = async (specificGroupRef?: string) => {
+    let idsToRemove = selectedIdList;
+    if (specificGroupRef) {
+      const group = groups.find(g => g.ref_iku === specificGroupRef);
+      if (group) {
+        const groupIds = new Set(group.items.map(it => it.id));
+        idsToRemove = idsToRemove.filter(id => groupIds.has(id));
+      }
+    }
+
+    if (idsToRemove.length === 0) {
+      showToast('Pilih minimal satu kegiatan dengan mencentang checkbox untuk dilepas.', 'info');
+      return;
+    }
+
+    if (!confirm(`Lepas ${idsToRemove.length} kegiatan terpilih dari IKU?\nSemua kegiatan ini akan otomatis tertampung di grup "Belum Ada IKU".`)) {
+      return;
+    }
+
+    setIsBulkProcessing(true);
+
+    // 1. Optimistic Update instan di layar
+    moveItemsInLocalState(idsToRemove, 'Belum Ada IKU');
+    setSelectedItemIds(prev => {
+      const next = { ...prev };
+      idsToRemove.forEach(id => delete next[id]);
+      return next;
+    });
+    showToast(`${idsToRemove.length} kegiatan berhasil dilepas ke tampungan "Belum Ada IKU".`, 'info');
+
+    // 2. Request ke API
+    try {
+      const res = await fetch('/api/iku', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'bulk_remove',
+          ids: idsToRemove
+        })
+      });
+      const json = await res.json();
+      if (!json.success) {
+        showToast(json.error || 'Gagal melepas kegiatan terpilih', 'error');
+      }
+      await fetchIkuData({ silent: true, preserveExpanded: true });
+    } catch (err: any) {
+      console.error(err);
+      showToast('Koneksi gagal: ' + err.message, 'error');
+      await fetchIkuData({ silent: true, preserveExpanded: true });
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
+  // Aksi Massal: Memindahkan Banyak IKU Sekaligus via Checkbox
+  const handleBulkMoveIku = async (targetIku: string) => {
+    const idsToMove = selectedIdList;
+    if (idsToMove.length === 0) {
+      showToast('Pilih minimal satu kegiatan untuk dipindahkan.', 'info');
+      return;
+    }
+
+    setIsBulkProcessing(true);
+    setIsBulkMovePopoverOpen(false);
+
+    // 1. Optimistic Update
+    moveItemsInLocalState(idsToMove, targetIku);
+    clearSelection();
+    showToast(`${idsToMove.length} kegiatan berhasil dipindahkan ke "${targetIku}".`, 'success');
+
+    // 2. Request ke API
+    try {
+      const res = await fetch('/api/iku', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'bulk_move',
+          ids: idsToMove,
+          target_iku: targetIku
+        })
+      });
+      const json = await res.json();
+      if (!json.success) {
+        showToast(json.error || 'Gagal memindahkan kegiatan terpilih', 'error');
+      }
+      await fetchIkuData({ silent: true, preserveExpanded: true });
+    } catch (err: any) {
+      console.error(err);
+      showToast('Koneksi gagal: ' + err.message, 'error');
+      await fetchIkuData({ silent: true, preserveExpanded: true });
+    } finally {
+      setIsBulkProcessing(false);
     }
   };
 
@@ -648,6 +857,16 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
     if (!q) return sorted;
     return sorted.filter(m => m.nama_ref_iku.toLowerCase().includes(q));
   }, [masters, moveSearchText]);
+
+  // Options untuk popover pindah massal via checkbox
+  const filteredBulkMoveMasters = useMemo(() => {
+    const q = bulkMoveSearchText.toLowerCase().trim();
+    const sorted = [...masters].sort((a, b) => 
+      a.nama_ref_iku.localeCompare(b.nama_ref_iku, undefined, { numeric: true, sensitivity: 'base' })
+    );
+    if (!q) return sorted;
+    return sorted.filter(m => m.nama_ref_iku.toLowerCase().includes(q));
+  }, [masters, bulkMoveSearchText]);
 
   // Ekspor Excel Multi-Sheet Per IKU (Sesuai Filter Aktif) dengan Desain Menarik & Profesional
   const handleExportExcelAll = async () => {
@@ -1736,13 +1955,74 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                               )}
                             </div>
 
+                            {/* Sub-header jika ada item dicentang di grup ini */}
+                            {(() => {
+                              const selectedInThisGroup = group.items.filter(it => !!selectedItemIds[it.id]).length;
+                              if (selectedInThisGroup === 0) return null;
+                              return (
+                                <div className="flex flex-wrap items-center justify-between gap-2 p-2 px-3 bg-blue-50 border border-blue-200 rounded-xl text-xs font-bold text-blue-900 animate-in fade-in">
+                                  <div className="flex items-center gap-2">
+                                    <CheckSquare size={14} className="text-blue-600" />
+                                    <span>{selectedInThisGroup} kegiatan dicentang di grup ini</span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    {group.ref_iku !== 'Belum Ada IKU' && (
+                                      <button
+                                        type="button"
+                                        disabled={isBulkProcessing}
+                                        onClick={() => handleBulkRemoveIku(group.ref_iku)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-lg text-xs font-bold shadow-2xs cursor-pointer disabled:opacity-50 transition-all"
+                                        title="Lepas semua kegiatan yang dicentang di grup ini ke 'Belum Ada IKU'"
+                                      >
+                                        <Trash2 size={12} />
+                                        <span>Lepas IKU Terpilih ({selectedInThisGroup})</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleSelectAllInItems(group.items, false)}
+                                      className="text-[11px] text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                                    >
+                                      Batal Centang
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })()}
+
                             <div className="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-2xs">
                               <table className="w-full text-left text-xs border-collapse">
                                 <thead>
                                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black text-[11px] uppercase tracking-wider">
-                                    {/* Kolom Kunci & No */}
-                                    <th className="py-3 px-3 text-center w-14 select-none">
-                                      <div className="flex flex-col items-center justify-center gap-0.5">
+                                    {/* Kolom Checkbox, Kunci & No */}
+                                    <th className="py-3 px-2 text-center w-24 select-none">
+                                      <div className="flex items-center justify-center gap-1.5">
+                                        {/* Checkbox Select All di Halaman Grup Ini */}
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const allSelected = paginatedItems.length > 0 && paginatedItems.every(it => !!selectedItemIds[it.id]);
+                                            toggleSelectAllInItems(paginatedItems, !allSelected);
+                                          }}
+                                          className={`p-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                                            paginatedItems.length > 0 && paginatedItems.every(it => !!selectedItemIds[it.id])
+                                              ? 'bg-blue-600 text-white border-blue-700 shadow-2xs hover:bg-blue-700'
+                                              : 'bg-white text-slate-400 border-slate-300 hover:text-blue-600 hover:border-blue-400'
+                                          }`}
+                                          title={
+                                            paginatedItems.length > 0 && paginatedItems.every(it => !!selectedItemIds[it.id])
+                                              ? "Batal pilih semua di halaman ini"
+                                              : "Pilih semua di halaman ini (untuk lepas / pindah massal)"
+                                          }
+                                        >
+                                          {paginatedItems.length > 0 && paginatedItems.every(it => !!selectedItemIds[it.id]) ? (
+                                            <CheckSquare size={14} className="stroke-[2.5]" />
+                                          ) : (
+                                            <Square size={14} className="stroke-[2]" />
+                                          )}
+                                        </button>
+
+                                        {/* Tombol Kunci Semua */}
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -1766,9 +2046,11 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                             <Unlock size={14} className="stroke-[2]" />
                                           )}
                                         </button>
-                                        <span className="text-[8px] font-black tracking-tighter text-slate-500 uppercase">
-                                          {paginatedItems.length > 0 && paginatedItems.every(it => !!lockedItemIds[it.id]) ? 'TERKUNCI' : 'SEMUA'}
-                                        </span>
+                                      </div>
+                                      <div className="flex items-center justify-center gap-1 text-[8px] font-black tracking-tighter text-slate-500 uppercase mt-0.5">
+                                        <span>PILIH</span>
+                                        <span>•</span>
+                                        <span>KUNCI</span>
                                       </div>
                                     </th>
 
@@ -1818,6 +2100,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                   {paginatedItems.map((it, itemIdx) => {
                                     const isUpdatingThis = isUpdatingId === it.id;
                                     const isLocked = !!lockedItemIds[it.id];
+                                    const isSelected = !!selectedItemIds[it.id];
                                     const isHierarchyOpen = !!expandedHierarchyIds[it.id];
                                     const itemNo = (currentInnerPage - 1) * innerPageSize + itemIdx + 1;
 
@@ -1825,37 +2108,69 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                       <tr 
                                         key={`${it.id}_${itemIdx}`} 
                                         className={`transition-colors ${
-                                          isLocked 
-                                            ? 'bg-emerald-50/90 hover:bg-emerald-100/70 border-l-4 border-l-emerald-600' 
-                                            : 'hover:bg-blue-50/30'
+                                          isSelected
+                                            ? 'bg-blue-50/90 hover:bg-blue-100/80 border-l-4 border-l-blue-600 ring-1 ring-blue-300/60'
+                                            : isLocked 
+                                              ? 'bg-emerald-50/90 hover:bg-emerald-100/70 border-l-4 border-l-emerald-600' 
+                                              : 'hover:bg-blue-50/30'
                                         }`}
                                       >
-                                        {/* Kolom Kunci & No */}
-                                        <td className="py-3.5 px-3 text-center align-top space-y-1.5 w-14">
-                                          <button
-                                            type="button"
-                                            onClick={() => toggleLockItem(it.id)}
-                                            className={`w-7 h-7 mx-auto rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
-                                              isLocked
-                                                ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs hover:bg-emerald-700 ring-2 ring-emerald-300/60'
-                                                : 'bg-white hover:bg-slate-100 text-slate-400 border-slate-300 hover:text-emerald-600 hover:border-emerald-400 shadow-2xs'
-                                            }`}
-                                            title={isLocked ? "IKU Sudah Dipetakan & Terkunci. Klik untuk buka kunci" : "Klik untuk kunci (IKU Sudah Dipetakan & Terkunci)"}
-                                          >
-                                            {isLocked ? (
-                                              <Lock size={15} className="stroke-[2.5]" />
-                                            ) : (
-                                              <Unlock size={14} className="stroke-[2]" />
-                                            )}
-                                          </button>
-                                          <span className="block text-[10px] font-mono font-bold text-slate-400">
-                                            #{itemNo}
-                                          </span>
-                                          {isLocked && (
-                                            <span className="inline-block text-[8px] font-black text-emerald-800 uppercase tracking-tighter bg-emerald-100 border border-emerald-300 rounded px-1 py-0.5 leading-none">
-                                              KUNCI
+                                        {/* Kolom Checkbox, Kunci & No */}
+                                        <td className="py-3.5 px-2 text-center align-top w-24">
+                                          <div className="flex flex-col items-center justify-center gap-1.5">
+                                            <div className="flex items-center justify-center gap-1.5">
+                                              {/* Checkbox per baris */}
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleSelectItem(it.id)}
+                                                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
+                                                  isSelected
+                                                    ? 'bg-blue-600 text-white border-blue-700 shadow-xs ring-2 ring-blue-300/60'
+                                                    : 'bg-white hover:bg-slate-100 text-slate-300 border-slate-300 hover:text-blue-600 hover:border-blue-400 shadow-2xs'
+                                                }`}
+                                                title={isSelected ? "Batalkan pilihan" : "Centang kegiatan ini untuk lepas / pindah massal"}
+                                              >
+                                                {isSelected ? (
+                                                  <CheckSquare size={15} className="stroke-[2.5]" />
+                                                ) : (
+                                                  <Square size={14} className="stroke-[2]" />
+                                                )}
+                                              </button>
+
+                                              {/* Tombol Kunci */}
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleLockItem(it.id)}
+                                                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
+                                                  isLocked
+                                                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs hover:bg-emerald-700 ring-2 ring-emerald-300/60'
+                                                    : 'bg-white hover:bg-slate-100 text-slate-400 border-slate-300 hover:text-emerald-600 hover:border-emerald-400 shadow-2xs'
+                                                }`}
+                                                title={isLocked ? "IKU Sudah Dipetakan & Terkunci. Klik untuk buka kunci" : "Klik untuk kunci (IKU Sudah Dipetakan & Terkunci)"}
+                                              >
+                                                {isLocked ? (
+                                                  <Lock size={15} className="stroke-[2.5]" />
+                                                ) : (
+                                                  <Unlock size={14} className="stroke-[2]" />
+                                                )}
+                                              </button>
+                                            </div>
+
+                                            <span className="block text-[10px] font-mono font-bold text-slate-400">
+                                              #{itemNo}
                                             </span>
-                                          )}
+
+                                            {isSelected && (
+                                              <span className="inline-block text-[8px] font-black text-blue-800 uppercase tracking-tighter bg-blue-100 border border-blue-300 rounded px-1 py-0.5 leading-none">
+                                                DIPILIH
+                                              </span>
+                                            )}
+                                            {isLocked && !isSelected && (
+                                              <span className="inline-block text-[8px] font-black text-emerald-800 uppercase tracking-tighter bg-emerald-100 border border-emerald-300 rounded px-1 py-0.5 leading-none">
+                                                KUNCI
+                                              </span>
+                                            )}
+                                          </div>
                                         </td>
 
                                         {/* Kolom Isi Terstruktur (Baris 1 - Baris 5) */}
@@ -2217,9 +2532,35 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black text-[11px] uppercase tracking-wider">
-                    {/* Kolom Kunci & No */}
-                    <th className="py-3 px-3 text-center w-14 select-none">
-                      <div className="flex flex-col items-center justify-center gap-0.5">
+                    {/* Kolom Checkbox, Kunci & No */}
+                    <th className="py-3 px-2 text-center w-24 select-none">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {/* Checkbox Select All di Halaman Tabel Flat */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const allSelected = paginatedTableItems.length > 0 && paginatedTableItems.every(it => !!selectedItemIds[it.id]);
+                            toggleSelectAllInItems(paginatedTableItems, !allSelected);
+                          }}
+                          className={`p-1.5 rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                            paginatedTableItems.length > 0 && paginatedTableItems.every(it => !!selectedItemIds[it.id])
+                              ? 'bg-blue-600 text-white border-blue-700 shadow-2xs hover:bg-blue-700'
+                              : 'bg-white text-slate-400 border-slate-300 hover:text-blue-600 hover:border-blue-400'
+                          }`}
+                          title={
+                            paginatedTableItems.length > 0 && paginatedTableItems.every(it => !!selectedItemIds[it.id])
+                              ? "Batal pilih semua di halaman ini"
+                              : "Pilih semua di halaman ini (untuk lepas / pindah massal)"
+                          }
+                        >
+                          {paginatedTableItems.length > 0 && paginatedTableItems.every(it => !!selectedItemIds[it.id]) ? (
+                            <CheckSquare size={14} className="stroke-[2.5]" />
+                          ) : (
+                            <Square size={14} className="stroke-[2]" />
+                          )}
+                        </button>
+
+                        {/* Tombol Kunci Semua */}
                         <button
                           type="button"
                           onClick={() => {
@@ -2243,9 +2584,11 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                             <Unlock size={14} className="stroke-[2]" />
                           )}
                         </button>
-                        <span className="text-[8px] font-black tracking-tighter text-slate-500 uppercase">
-                          {paginatedTableItems.length > 0 && paginatedTableItems.every(it => !!lockedItemIds[it.id]) ? 'TERKUNCI' : 'SEMUA'}
-                        </span>
+                      </div>
+                      <div className="flex items-center justify-center gap-1 text-[8px] font-black tracking-tighter text-slate-500 uppercase mt-0.5">
+                        <span>PILIH</span>
+                        <span>•</span>
+                        <span>KUNCI</span>
                       </div>
                     </th>
 
@@ -2294,6 +2637,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {paginatedTableItems.map((it, idx) => {
                     const isLocked = !!lockedItemIds[it.id];
+                    const isSelected = !!selectedItemIds[it.id];
                     const isHierarchyOpen = !!expandedHierarchyIds[it.id];
                     const itemNo = (flatTablePage - 1) * flatTableSize + idx + 1;
                     const isUpdatingThis = isUpdatingId === it.id;
@@ -2302,37 +2646,69 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                       <tr 
                         key={`${it.id}_table_${idx}`} 
                         className={`transition-colors ${
-                          isLocked 
-                            ? 'bg-emerald-50/90 hover:bg-emerald-100/70 border-l-4 border-l-emerald-600' 
-                            : 'hover:bg-blue-50/30'
+                          isSelected
+                            ? 'bg-blue-50/90 hover:bg-blue-100/80 border-l-4 border-l-blue-600 ring-1 ring-blue-300/60'
+                            : isLocked 
+                              ? 'bg-emerald-50/90 hover:bg-emerald-100/70 border-l-4 border-l-emerald-600' 
+                              : 'hover:bg-blue-50/30'
                         }`}
                       >
-                        {/* Kolom Kunci & No */}
-                        <td className="py-3.5 px-3 text-center align-top space-y-1.5 w-14">
-                          <button
-                            type="button"
-                            onClick={() => toggleLockItem(it.id)}
-                            className={`w-7 h-7 mx-auto rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
-                              isLocked
-                                ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs hover:bg-emerald-700 ring-2 ring-emerald-300/60'
-                                : 'bg-white hover:bg-slate-100 text-slate-400 border-slate-300 hover:text-emerald-600 hover:border-emerald-400 shadow-2xs'
-                            }`}
-                            title={isLocked ? "IKU Sudah Dipetakan & Terkunci. Klik untuk buka kunci" : "Klik untuk kunci (IKU Sudah Dipetakan & Terkunci)"}
-                          >
-                            {isLocked ? (
-                              <Lock size={15} className="stroke-[2.5]" />
-                            ) : (
-                              <Unlock size={14} className="stroke-[2]" />
-                            )}
-                          </button>
-                          <span className="block text-[10px] font-mono font-bold text-slate-400">
-                            #{itemNo}
-                          </span>
-                          {isLocked && (
-                            <span className="inline-block text-[8px] font-black text-emerald-800 uppercase tracking-tighter bg-emerald-100 border border-emerald-300 rounded px-1 py-0.5 leading-none">
-                              KUNCI
+                        {/* Kolom Checkbox, Kunci & No */}
+                        <td className="py-3.5 px-2 text-center align-top w-24">
+                          <div className="flex flex-col items-center justify-center gap-1.5">
+                            <div className="flex items-center justify-center gap-1.5">
+                              {/* Checkbox per baris */}
+                              <button
+                                type="button"
+                                onClick={() => toggleSelectItem(it.id)}
+                                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
+                                  isSelected
+                                    ? 'bg-blue-600 text-white border-blue-700 shadow-xs ring-2 ring-blue-300/60'
+                                    : 'bg-white hover:bg-slate-100 text-slate-300 border-slate-300 hover:text-blue-600 hover:border-blue-400 shadow-2xs'
+                                }`}
+                                title={isSelected ? "Batalkan pilihan" : "Centang kegiatan ini untuk lepas / pindah massal"}
+                              >
+                                {isSelected ? (
+                                  <CheckSquare size={15} className="stroke-[2.5]" />
+                                ) : (
+                                  <Square size={14} className="stroke-[2]" />
+                                )}
+                              </button>
+
+                              {/* Tombol Kunci */}
+                              <button
+                                type="button"
+                                onClick={() => toggleLockItem(it.id)}
+                                className={`w-7 h-7 rounded-xl flex items-center justify-center transition-all cursor-pointer border active:scale-90 ${
+                                  isLocked
+                                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs hover:bg-emerald-700 ring-2 ring-emerald-300/60'
+                                    : 'bg-white hover:bg-slate-100 text-slate-400 border-slate-300 hover:text-emerald-600 hover:border-emerald-400 shadow-2xs'
+                                }`}
+                                title={isLocked ? "IKU Sudah Dipetakan & Terkunci. Klik untuk buka kunci" : "Klik untuk kunci (IKU Sudah Dipetakan & Terkunci)"}
+                              >
+                                {isLocked ? (
+                                  <Lock size={15} className="stroke-[2.5]" />
+                                ) : (
+                                  <Unlock size={14} className="stroke-[2]" />
+                                )}
+                              </button>
+                            </div>
+
+                            <span className="block text-[10px] font-mono font-bold text-slate-400">
+                              #{itemNo}
                             </span>
-                          )}
+
+                            {isSelected && (
+                              <span className="inline-block text-[8px] font-black text-blue-800 uppercase tracking-tighter bg-blue-100 border border-blue-300 rounded px-1 py-0.5 leading-none">
+                                DIPILIH
+                              </span>
+                            )}
+                            {isLocked && !isSelected && (
+                              <span className="inline-block text-[8px] font-black text-emerald-800 uppercase tracking-tighter bg-emerald-100 border border-emerald-300 rounded px-1 py-0.5 leading-none">
+                                KUNCI
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Kolom Terstruktur Baris 1 - Baris 5 */}
@@ -2854,6 +3230,137 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                 </div>
               </form>
             </div>
+          </div>
+        )}
+
+        {/* FLOATING ACTION BAR: MUNCUL SAAT ADA KEGIATAN DICENTANG / CHECKBOX TERPILIH */}
+        {selectedCount > 0 && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 sm:gap-3 bg-slate-900/95 backdrop-blur-md text-white px-3.5 sm:px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/80 animate-in slide-in-from-bottom-5 max-w-[94vw] sm:max-w-2xl">
+            <div className="flex items-center gap-2 pr-2.5 sm:pr-3 border-r border-slate-700 shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-black">
+                {selectedCount}
+              </span>
+              <span className="text-xs font-bold text-slate-200 hidden sm:inline">
+                kegiatan dipilih
+              </span>
+            </div>
+
+            {/* Tombol Lepas IKU Terpilih */}
+            <button
+              type="button"
+              disabled={isBulkProcessing}
+              onClick={() => handleBulkRemoveIku()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md cursor-pointer transition-all disabled:opacity-50 shrink-0"
+              title="Lepas semua kegiatan terpilih dari referensi IKU ke 'Belum Ada IKU'"
+            >
+              {isBulkProcessing ? (
+                <RefreshCw size={13} className="animate-spin" />
+              ) : (
+                <Trash2 size={13} />
+              )}
+              <span>Lepas IKU Terpilih</span>
+            </button>
+
+            {/* Tombol Pindah IKU Terpilih */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                disabled={isBulkProcessing}
+                onClick={() => {
+                  setIsBulkMovePopoverOpen(!isBulkMovePopoverOpen);
+                  setBulkMoveSearchText('');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-black shadow-md cursor-pointer transition-all disabled:opacity-50"
+                title="Pindahkan semua kegiatan terpilih ke referensi IKU lain"
+              >
+                <ArrowRightLeft size={13} />
+                <span className="hidden sm:inline">Pindah ke IKU...</span>
+                <ChevronUp size={13} />
+              </button>
+
+              {/* Popover Pindah Massal */}
+              {isBulkMovePopoverOpen && (
+                <div 
+                  ref={bulkMovePopoverRef}
+                  className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-72 sm:w-80 bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 z-50 animate-in fade-in zoom-in-95"
+                >
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+                    <span className="text-[10px] font-black uppercase text-slate-600 flex items-center gap-1">
+                      <Target size={11} /> Pindah {selectedCount} Kegiatan ke:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsBulkMovePopoverOpen(false)}
+                      className="p-0.5 text-slate-400 hover:text-slate-600"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+
+                  <div className="relative">
+                    <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={bulkMoveSearchText}
+                      onChange={e => setBulkMoveSearchText(e.target.value)}
+                      placeholder="Ketik cari IKU tujuan..."
+                      className="w-full pl-7 pr-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    />
+                  </div>
+
+                  <div className="overflow-y-auto divide-y divide-slate-100 max-h-56 pr-0.5 space-y-0.5 custom-scrollbar">
+                    <div
+                      onClick={() => handleBulkMoveIku('Belum Ada IKU')}
+                      className="p-2 rounded-lg cursor-pointer text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 flex items-center gap-1.5 transition-colors border border-amber-200"
+                    >
+                      <AlertTriangle size={12} className="text-amber-600 shrink-0" />
+                      <span>⚠️ Pindah ke 'Belum Ada IKU'</span>
+                    </div>
+
+                    {filteredBulkMoveMasters.map(m => (
+                      <div
+                        key={`bulk_pop_${m.id}`}
+                        onClick={() => handleBulkMoveIku(m.nama_ref_iku)}
+                        className="p-2 rounded-lg cursor-pointer text-[11px] transition-colors leading-snug break-words whitespace-normal font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        {m.nama_ref_iku}
+                      </div>
+                    ))}
+
+                    {filteredBulkMoveMasters.length === 0 && (
+                      <div className="p-3 text-center text-xs text-slate-400">
+                        Tidak ada IKU yang cocok dengan "{bulkMoveSearchText}"
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Tombol Kunci / Buka Kunci Massal */}
+            <button
+              type="button"
+              disabled={isBulkProcessing}
+              onClick={() => {
+                const allLocked = selectedIdList.every(id => !!lockedItemIds[id]);
+                batchLockItems(selectedIdList.map(id => ({ id } as any)), !allLocked);
+              }}
+              className="p-1.5 text-slate-300 hover:text-emerald-400 hover:bg-slate-800 rounded-xl transition-all cursor-pointer hidden sm:flex items-center justify-center"
+              title="Kunci / Buka Kunci semua kegiatan yang dipilih"
+            >
+              {selectedIdList.every(id => !!lockedItemIds[id]) ? <Lock size={15} /> : <Unlock size={15} />}
+            </button>
+
+            {/* Tombol Batal Pilih */}
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+              title="Batalkan pilihan"
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
