@@ -5,13 +5,13 @@
       "id": 1,
       "ref_tahun_iku": 2026,
       "nama_ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
-      "uraian": "Indikator yang mengukur tingkat keberhasilan mahasiswa menyelesaikan studi tepat waktu sesuai masa studi standar, dibandingkan dengan total mahasiswa yang masuk pada periode tertentu.\nIndikator AEE Perguruan Tinggi dihitung berdasarkan nilai rata-rata dari tingkat pencapaian AEE dari setiap jenjang pendidikan dalam Perguruan Tinggi."
+      "uraian": "Indikator yang mengukur tingkat keberhasilan mahasiswa menyelesaikan studi tepat waktu sesuai masa studi standar, dibandingkan dengan total mahasiswa yang masuk pada periode tertentu. Indikator AEE Perguruan Tinggi dihitung berdasarkan nilai rata-rata dari tingkat pencapaian AEE dari setiap jenjang pendidikan dalam Perguruan Tinggi."
     },
     {
       "id": 2,
       "ref_tahun_iku": 2026,
       "nama_ref_iku": "IKU 2. Persentase lulusan pendidikan tinggi program diploma satu, diploma dua, diploma tiga, diploma empat/sarjana terapan, dan sarjana yang langsung bekerja, berwirausaha, atau melanjutkan studi dalam jangka waktu 1 (satu) tahun setelah kelulusan, serta sudah bekerja, atau berwirausaha sebelum lulus kuliah",
-      "uraian": "Indikator ini mengukur persentase lulusan pendidikan tinggi (akademik, vokasi, dan profesi) yang memiliki aktivitas produktif berupa bekerja, melanjutkan studi ke jenjang lebih tinggi, atau berwirausaha dalam jangka waktu maksimal 12 bulan setelah kelulusan, berdasarkan hasil tracer study yang terverifikasi oleh perguruan tinggi dan terekam dalam sistem pelaporan nasional PDDikti atau Tracer Study.\nIndikator ini digunakan untuk menilai daya serap lulusan di dunia kerja, kesiapan kompetensi lulusan, dan relevansi pendidikan tinggi terhadap kebutuhan pasar kerja dan kewirausahaan."
+      "uraian": "Indikator ini mengukur persentase lulusan pendidikan tinggi (akademik, vokasi, dan profesi) yang memiliki aktivitas produktif berupa bekerja, melanjutkan studi ke jenjang lebih tinggi, atau berwirausaha dalam jangka waktu maksimal 12 bulan setelah kelulusan, berdasarkan hasil tracer study yang terverifikasi oleh perguruan tinggi dan terekam dalam sistem pelaporan nasional PDDikti atau Tracer Study. Indikator ini digunakan untuk menilai daya serap lulusan di dunia kerja, kesiapan kompetensi lulusan, dan relevansi pendidikan tinggi terhadap kebutuhan pasar kerja dan kewirausahaan."
     },
     {
       "id": 3,
@@ -47,7 +47,7 @@
       "id": 8,
       "ref_tahun_iku": 2026,
       "nama_ref_iku": "IKU 8. Persentase Sumber Daya Manusia (SDM) perguruan tinggi yang terlibat langsung dalam penyusunan kebijakan (nasional/daerah/industri)",
-      "uraian": "Indikator yang mengukur jumlah dosen, peneliti, dan/atau perekayasa dari perguruan tinggi yang secara resmi ditugaskan atau diakui sebagai anggota tim, narasumber, ahli, atau kontributor dalam proses penyusunan kebijakan publik di tingkat nasional, daerah, maupun sektor industri, pada periode tertentu.\nIndikator ini merupakan indikator pilihan bagi perguruan tinggi."
+      "uraian": "Indikator yang mengukur jumlah dosen, peneliti, dan/atau perekayasa dari perguruan tinggi yang secara resmi ditugaskan atau diakui sebagai anggota tim, narasumber, ahli, atau kontributor dalam proses penyusunan kebijakan publik di tingkat nasional, daerah, maupun sektor industri, pada periode tertentu. Indikator ini merupakan indikator pilihan bagi perguruan tinggi."
     },
     {
       "id": 9,
@@ -340,7 +340,7 @@
       "kegiatan_id": "2417",
       "kegiatan_kode": "1.1.2.1.1.1.1",
       "kegiatan_nama": "Monitoring Hasil Akreditasi /Sertifikasi atau Perankingan",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -392,7 +392,7 @@
       "kegiatan_id": "2418",
       "kegiatan_kode": "1.1.2.1.1.1.2",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -444,7 +444,7 @@
       "kegiatan_id": "2419",
       "kegiatan_kode": "1.1.2.1.1.1.3",
       "kegiatan_nama": "Persiapan Akreditasi / Sertifikasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1380,7 +1380,7 @@
       "kegiatan_id": "2467",
       "kegiatan_kode": "1.1.2.1.13.1.2",
       "kegiatan_nama": "Penyelenggaraan Pendidikan Dengan Industri dan Bisnis",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1432,7 +1432,7 @@
       "kegiatan_id": "2468",
       "kegiatan_kode": "1.1.2.1.13.1.3",
       "kegiatan_nama": "Penyelenggaraan Pendidikan Dengan Institusi Pemerintah",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1484,7 +1484,7 @@
       "kegiatan_id": "2469",
       "kegiatan_kode": "1.1.2.1.13.1.4",
       "kegiatan_nama": "Penyelenggaraan Pendidikan Dengan Lembaga,Organisasi Non Pemerintah",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1536,7 +1536,7 @@
       "kegiatan_id": "2470",
       "kegiatan_kode": "1.1.2.1.13.1.5",
       "kegiatan_nama": "Penyelenggaraan Pendidikan dengan Perguruan Tinggi Lain",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1588,7 +1588,7 @@
       "kegiatan_id": "2471",
       "kegiatan_kode": "1.1.2.1.13.1.6",
       "kegiatan_nama": "Penyelenggaraan Pertukaran Dosen (Staff Exchange)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -1848,7 +1848,7 @@
       "kegiatan_id": "2476",
       "kegiatan_kode": "1.1.2.1.14.1.4",
       "kegiatan_nama": "Promosi dan Pemasaran Program Studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2004,7 +2004,7 @@
       "kegiatan_id": "2479",
       "kegiatan_kode": "1.1.2.1.15.1.3",
       "kegiatan_nama": "Pelaksanaan Penerimaan Mahasiswa Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2056,7 +2056,7 @@
       "kegiatan_id": "2480",
       "kegiatan_kode": "1.1.2.1.15.1.4",
       "kegiatan_nama": "Pemantauan dan Evaluasi Sistem Penerimaan Mahasiswa Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2108,7 +2108,7 @@
       "kegiatan_id": "2481",
       "kegiatan_kode": "1.1.2.1.15.1.5",
       "kegiatan_nama": "Penerimaan Mahasiswa Baru Internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2160,7 +2160,7 @@
       "kegiatan_id": "2482",
       "kegiatan_kode": "1.1.2.1.15.1.6",
       "kegiatan_nama": "Pengembangan Sistem Penerimaan Mahasiswa Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2212,7 +2212,7 @@
       "kegiatan_id": "2483",
       "kegiatan_kode": "1.1.2.1.15.1.7",
       "kegiatan_nama": "Perencanaan dan persiapan Penerimaan Mahasiswa Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2264,7 +2264,7 @@
       "kegiatan_id": "2484",
       "kegiatan_kode": "1.1.2.1.15.1.8",
       "kegiatan_nama": "Registrasi Mahasiswa Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2316,7 +2316,7 @@
       "kegiatan_id": "2485",
       "kegiatan_kode": "1.1.2.1.16.1.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi Kelembagaan dan Ranking Bereputasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2368,7 +2368,7 @@
       "kegiatan_id": "2486",
       "kegiatan_kode": "1.1.2.1.16.1.2",
       "kegiatan_nama": "Persiapan Akreditasi / Sertifikasi Kelembagaan dan Ranking Bereputasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2420,7 +2420,7 @@
       "kegiatan_id": "2420",
       "kegiatan_kode": "1.1.2.1.2.1.1",
       "kegiatan_nama": "Pembentukan/Penggabungan Program Studi/Departemen/Fakultas/Sekolah/Pusat Studi Baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2680,7 +2680,7 @@
       "kegiatan_id": "2425",
       "kegiatan_kode": "1.1.2.1.2.1.6",
       "kegiatan_nama": "Perencanaan Pengembangan Program Studi/Departemen/Fakultas/Sekolah",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2732,7 +2732,7 @@
       "kegiatan_id": "2426",
       "kegiatan_kode": "1.1.2.1.3.1.1",
       "kegiatan_nama": "Pelaksanaan Penjaminan Mutu dan Audit Mutu",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -2784,7 +2784,7 @@
       "kegiatan_id": "2427",
       "kegiatan_kode": "1.1.2.1.3.1.2",
       "kegiatan_nama": "Pemantauan Pelaksanaan Penjaminan Mutu Akademik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -3824,7 +3824,7 @@
       "kegiatan_id": "2447",
       "kegiatan_kode": "1.1.2.1.8.1.1",
       "kegiatan_nama": "Penyelenggaraan Lustrum dan Dies Natalis",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -3928,7 +3928,7 @@
       "kegiatan_id": "2449",
       "kegiatan_kode": "1.1.2.1.8.1.3",
       "kegiatan_nama": "Penyelenggaran Upacara",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -5020,7 +5020,7 @@
       "kegiatan_id": "2530",
       "kegiatan_kode": "1.2.1.1.1.8.3",
       "kegiatan_nama": "Penguatan program double degree fakultas dengan PT di luar negeri",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -5280,7 +5280,7 @@
       "kegiatan_id": "2525",
       "kegiatan_kode": "1.2.1.1.1.7.3",
       "kegiatan_nama": "Penguatan program double degree fakultas dengan PT di luar negeri",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -5956,7 +5956,7 @@
       "kegiatan_id": "7139",
       "kegiatan_kode": "1.2.1.1.1.26.4",
       "kegiatan_nama": "Partisipasi forum ProsperNet",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -6580,7 +6580,7 @@
       "kegiatan_id": "2505",
       "kegiatan_kode": "1.2.1.1.1.1.1",
       "kegiatan_nama": "Peningkatan kerja sama dengan pemerintah daerah dalam penyediaan beasiswa afirmasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -6632,7 +6632,7 @@
       "kegiatan_id": "2506",
       "kegiatan_kode": "1.2.1.1.1.1.2",
       "kegiatan_nama": "Peningkatan kuota jalur afirmasi pada sistem penerimaan mahasiswa yang dikelola UGM, baik itu untuk program sarjana, pascasarjana, maupun doktoral",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -6736,7 +6736,7 @@
       "kegiatan_id": "2534",
       "kegiatan_kode": "1.2.1.1.1.9.2",
       "kegiatan_nama": "Pelaksanaan UM CBT UGM di Luar Jawa (Pekanbaru, Medan, Samarinda/Pontianak/Balikpapan, Makassar, dan Kupang)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -6892,7 +6892,7 @@
       "kegiatan_id": "2545",
       "kegiatan_kode": "1.2.1.1.1.15.1",
       "kegiatan_nama": "DPP memfasilitasi penyelenggaraan UM CBT di luar Jawa bekerja sama dengan unit terkait (DTI dan Kagama)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -6944,7 +6944,7 @@
       "kegiatan_id": "2546",
       "kegiatan_kode": "1.2.1.1.1.15.2",
       "kegiatan_nama": "Evaluasi pelaksanaan UM CBT UGM di luar Jawa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7152,7 +7152,7 @@
       "kegiatan_id": "2552",
       "kegiatan_kode": "1.2.1.1.1.19.2",
       "kegiatan_nama": "Pendataan jumlah dan jenis beasiswa yang diinisiasi oleh Fakultas / Unit lain",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7516,7 +7516,7 @@
       "kegiatan_id": "2548",
       "kegiatan_kode": "1.2.1.1.1.16.2",
       "kegiatan_nama": "Memfasilitasi pendaftaran calon mahasiswa dari Daerah 3T/Afirmasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7620,7 +7620,7 @@
       "kegiatan_id": "6833",
       "kegiatan_kode": "1.2.1.1.1.22.3",
       "kegiatan_nama": "Membuat materi promosi (digital content)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7672,7 +7672,7 @@
       "kegiatan_id": "6832",
       "kegiatan_kode": "1.2.1.1.1.22.2",
       "kegiatan_nama": "Memfasilitasi pendaftaran calon mahasiswa dari Daerah 3T/Afirmasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7724,7 +7724,7 @@
       "kegiatan_id": "7410",
       "kegiatan_kode": "1.2.1.1.1.22.5",
       "kegiatan_nama": "Penerimaan mahasiswa baru jalur Seleksi Nasional dan Seleksi Mandiri",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7828,7 +7828,7 @@
       "kegiatan_id": "7409",
       "kegiatan_kode": "1.2.1.1.1.22.4",
       "kegiatan_nama": "Promosi ke wilayah luar jawa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7880,7 +7880,7 @@
       "kegiatan_id": "2542",
       "kegiatan_kode": "1.2.1.1.1.12.1",
       "kegiatan_nama": "Pencatatan penyelenggaraan double degree atau joint degree di program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7932,7 +7932,7 @@
       "kegiatan_id": "6826",
       "kegiatan_kode": "1.2.1.1.1.17.2",
       "kegiatan_nama": "Pengembangan modul baru pada Simaster bersama DTI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -7984,7 +7984,7 @@
       "kegiatan_id": "2550",
       "kegiatan_kode": "1.2.1.1.1.17.1",
       "kegiatan_nama": "Pengembangan modul baru pada SIUM-Simaster bersama DTI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8036,7 +8036,7 @@
       "kegiatan_id": "7073",
       "kegiatan_kode": "1.2.1.1.1.24.1",
       "kegiatan_nama": "Koordinasi dengan unit kerja terkait pengembangan sistem penunjang pendidikan dan pengajaran",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8088,7 +8088,7 @@
       "kegiatan_id": "2516",
       "kegiatan_kode": "1.2.1.1.1.3.1",
       "kegiatan_nama": "Peningkatan kuota jalur afirmasi pada sistem penerimaan mahasiswa yang dikelola UGM, baik itu untuk program sarjana, pascasarjana, maupun doktoral",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8140,7 +8140,7 @@
       "kegiatan_id": "2537",
       "kegiatan_kode": "1.2.1.1.1.10.1",
       "kegiatan_nama": "Koordinasi menambah menu baru pada Simaster yang memudahkan fakultas/sekolah melakukan monitoring mahasiswa pascasarjana yang belum melakukan KRS/status akademik aktif",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8192,7 +8192,7 @@
       "kegiatan_id": "2538",
       "kegiatan_kode": "1.2.1.1.1.10.2",
       "kegiatan_nama": "Koordinasi terkait pencatatan awal studi secara tepat jenjang lanjutannya pada program fast track dan PMDSU, untuk pelaporan PDDikti dan reservasi PIN",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8764,7 +8764,7 @@
       "kegiatan_id": "2511",
       "kegiatan_kode": "1.2.1.1.1.2.4",
       "kegiatan_nama": "Penguatan Jejaring Mitra Beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8816,7 +8816,7 @@
       "kegiatan_id": "6736",
       "kegiatan_kode": "1.2.1.1.1.2.10",
       "kegiatan_nama": "Penyusunan dokumen laporan pengelolaan beasiswa yang mendapatkan beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8868,7 +8868,7 @@
       "kegiatan_id": "2513",
       "kegiatan_kode": "1.2.1.1.1.2.6",
       "kegiatan_nama": "Penyusunan dokumen mahasiswa sarjana dan sarjana terapan yang mendapatkan beasiswa berupa penurunan UKT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8920,7 +8920,7 @@
       "kegiatan_id": "2512",
       "kegiatan_kode": "1.2.1.1.1.2.5",
       "kegiatan_nama": "Penyusunan dokumen mahasiswa sarjana dan sarjana terapan yang mendapatkan beasiswa dengan mitra",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -8972,7 +8972,7 @@
       "kegiatan_id": "2514",
       "kegiatan_kode": "1.2.1.1.1.2.7",
       "kegiatan_nama": "Seleksi dan verifikasi calon penerima beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9076,7 +9076,7 @@
       "kegiatan_id": "6835",
       "kegiatan_kode": "1.2.1.1.1.23.1",
       "kegiatan_nama": "Pemberian beasiswa kepada mahasiswa yang lolos seleksi dan ditetapkan menerima beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9128,7 +9128,7 @@
       "kegiatan_id": "7252",
       "kegiatan_kode": "1.2.1.1.1.23.5",
       "kegiatan_nama": "Pemutakhiran dan pemeliharaan sistem pengelolaan beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9180,7 +9180,7 @@
       "kegiatan_id": "6836",
       "kegiatan_kode": "1.2.1.1.1.23.2",
       "kegiatan_nama": "Penyusunan dokumen laporan pengelolaan beasiswa yang mendapatkan beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9232,7 +9232,7 @@
       "kegiatan_id": "6837",
       "kegiatan_kode": "1.2.1.1.1.23.3",
       "kegiatan_nama": "Seleksi dan verifikasi calon penerima beasiswa",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9388,7 +9388,7 @@
       "kegiatan_id": "7803",
       "kegiatan_kode": "1.2.1.2.1.8.2",
       "kegiatan_nama": "Pembaruan Simaster vNEXT Parent",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9440,7 +9440,7 @@
       "kegiatan_id": "7806",
       "kegiatan_kode": "1.2.1.2.1.8.5",
       "kegiatan_nama": "Pembaruan Simaster vNEXT Staf",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9492,7 +9492,7 @@
       "kegiatan_id": "7805",
       "kegiatan_kode": "1.2.1.2.1.8.4",
       "kegiatan_nama": "Pembaruan Simaster vNEXT Student",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9544,7 +9544,7 @@
       "kegiatan_id": "6806",
       "kegiatan_kode": "1.2.1.2.1.8.1",
       "kegiatan_nama": "Penambahan fitur lanjutan yang memfasilitasi proses pendidikan dan pengajaran (Simaster Parent, Simaster Student, dan Simaster Staff)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9596,7 +9596,7 @@
       "kegiatan_id": "7804",
       "kegiatan_kode": "1.2.1.2.1.8.3",
       "kegiatan_nama": "Pengembangan Simaster Alumni",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9752,7 +9752,7 @@
       "kegiatan_id": "2559",
       "kegiatan_kode": "1.2.1.2.1.2.1",
       "kegiatan_nama": "Penerapan case based learning di program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9908,7 +9908,7 @@
       "kegiatan_id": "7720",
       "kegiatan_kode": "1.2.1.2.1.9.5",
       "kegiatan_nama": "Pembuatan bahan ajar produk inovasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -9960,7 +9960,7 @@
       "kegiatan_id": "7226",
       "kegiatan_kode": "1.2.1.2.1.9.3",
       "kegiatan_nama": "Pembuatan modul bahan ajar terkait produk inovasi yang dikurasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10012,7 +10012,7 @@
       "kegiatan_id": "7225",
       "kegiatan_kode": "1.2.1.2.1.9.2",
       "kegiatan_nama": "Pembuatan video pembelajaran terkait produk inovasi yang dikurasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10116,7 +10116,7 @@
       "kegiatan_id": "2564",
       "kegiatan_kode": "1.2.1.2.1.6.1",
       "kegiatan_nama": "Membuat panduan dan dashboard PDDikti award UGM",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10168,7 +10168,7 @@
       "kegiatan_id": "7276",
       "kegiatan_kode": "1.2.1.2.1.10.1",
       "kegiatan_nama": "Membuat panduan dan dashboard PDDikti award UGM",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10220,7 +10220,7 @@
       "kegiatan_id": "7465",
       "kegiatan_kode": "1.2.1.2.1.11.1",
       "kegiatan_nama": "Reservasi penomoran ijasah dan sertifikat nasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10272,7 +10272,7 @@
       "kegiatan_id": "2563",
       "kegiatan_kode": "1.2.1.2.1.5.1",
       "kegiatan_nama": "Pelaporan Mata Kuliah di PDDIKTI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10324,7 +10324,7 @@
       "kegiatan_id": "2558",
       "kegiatan_kode": "1.2.1.2.1.1.1",
       "kegiatan_nama": "Penguatan fungsi Pusat Kajian dan Inovasi Akademik (PIKA)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10480,7 +10480,7 @@
       "kegiatan_id": "2567",
       "kegiatan_kode": "1.2.1.2.2.1.1",
       "kegiatan_nama": "Penerapan case  based learning di Prodi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10532,7 +10532,7 @@
       "kegiatan_id": "2568",
       "kegiatan_kode": "1.2.1.2.2.2.1",
       "kegiatan_nama": "Kajian implementasi case/team project based learning dan diseminasi dalam jurnal",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10636,7 +10636,7 @@
       "kegiatan_id": "2570",
       "kegiatan_kode": "1.2.1.2.2.2.3",
       "kegiatan_nama": "Pendampingan Prodi dalam penyusunan/pengembangan RPKPS",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -10740,7 +10740,7 @@
       "kegiatan_id": "2572",
       "kegiatan_kode": "1.2.1.2.2.3.1",
       "kegiatan_nama": "Kajian implementasi pengembangan materi pembelajaran dari capaian hasil2 P2M",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -11312,7 +11312,7 @@
       "kegiatan_id": "6681",
       "kegiatan_kode": "1.2.1.3.1.28.1",
       "kegiatan_nama": "International summer course",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15108,7 +15108,7 @@
       "kegiatan_id": "2679",
       "kegiatan_kode": "1.2.1.4.1.14.1",
       "kegiatan_nama": "Identifikasi dosen (UGM dan Non UGM) yang menjalankan kegiatan pengajaran",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15160,7 +15160,7 @@
       "kegiatan_id": "2680",
       "kegiatan_kode": "1.2.1.4.1.14.2",
       "kegiatan_nama": "Pengelolaan data untuk QS submission system",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15264,7 +15264,7 @@
       "kegiatan_id": "2682",
       "kegiatan_kode": "1.2.1.4.1.14.4",
       "kegiatan_nama": "Penyusunan standar biaya bagi examiner eksternal dan invited professor",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15316,7 +15316,7 @@
       "kegiatan_id": "2693",
       "kegiatan_kode": "1.2.1.4.1.19.1",
       "kegiatan_nama": "Memantau pelaksanaan Audit Mutu Internal program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15368,7 +15368,7 @@
       "kegiatan_id": "2694",
       "kegiatan_kode": "1.2.1.4.1.19.2",
       "kegiatan_nama": "Mengembangkan kebijakan Penjaminan Mutu sesuai standar nasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15420,7 +15420,7 @@
       "kegiatan_id": "2695",
       "kegiatan_kode": "1.2.1.4.1.20.1",
       "kegiatan_nama": "Pemetaan program studi yang potensial untuk diajukan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15472,7 +15472,7 @@
       "kegiatan_id": "7800",
       "kegiatan_kode": "1.2.1.4.1.30.2",
       "kegiatan_nama": "Implementasi sistem admisi duel degree",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15524,7 +15524,7 @@
       "kegiatan_id": "7802",
       "kegiatan_kode": "1.2.1.4.1.30.4",
       "kegiatan_nama": "Implementasi sistem penarikan data nilai ke Simaster",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15680,7 +15680,7 @@
       "kegiatan_id": "7332",
       "kegiatan_kode": "1.2.1.4.1.24.1",
       "kegiatan_nama": "Implementasi Sistem admisi terintegrasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15732,7 +15732,7 @@
       "kegiatan_id": "7333",
       "kegiatan_kode": "1.2.1.4.1.24.2",
       "kegiatan_nama": "Implementasi sistem yudisium terintegrasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15784,7 +15784,7 @@
       "kegiatan_id": "2696",
       "kegiatan_kode": "1.2.1.4.1.21.1",
       "kegiatan_nama": "Penyusunan dokumen proses bisnis fitur sistem informasi (simoda dan edps)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15836,7 +15836,7 @@
       "kegiatan_id": "6804",
       "kegiatan_kode": "1.2.1.4.1.22.1",
       "kegiatan_nama": "Implementasi UGM Data Mart untuk mendukung proses akreditasi program studi dan audit mutu internal",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15888,7 +15888,7 @@
       "kegiatan_id": "7375",
       "kegiatan_kode": "1.2.1.4.1.10.6",
       "kegiatan_nama": "Fasilitasi kegiatan/pendampingan pembinaan mutu kepada PT mitra",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15940,7 +15940,7 @@
       "kegiatan_id": "2663",
       "kegiatan_kode": "1.2.1.4.1.10.5",
       "kegiatan_nama": "Pelaksanaan penerimaan benchmarking dari mitra terkait implementasi SPMI di UGM",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -15992,7 +15992,7 @@
       "kegiatan_id": "2660",
       "kegiatan_kode": "1.2.1.4.1.10.2",
       "kegiatan_nama": "Pelatihan SPMI-AMI untuk mitra",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16044,7 +16044,7 @@
       "kegiatan_id": "2662",
       "kegiatan_kode": "1.2.1.4.1.10.4",
       "kegiatan_nama": "Pemetaan PT sebagai calon mitra",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16096,7 +16096,7 @@
       "kegiatan_id": "2661",
       "kegiatan_kode": "1.2.1.4.1.10.3",
       "kegiatan_nama": "Pendampingan SPMI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16148,7 +16148,7 @@
       "kegiatan_id": "2659",
       "kegiatan_kode": "1.2.1.4.1.10.1",
       "kegiatan_nama": "Perencanaan Kegiatan Penjaminan Mutu Akademik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16200,7 +16200,7 @@
       "kegiatan_id": "2632",
       "kegiatan_kode": "1.2.1.4.1.4.2",
       "kegiatan_nama": "Pelaksanaan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16252,7 +16252,7 @@
       "kegiatan_id": "2633",
       "kegiatan_kode": "1.2.1.4.1.4.3",
       "kegiatan_nama": "Pemantauan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16304,7 +16304,7 @@
       "kegiatan_id": "2634",
       "kegiatan_kode": "1.2.1.4.1.4.4",
       "kegiatan_nama": "Pengembangan kerja sama dengan Sekretariat Lembaga Akreditasi Internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16356,7 +16356,7 @@
       "kegiatan_id": "2631",
       "kegiatan_kode": "1.2.1.4.1.4.1",
       "kegiatan_nama": "Penguatan dukungan dalam meningkatkan jumlah program studi pascasarjana yang terakreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16408,7 +16408,7 @@
       "kegiatan_id": "2635",
       "kegiatan_kode": "1.2.1.4.1.4.5",
       "kegiatan_nama": "Persiapan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16460,7 +16460,7 @@
       "kegiatan_id": "2638",
       "kegiatan_kode": "1.2.1.4.1.6.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi program studi pascasarjana",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16512,7 +16512,7 @@
       "kegiatan_id": "2639",
       "kegiatan_kode": "1.2.1.4.1.6.2",
       "kegiatan_nama": "Pengembangan kerjasama dengan Sekretariat Lembaga Akreditasi Internasional (AUN-QA)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16564,7 +16564,7 @@
       "kegiatan_id": "2689",
       "kegiatan_kode": "1.2.1.4.1.18.1",
       "kegiatan_nama": "Identifikasi dosen (UGM dan Non UGM) yang menjalankan kegiatan pengajaran",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16616,7 +16616,7 @@
       "kegiatan_id": "2690",
       "kegiatan_kode": "1.2.1.4.1.18.2",
       "kegiatan_nama": "Pengelolaan data untuk QS submission system",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16668,7 +16668,7 @@
       "kegiatan_id": "2691",
       "kegiatan_kode": "1.2.1.4.1.18.3",
       "kegiatan_nama": "Pengembangan sistem informasi dokumentasi dosen asing",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16720,7 +16720,7 @@
       "kegiatan_id": "2692",
       "kegiatan_kode": "1.2.1.4.1.18.4",
       "kegiatan_nama": "Penyusunan standar biaya bagi examiner eksternal dan invited professor",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16772,7 +16772,7 @@
       "kegiatan_id": "2622",
       "kegiatan_kode": "1.2.1.4.1.1.1",
       "kegiatan_nama": "Grant dan bantuan akses akreditasi internasional (dana dan bantuan teknis)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16824,7 +16824,7 @@
       "kegiatan_id": "2623",
       "kegiatan_kode": "1.2.1.4.1.1.2",
       "kegiatan_nama": "Penguatan dukungan dalam meningkatkan jumlah program studi yang terakreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16876,7 +16876,7 @@
       "kegiatan_id": "2626",
       "kegiatan_kode": "1.2.1.4.1.3.2",
       "kegiatan_nama": "Pelaksanaan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16928,7 +16928,7 @@
       "kegiatan_id": "2627",
       "kegiatan_kode": "1.2.1.4.1.3.3",
       "kegiatan_nama": "Pemantauan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -16980,7 +16980,7 @@
       "kegiatan_id": "2628",
       "kegiatan_kode": "1.2.1.4.1.3.4",
       "kegiatan_nama": "Pendampingan penyusunan SAR",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17032,7 +17032,7 @@
       "kegiatan_id": "2629",
       "kegiatan_kode": "1.2.1.4.1.3.5",
       "kegiatan_nama": "Pengembangan kerja sama dengan Sekretariat Lembaga Akreditasi Internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17084,7 +17084,7 @@
       "kegiatan_id": "2625",
       "kegiatan_kode": "1.2.1.4.1.3.1",
       "kegiatan_nama": "Penguatan dukungan dalam meningkatkan jumlah program studi sarjana dan sarjana terapan yang terakreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17136,7 +17136,7 @@
       "kegiatan_id": "2630",
       "kegiatan_kode": "1.2.1.4.1.3.6",
       "kegiatan_nama": "Persiapan akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17188,7 +17188,7 @@
       "kegiatan_id": "2636",
       "kegiatan_kode": "1.2.1.4.1.5.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi program studi sarjana dan sarjana terapan",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17240,7 +17240,7 @@
       "kegiatan_id": "2637",
       "kegiatan_kode": "1.2.1.4.1.5.2",
       "kegiatan_nama": "Pengembangan kerjasama dengan Sekretariat Lembaga Akreditasi Internasional (AUN-QA)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17292,7 +17292,7 @@
       "kegiatan_id": "2687",
       "kegiatan_kode": "1.2.1.4.1.17.1",
       "kegiatan_nama": "Pelaksanaan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17344,7 +17344,7 @@
       "kegiatan_id": "2688",
       "kegiatan_kode": "1.2.1.4.1.17.2",
       "kegiatan_nama": "Persiapan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17396,7 +17396,7 @@
       "kegiatan_id": "2685",
       "kegiatan_kode": "1.2.1.4.1.16.1",
       "kegiatan_nama": "Pelaksanaan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17448,7 +17448,7 @@
       "kegiatan_id": "2686",
       "kegiatan_kode": "1.2.1.4.1.16.2",
       "kegiatan_nama": "Persiapan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17500,7 +17500,7 @@
       "kegiatan_id": "7362",
       "kegiatan_kode": "1.2.1.4.1.25.1",
       "kegiatan_nama": "Fasilitasi penyusunan dokumen akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17552,7 +17552,7 @@
       "kegiatan_id": "7363",
       "kegiatan_kode": "1.2.1.4.1.25.2",
       "kegiatan_nama": "Fasilitasi submit dokumen akreditasi internasional",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17604,7 +17604,7 @@
       "kegiatan_id": "2683",
       "kegiatan_kode": "1.2.1.4.1.15.1",
       "kegiatan_nama": "Pelaksanaan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17656,7 +17656,7 @@
       "kegiatan_id": "2684",
       "kegiatan_kode": "1.2.1.4.1.15.2",
       "kegiatan_nama": "Persiapan akreditasi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17708,7 +17708,7 @@
       "kegiatan_id": "2624",
       "kegiatan_kode": "1.2.1.4.1.2.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi  semua jenjang yang terakreditasi nasional  (BAN-PT atau LAM)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17760,7 +17760,7 @@
       "kegiatan_id": "2673",
       "kegiatan_kode": "1.2.1.4.1.12.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi Kelembagaan dan Ranking Bereputasi Global (QS By Subject)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17812,7 +17812,7 @@
       "kegiatan_id": "2674",
       "kegiatan_kode": "1.2.1.4.1.12.3",
       "kegiatan_nama": "Pelaporan data capaian QS by Subject UGM",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17864,7 +17864,7 @@
       "kegiatan_id": "2675",
       "kegiatan_kode": "1.2.1.4.1.12.4",
       "kegiatan_nama": "Pemantauan data capaian QS by Subject UGM",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17916,7 +17916,7 @@
       "kegiatan_id": "2676",
       "kegiatan_kode": "1.2.1.4.1.12.5",
       "kegiatan_nama": "Pemetaan potensi program studi untuk masuk dalam ranking QS by subject",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -17968,7 +17968,7 @@
       "kegiatan_id": "7855",
       "kegiatan_kode": "1.2.1.4.1.12.7",
       "kegiatan_nama": "Sosialisasi dan pendampingan subject QS di  fakultas dan sekolah",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18020,7 +18020,7 @@
       "kegiatan_id": "2677",
       "kegiatan_kode": "1.2.1.4.1.12.6",
       "kegiatan_nama": "Sosialisasi dan Pendampingan subject QS di fakultas dan sekolah",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18072,7 +18072,7 @@
       "kegiatan_id": "2640",
       "kegiatan_kode": "1.2.1.4.1.7.1",
       "kegiatan_nama": "Monitoring Hasil Akreditasi /Sertifikasi atau Perankingan",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18124,7 +18124,7 @@
       "kegiatan_id": "2643",
       "kegiatan_kode": "1.2.1.4.1.7.4",
       "kegiatan_nama": "Monitoring kecukupan syarat indikator PEMPT secara periodik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18176,7 +18176,7 @@
       "kegiatan_id": "2641",
       "kegiatan_kode": "1.2.1.4.1.7.2",
       "kegiatan_nama": "Pemantauan dan evaluasi SPMI program studi dan perguruan tinggi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18228,7 +18228,7 @@
       "kegiatan_id": "2642",
       "kegiatan_kode": "1.2.1.4.1.7.3",
       "kegiatan_nama": "Penyusunan proses bisnis fitur sistem informasi pemantauan akreditasi yang Permendikbud No. 53/2023 dan Peraturan BAN-PT 2024",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18280,7 +18280,7 @@
       "kegiatan_id": "7856",
       "kegiatan_kode": "1.2.1.4.1.28.1",
       "kegiatan_nama": "Pengumpulan data pendukung isian borang pemeringkatan QS WUR",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18332,7 +18332,7 @@
       "kegiatan_id": "7857",
       "kegiatan_kode": "1.2.1.4.1.29.1",
       "kegiatan_nama": "Pengumpulan data pendukung isian borang pemeringkatan THE IR",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18384,7 +18384,7 @@
       "kegiatan_id": "7369",
       "kegiatan_kode": "1.2.1.4.1.8.11",
       "kegiatan_nama": "Monitoring pelaksanaan RTM level fakulas",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18436,7 +18436,7 @@
       "kegiatan_id": "2650",
       "kegiatan_kode": "1.2.1.4.1.8.7",
       "kegiatan_nama": "Monitoring pelaksanaan RTM level fakultas dan pelaksanaan rencana tindak lanjut prodi/fakultas",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18488,7 +18488,7 @@
       "kegiatan_id": "7368",
       "kegiatan_kode": "1.2.1.4.1.8.10",
       "kegiatan_nama": "Pelaksanaan AMI Program Studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18540,7 +18540,7 @@
       "kegiatan_id": "2651",
       "kegiatan_kode": "1.2.1.4.1.8.8",
       "kegiatan_nama": "Pelaksanaan kegiatan RTM Level Universitas",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18592,7 +18592,7 @@
       "kegiatan_id": "2644",
       "kegiatan_kode": "1.2.1.4.1.8.1",
       "kegiatan_nama": "Pelaksanaan Penjaminan Mutu dan Audit Mutu",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18644,7 +18644,7 @@
       "kegiatan_id": "2645",
       "kegiatan_kode": "1.2.1.4.1.8.2",
       "kegiatan_nama": "Pelaksanaan SPMI-AMI terintegrasi berdasarkan siklus PPEPP",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18696,7 +18696,7 @@
       "kegiatan_id": "2649",
       "kegiatan_kode": "1.2.1.4.1.8.6",
       "kegiatan_nama": "Pelatihan auditor AMI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18748,7 +18748,7 @@
       "kegiatan_id": "2652",
       "kegiatan_kode": "1.2.1.4.1.8.9",
       "kegiatan_nama": "Pemantauan pelaksanaan rencana tindak lanjut dari direktorat/unit terkait",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18800,7 +18800,7 @@
       "kegiatan_id": "2647",
       "kegiatan_kode": "1.2.1.4.1.8.4",
       "kegiatan_nama": "Penyesuaian instrumen evaluasi diri program studi sesuai aturan baru",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18852,7 +18852,7 @@
       "kegiatan_id": "2646",
       "kegiatan_kode": "1.2.1.4.1.8.3",
       "kegiatan_nama": "Penyiapan AMI",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18904,7 +18904,7 @@
       "kegiatan_id": "2648",
       "kegiatan_kode": "1.2.1.4.1.8.5",
       "kegiatan_nama": "Sosialisasi kecukupan syarat indikator PEMPS ke semua program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -18956,7 +18956,7 @@
       "kegiatan_id": "7374",
       "kegiatan_kode": "1.2.1.4.1.23.3",
       "kegiatan_nama": "Laporan monitoring kecukupan data dan syarat indikator PEMPS",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19008,7 +19008,7 @@
       "kegiatan_id": "7851",
       "kegiatan_kode": "1.2.1.4.1.23.5",
       "kegiatan_nama": "Laporan monitoring kecukupan data dan syarat indikator syarat perlu terakreditasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19060,7 +19060,7 @@
       "kegiatan_id": "6875",
       "kegiatan_kode": "1.2.1.4.1.23.2",
       "kegiatan_nama": "Monitoring kecukupan data dan syarat indikator PEMPS secara periodik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19112,7 +19112,7 @@
       "kegiatan_id": "7849",
       "kegiatan_kode": "1.2.1.4.1.23.4",
       "kegiatan_nama": "Monitoring kecukupan data dan syarat indikator syarat perlu terakreditasi secara periodik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19164,7 +19164,7 @@
       "kegiatan_id": "6874",
       "kegiatan_kode": "1.2.1.4.1.23.1",
       "kegiatan_nama": "Penyusunan proses bisnis fitur sistem informasi pemantauan akreditasi sesuai Permendikbud No. 53/2023 dan Peraturan BAN-PT 2024",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19216,7 +19216,7 @@
       "kegiatan_id": "2654",
       "kegiatan_kode": "1.2.1.4.1.9.2",
       "kegiatan_nama": "Fasilitasi pelaksanaan akreditasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19268,7 +19268,7 @@
       "kegiatan_id": "2653",
       "kegiatan_kode": "1.2.1.4.1.9.1",
       "kegiatan_nama": "Monitoring Hasil Akreditasi /Sertifikasi atau Perankingan",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19320,7 +19320,7 @@
       "kegiatan_id": "2658",
       "kegiatan_kode": "1.2.1.4.1.9.6",
       "kegiatan_nama": "Monitoring kecukupan data dan syarat indikator PEMPS secara periodik",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19372,7 +19372,7 @@
       "kegiatan_id": "2655",
       "kegiatan_kode": "1.2.1.4.1.9.3",
       "kegiatan_nama": "Pemantauan data akreditasi Prodi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19424,7 +19424,7 @@
       "kegiatan_id": "2656",
       "kegiatan_kode": "1.2.1.4.1.9.4",
       "kegiatan_nama": "Pendampingan penyusunan instrumen akreditasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19476,7 +19476,7 @@
       "kegiatan_id": "2657",
       "kegiatan_kode": "1.2.1.4.1.9.5",
       "kegiatan_nama": "Penyusunan proses bisnis fitur sistem informasi pemantauan akreditasi sesuai Permendikbud No. 53/2023 dan Peraturan BAN-PT 2024",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19528,7 +19528,7 @@
       "kegiatan_id": "7373",
       "kegiatan_kode": "1.2.1.4.1.27.3",
       "kegiatan_nama": "Pemantauan pelaksanaan rencana tindak lanjut dari program studi/fakultas/unit kerja terkait",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19580,7 +19580,7 @@
       "kegiatan_id": "7372",
       "kegiatan_kode": "1.2.1.4.1.27.2",
       "kegiatan_nama": "Penyiapan menu pemantauan RTL dalam SI-EDPS",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19632,7 +19632,7 @@
       "kegiatan_id": "7371",
       "kegiatan_kode": "1.2.1.4.1.27.1",
       "kegiatan_nama": "Penyiapan proses bisnis",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19684,7 +19684,7 @@
       "kegiatan_id": "2678",
       "kegiatan_kode": "1.2.1.4.1.13.1",
       "kegiatan_nama": "Peningkatan mtu dan relevansi program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19736,7 +19736,7 @@
       "kegiatan_id": "7366",
       "kegiatan_kode": "1.2.1.4.1.26.2",
       "kegiatan_nama": "Monitoring kecukupan syarat indikator PEMPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19788,7 +19788,7 @@
       "kegiatan_id": "7845",
       "kegiatan_kode": "1.2.1.4.1.26.6",
       "kegiatan_nama": "Pelaksanaan penyusunan dokumen AIPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19840,7 +19840,7 @@
       "kegiatan_id": "7846",
       "kegiatan_kode": "1.2.1.4.1.26.7",
       "kegiatan_nama": "Pelaksanaan review dokumen AIPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19892,7 +19892,7 @@
       "kegiatan_id": "7844",
       "kegiatan_kode": "1.2.1.4.1.26.5",
       "kegiatan_nama": "Pelaporan monitoring kecukupan indikator syarat perlu unggul AIPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19944,7 +19944,7 @@
       "kegiatan_id": "7367",
       "kegiatan_kode": "1.2.1.4.1.26.3",
       "kegiatan_nama": "Pelaporan monitoring kecukupan syarat indikator PEMPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -19996,7 +19996,7 @@
       "kegiatan_id": "7365",
       "kegiatan_kode": "1.2.1.4.1.26.1",
       "kegiatan_nama": "Pemetaan kecukupan capaian indikator Pemantauan dan Evaluasi Mutu Perguruan Tinggi (PEMPT)",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20048,7 +20048,7 @@
       "kegiatan_id": "7843",
       "kegiatan_kode": "1.2.1.4.1.26.4",
       "kegiatan_nama": "Pemetaan kecukupan syarat perlu unggul AIPT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20100,7 +20100,7 @@
       "kegiatan_id": "7847",
       "kegiatan_kode": "1.2.1.4.1.26.8",
       "kegiatan_nama": "Proses submit dokumen akreditasi AIPT ke SAPTO BAN PT",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20152,7 +20152,7 @@
       "kegiatan_id": "2672",
       "kegiatan_kode": "1.2.1.4.1.11.9",
       "kegiatan_nama": "Fasilitasi hibah peningkatan reputasi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20204,7 +20204,7 @@
       "kegiatan_id": "2664",
       "kegiatan_kode": "1.2.1.4.1.11.1",
       "kegiatan_nama": "Pelaksanaan Akreditasi / Sertifikasi Kelembagaan dan Ranking Bereputasi Global",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20256,7 +20256,7 @@
       "kegiatan_id": "2669",
       "kegiatan_kode": "1.2.1.4.1.11.6",
       "kegiatan_nama": "Pelaksanaan pertemuan pemeringkatan global dalam rangka benchmarking reputation performance, green campus dan SDGs",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20308,7 +20308,7 @@
       "kegiatan_id": "7221",
       "kegiatan_kode": "1.2.1.4.1.11.10",
       "kegiatan_nama": "Pelaksanaan pertemuan pemeringkatan global dalam rangka pameran pendidikan/benchmarking reputation performance",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20360,7 +20360,7 @@
       "kegiatan_id": "2665",
       "kegiatan_kode": "1.2.1.4.1.11.2",
       "kegiatan_nama": "Pelaporan data capaian global",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20464,7 +20464,7 @@
       "kegiatan_id": "2670",
       "kegiatan_kode": "1.2.1.4.1.11.7",
       "kegiatan_nama": "Pengumpulan data dan data submission untuk pemeringkatan QS WUR, AUR , by-Subject, QS sustainability, THE Impact dan UIGreenmetric",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -20516,7 +20516,7 @@
       "kegiatan_id": "2668",
       "kegiatan_kode": "1.2.1.4.1.11.5",
       "kegiatan_nama": "Penyelenggaraan kegiatan prominent public alumni lecture",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -23740,7 +23740,7 @@
       "kegiatan_id": "2723",
       "kegiatan_kode": "1.2.2.2.1.4.1",
       "kegiatan_nama": "Pengembangan konten pembelajaran atau penelitian sebagai audio visual yang dimuat dalam kanal pengetahuan",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -128364,7 +128364,7 @@
       "kegiatan_id": "6816",
       "kegiatan_kode": "4.1.13.1.1.16.1",
       "kegiatan_nama": "Implementasi tata kelola dan layanan sistem informasi berbasis identity access management pada SIMASTER hingga level program studi",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -128676,7 +128676,7 @@
       "kegiatan_id": "7346",
       "kegiatan_kode": "4.1.13.1.1.25.3",
       "kegiatan_nama": "Implementasi read replica dan pilot light recovery pattern di Simaster",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {
@@ -136060,7 +136060,7 @@
       "kegiatan_id": "7778",
       "kegiatan_kode": "4.1.13.1.5.25.3",
       "kegiatan_nama": "Fitur pembaruan ruang hijau di Simaster Web",
-      "ref_iku": "IKU 1. Angka Efisiensi Edukasi perguruan tinggi (AEE PT)",
+      "ref_iku": "Belum Ada IKU",
       "ref_tahun_iku": 2026
     },
     {

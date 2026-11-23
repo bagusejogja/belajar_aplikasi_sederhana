@@ -100,6 +100,7 @@ export default function DashboardLayout({
       case '/pengajuan-rkat': return 'Pengajuan Perubahan RKAT';
       case '/layanan-publik': return 'Portal Layanan Publik (Form & IKU)';
       case '/anggaran/layanan-publik': return 'Portal Layanan Publik (Form & IKU)';
+      case '/anggaran/iku': return 'Katalog & Pemetaan IKU';
       case '/iku': return 'Katalog & Pemetaan IKU';
       case '/input-mak': return 'Pengajuan Revisi MAK Unit';
       case '/anggaran/usulan': return 'Revisi Terjadwal';
