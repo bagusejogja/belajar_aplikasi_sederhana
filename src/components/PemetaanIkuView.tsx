@@ -8,7 +8,8 @@ import {
   RefreshCw, FileSpreadsheet, ArrowLeft, Building2, HelpCircle,
   Trash2, ArrowRightLeft, AlertTriangle, RotateCcw,
   Check, X, Eye, EyeOff, PieChart as PieChartIcon, CheckSquare, Square,
-  Lock, Unlock, Info, Edit3, Pencil, Loader2, PlusCircle, FileEdit
+  Lock, Unlock, Info, Edit3, Pencil, Loader2, PlusCircle, FileEdit,
+  Wallet, TrendingUp, Coins, Activity
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import ExcelJS from 'exceljs';
@@ -43,6 +44,8 @@ interface IkuItem {
   kegiatan_nama: string;
   ref_iku: string;
   ref_tahun_iku: number;
+  anggaran?: number;
+  realisasi?: number;
 }
 
 interface IkuGroup {
@@ -50,6 +53,9 @@ interface IkuGroup {
   ref_tahun_iku: number;
   uraian?: string;
   count: number;
+  totalAnggaran?: number;
+  totalRealisasi?: number;
+  persenRealisasi?: number;
   items: IkuItem[];
 }
 
@@ -110,6 +116,24 @@ export function getIkuUraian(group: { ref_iku: string; uraian?: string }): strin
   return null;
 }
 
+export function formatRupiahShort(amount: number): string {
+  if (!amount || amount === 0) return '0';
+  if (Math.abs(amount) >= 1_000_000_000_000) {
+    return `${(amount / 1_000_000_000_000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} T`;
+  }
+  if (Math.abs(amount) >= 1_000_000_000) {
+    return `${(amount / 1_000_000_000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} M`;
+  }
+  if (Math.abs(amount) >= 1_000_000) {
+    return `${(amount / 1_000_000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} Jt`;
+  }
+  return amount.toLocaleString('id-ID');
+}
+
+export function formatRupiahFull(amount: number): string {
+  return (amount || 0).toLocaleString('id-ID');
+}
+
 const PIE_COLORS = [
   '#2563eb', '#3b82f6', '#4f46e5', '#6366f1', '#7c3aed',
   '#8b5cf6', '#9333ea', '#a855f7', '#0891b2', '#06b6d4',
@@ -121,12 +145,17 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
   const [selectedTahun, setSelectedTahun] = useState<string>('2026');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedRef, setSelectedRef] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<'grouped' | 'table'>('grouped');
+  const [viewMode, setViewMode] = useState<'grouped' | 'rekap' | 'table'>('grouped');
 
   const [loading, setLoading] = useState<boolean>(true);
   const [groups, setGroups] = useState<IkuGroup[]>([]);
   const [masters, setMasters] = useState<Array<{ id: number; ref_tahun_iku: number; nama_ref_iku: string; uraian?: string }>>([]);
   const [totalMatched, setTotalMatched] = useState<number>(0);
+  const [summary, setSummary] = useState<{
+    totalAnggaran: number;
+    totalRealisasi: number;
+    persenRealisasi: number;
+  }>({ totalAnggaran: 0, totalRealisasi: 0, persenRealisasi: 0 });
 
   // POIN 2: Accordion default tertutup semua saja
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -495,6 +524,22 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         setMasters(json.masters || []);
         setTotalMatched(json.totalMatchedRows || 0);
 
+        if (json.summary) {
+          setSummary(json.summary);
+        } else {
+          let tAng = 0;
+          let tReal = 0;
+          fetchedGroups.forEach(g => {
+            tAng += g.totalAnggaran || 0;
+            tReal += g.totalRealisasi || 0;
+          });
+          setSummary({
+            totalAnggaran: tAng,
+            totalRealisasi: tReal,
+            persenRealisasi: tAng > 0 ? Math.round((tReal / tAng) * 10000) / 100 : 0
+          });
+        }
+
         // Sinkronisasi status gembok dari server
         if (json.lockedIds && Array.isArray(json.lockedIds)) {
           const serverLocks: Record<number, boolean> = {};
@@ -817,6 +862,9 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
           name: shortName,
           fullName: g.ref_iku,
           count: g.count,
+          anggaran: g.totalAnggaran || 0,
+          realisasi: g.totalRealisasi || 0,
+          persen: g.persenRealisasi || 0,
           tahun: g.ref_tahun_iku
         };
       })
@@ -915,6 +963,9 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       'Total Kegiatan RKAT',
       'Sudah Dikunci',
       'Belum Dikunci',
+      'Pagu Anggaran (Rp)',
+      'Realisasi Serapan (Rp)',
+      '% Serapan',
       'Progres Pemetaan'
     ];
 
@@ -932,15 +983,20 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       { key: 'no', width: 6 },
       { key: 'tahun', width: 10 },
       { key: 'ref_iku', width: 50 },
-      { key: 'total', width: 20 },
-      { key: 'locked', width: 16 },
-      { key: 'unlocked', width: 16 },
+      { key: 'total', width: 18 },
+      { key: 'locked', width: 14 },
+      { key: 'unlocked', width: 14 },
+      { key: 'anggaran', width: 22 },
+      { key: 'realisasi', width: 22 },
+      { key: 'persen_serapan', width: 14 },
       { key: 'pct', width: 18 },
     ];
 
     const activeGroupsWithData = groups.filter(g => g.items.length > 0);
     let totalAllKegiatan = 0;
     let totalAllLocked = 0;
+    let totalAllAnggaranExport = 0;
+    let totalAllRealisasiExport = 0;
 
     activeGroupsWithData.forEach((g, idx) => {
       const lockedCount = g.items.filter(it => lockedItemIds[it.id]).length;
@@ -949,6 +1005,12 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       totalAllKegiatan += g.items.length;
       totalAllLocked += lockedCount;
 
+      const gAng = g.totalAnggaran || 0;
+      const gReal = g.totalRealisasi || 0;
+      const gPersen = gAng > 0 ? ((gReal / gAng) * 100).toFixed(1) + '%' : '0%';
+      totalAllAnggaranExport += gAng;
+      totalAllRealisasiExport += gReal;
+
       const row = summarySheet.addRow([
         idx + 1,
         g.ref_tahun_iku,
@@ -956,6 +1018,9 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         g.items.length,
         lockedCount,
         unLockedCount,
+        gAng,
+        gReal,
+        gPersen,
         `${pct}%`
       ]);
 
@@ -968,7 +1033,12 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       row.getCell(4).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(6).alignment = { vertical: 'middle', horizontal: 'center' };
-      row.getCell(7).alignment = { vertical: 'middle', horizontal: 'center' };
+      row.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
+      row.getCell(7).numFmt = '#,##0';
+      row.getCell(8).alignment = { vertical: 'middle', horizontal: 'right' };
+      row.getCell(8).numFmt = '#,##0';
+      row.getCell(9).alignment = { vertical: 'middle', horizontal: 'center' };
+      row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
 
       row.eachCell((cell) => {
         if (isEven) {
@@ -995,6 +1065,9 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       totalAllKegiatan,
       totalAllLocked,
       totalAllKegiatan - totalAllLocked,
+      totalAllAnggaranExport,
+      totalAllRealisasiExport,
+      totalAllAnggaranExport > 0 ? ((totalAllRealisasiExport / totalAllAnggaranExport) * 100).toFixed(1) + '%' : '0%',
       `${totalAllKegiatan > 0 ? Math.round((totalAllLocked / totalAllKegiatan) * 100) : 0}%`
     ]);
     totalRow.height = 22;
@@ -1008,7 +1081,12 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
     totalRow.getCell(4).alignment = { vertical: 'middle', horizontal: 'center' };
     totalRow.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
     totalRow.getCell(6).alignment = { vertical: 'middle', horizontal: 'center' };
-    totalRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'center' };
+    totalRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
+    totalRow.getCell(7).numFmt = '#,##0';
+    totalRow.getCell(8).alignment = { vertical: 'middle', horizontal: 'right' };
+    totalRow.getCell(8).numFmt = '#,##0';
+    totalRow.getCell(9).alignment = { vertical: 'middle', horizontal: 'center' };
+    totalRow.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
     totalRow.eachCell((cell) => {
       cell.border = {
         top: { style: 'medium', color: { argb: 'FF94A3B8' } },
@@ -1064,6 +1142,9 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         'Status Kunci',
         'Kode Kegiatan',
         'Nama Kegiatan (RKAT)',
+        'Pagu Anggaran (Rp)',
+        'Realisasi Serapan (Rp)',
+        '% Serapan',
         'Kode Program',
         'Nama Program',
         'Kode Sasaran',
@@ -1085,23 +1166,33 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
       sheet.columns = [
         { key: 'no', width: 6 },
         { key: 'status', width: 15 },
-        { key: 'kegiatan_kode', width: 16 },
-        { key: 'kegiatan_nama', width: 44 },
-        { key: 'program_kode', width: 14 },
-        { key: 'program_nama', width: 30 },
-        { key: 'sasaran_kode', width: 14 },
-        { key: 'sasaran_nama', width: 30 },
-        { key: 'tujuan_kode', width: 14 },
-        { key: 'tujuan_nama', width: 30 },
+        { key: 'kegiatan_kode', width: 18 },
+        { key: 'kegiatan_nama', width: 45 },
+        { key: 'anggaran', width: 22 },
+        { key: 'realisasi', width: 22 },
+        { key: 'persen_serapan', width: 14 },
+        { key: 'program_kode', width: 16 },
+        { key: 'program_nama', width: 32 },
+        { key: 'sasaran_kode', width: 16 },
+        { key: 'sasaran_nama', width: 32 },
+        { key: 'tujuan_kode', width: 16 },
+        { key: 'tujuan_nama', width: 32 },
       ];
 
       g.items.forEach((item, itemIdx) => {
         const isLocked = lockedItemIds[item.id];
+        const itAng = item.anggaran || 0;
+        const itReal = item.realisasi || 0;
+        const itPct = itAng > 0 ? ((itReal / itAng) * 100).toFixed(1) + '%' : '0%';
+
         const row = sheet.addRow([
           itemIdx + 1,
           isLocked ? '🔒 Terkunci' : 'Belum Dikunci',
           item.kegiatan_kode || '-',
           item.kegiatan_nama || '-',
+          itAng,
+          itReal,
+          itPct,
           item.program_kode || '-',
           item.program_nama || '-',
           item.sasaran_kode || '-',
@@ -1117,9 +1208,14 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
         row.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
         row.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
         row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' };
-        row.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
+        row.getCell(5).alignment = { vertical: 'middle', horizontal: 'right' };
+        row.getCell(5).numFmt = '#,##0';
+        row.getCell(6).alignment = { vertical: 'middle', horizontal: 'right' };
+        row.getCell(6).numFmt = '#,##0';
         row.getCell(7).alignment = { vertical: 'middle', horizontal: 'center' };
-        row.getCell(9).alignment = { vertical: 'middle', horizontal: 'center' };
+        row.getCell(8).alignment = { vertical: 'middle', horizontal: 'center' };
+        row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
+        row.getCell(12).alignment = { vertical: 'middle', horizontal: 'center' };
 
         row.eachCell((cell) => {
           if (isRowEven) {
@@ -1320,9 +1416,85 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
           </div>
         </div>
 
-        {/* POIN 4: GRAFIK PIE CHART 50% KIRI & KETERANGAN 50% KANAN */}
+        {/* ROW 2: KARTU STATISTIK KEUANGAN (PAGU ANGGARAN & REALISASI SERAPAN DARI RKAT) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="bg-gradient-to-br from-blue-900 to-indigo-950 rounded-2xl p-4.5 text-white shadow-md flex items-center justify-between border border-blue-800/80">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-blue-300 flex items-center gap-1.5 mb-1">
+                <Wallet size={13} className="text-blue-400" />
+                <span>PAGU ANGGARAN (RKAT {selectedTahun === 'all' ? '2026' : selectedTahun})</span>
+              </span>
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white" title={`Rp ${formatRupiahFull(summary.totalAnggaran)}`}>
+                Rp {formatRupiahShort(summary.totalAnggaran)}
+              </div>
+              <span className="text-[11px] font-medium text-blue-200 mt-1 block">
+                Total alokasi belanja terpetakan
+              </span>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-white/10 text-blue-300 flex items-center justify-center shrink-0 border border-white/15 backdrop-blur-xs">
+              <Coins size={22} />
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-emerald-900 to-teal-950 rounded-2xl p-4.5 text-white shadow-md flex items-center justify-between border border-emerald-800/80">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5 mb-1">
+                <TrendingUp size={13} className="text-emerald-400" />
+                <span>REALISASI SERAPAN</span>
+              </span>
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white" title={`Rp ${formatRupiahFull(summary.totalRealisasi)}`}>
+                Rp {formatRupiahShort(summary.totalRealisasi)}
+              </div>
+              <span className="text-[11px] font-medium text-emerald-200 mt-1 block">
+                Total serapan transaksi tercatat
+              </span>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-white/10 text-emerald-300 flex items-center justify-center shrink-0 border border-white/15 backdrop-blur-xs">
+              <Activity size={22} />
+            </div>
+          </div>
+
+          <div className="bg-gradient-to-br from-purple-900 to-slate-950 rounded-2xl p-4.5 text-white shadow-md flex flex-col justify-between border border-purple-800/80">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-purple-300 flex items-center gap-1.5 mb-1">
+                  <PieChartIcon size={13} className="text-purple-400" />
+                  <span>PERSENTASE SERAPAN</span>
+                </span>
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-white">
+                  {summary.persenRealisasi.toFixed(2)}%
+                </div>
+              </div>
+              <span className={`px-2.5 py-1 rounded-xl text-xs font-black uppercase tracking-wider border ${
+                summary.persenRealisasi >= 75 
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' 
+                  : summary.persenRealisasi >= 50 
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/30' 
+                    : 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+              }`}>
+                {summary.persenRealisasi >= 75 ? 'Optimal' : summary.persenRealisasi >= 50 ? 'Sedang' : 'Rendah'}
+              </span>
+            </div>
+            {/* Visual Progress Bar */}
+            <div className="mt-2.5">
+              <div className="w-full bg-black/40 h-2 rounded-full overflow-hidden border border-white/10">
+                <div 
+                  className="bg-gradient-to-r from-emerald-400 to-teal-300 h-full rounded-full transition-all duration-500" 
+                  style={{ width: `${Math.min(100, Math.max(0, summary.persenRealisasi))}%` }}
+                />
+              </div>
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-300 mt-1">
+                <span>0%</span>
+                <span>Rasio: Realisasi / Pagu</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* GRAFIK PIE CHART DAN TABEL DISTRIBUSI INDIKATOR LENGKAP */}
         {showChart && chartData.length > 0 && (
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-3 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-5 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
@@ -1330,7 +1502,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                   <span>Grafik Distribusi Jumlah Kegiatan per IKU (Tahun {selectedTahun === 'all' ? '2025 - 2026' : selectedTahun})</span>
                 </h3>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Diagram proporsi kegiatan RKAT (separuh kiri) dan keterangan indikator lengkap (separuh kanan). Klik potongan atau keterangan untuk menyaring.
+                  Diagram proporsi kegiatan RKAT terpetakan per IKU beserta rincian pagu anggaran dan realisasi serapan di tabel bawahnya.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1348,24 +1520,28 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
               </div>
             </div>
 
-            {/* Layout 2 Kolom: Kiri Setengah Halaman (Grafik), Kanan Setengah Halaman (Keterangan) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center pt-2">
-              {/* SISI KIRI: Setengah Halaman (lg:col-span-6) untuk Grafik Donut / Pie */}
-              <div className="lg:col-span-6 h-80 w-full flex items-center justify-center relative">
+            {/* AREA GRAFIK DONUT / PIE (CENTERED DENGAN TOOLTIP RAPI DAN LUAS) */}
+            <div className="w-full flex flex-col items-center justify-center py-2 relative">
+              <div className="h-80 sm:h-96 w-full max-w-2xl relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Tooltip
+                      allowEscapeViewBox={{ x: true, y: true }}
+                      wrapperStyle={{ zIndex: 100 }}
                       contentStyle={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.98)',
-                        borderRadius: '1rem',
-                        border: '1px solid #e2e8f0',
-                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
+                        backgroundColor: '#ffffff',
+                        borderRadius: '0.75rem',
+                        border: '1px solid #cbd5e1',
+                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
+                        padding: '10px 14px',
                         fontSize: '11px',
-                        fontWeight: 'bold',
-                        maxWidth: '340px'
+                        fontWeight: '600',
+                        color: '#1e293b',
+                        maxWidth: '320px',
+                        lineHeight: '1.4'
                       }}
                       formatter={(val: any, name: any, item: any) => [
-                        `${val} Kegiatan (${Math.round((Number(val) / (totalMatched || 1)) * 100)}%)`,
+                        `${val} Kegiatan (${Math.round((Number(val) / (totalMatched || 1)) * 100)}%)${item?.payload?.anggaran > 0 ? `\n• Pagu: Rp ${formatRupiahShort(item.payload.anggaran)}\n• Serapan: Rp ${formatRupiahShort(item.payload.realisasi)} (${item.payload.persen}%)` : ''}`,
                         item.payload.fullName
                       ]}
                     />
@@ -1375,8 +1551,8 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={65}
-                      outerRadius={115}
+                      innerRadius={75}
+                      outerRadius={130}
                       paddingAngle={2}
                       animationDuration={600}
                       onClick={(entry: any) => {
@@ -1400,62 +1576,134 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
 
                 {/* Center Donut Info */}
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-                  <div className="text-2xl font-black text-slate-900 font-mono tracking-tight leading-none">
+                  <div className="text-3xl font-black text-slate-900 font-mono tracking-tight leading-none">
                     {totalMatched}
                   </div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1.5">
                     Total Kegiatan
                   </div>
                 </div>
               </div>
+              <div className="text-[11px] text-slate-400 font-medium mt-1">
+                Arahkan kursor atau klik potongan grafik untuk memfilter rincian kegiatan
+              </div>
+            </div>
 
-              {/* SISI KANAN: Setengah Halaman (lg:col-span-6) untuk Keterangan / Legend Interaktif */}
-              <div className="lg:col-span-6 bg-slate-50/80 rounded-2xl p-4 border border-slate-200/80 space-y-2">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                  <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
-                    Keterangan Distribusi ({chartData.length} Indikator):
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-medium">
-                    Klik item untuk filter
-                  </span>
-                </div>
-                
-                <div className="overflow-y-auto max-h-64 pr-1 space-y-1.5 custom-scrollbar">
-                  {chartData.map((item, idx) => {
-                    const pct = Math.round((item.count / (totalMatched || 1)) * 100);
-                    const color = item.fullName === 'Belum Ada IKU' ? '#f59e0b' : PIE_COLORS[idx % PIE_COLORS.length];
-                    const isSelected = selectedRef === item.fullName;
+            {/* TABEL KETERANGAN DISTRIBUSI (DI BAWAH GRAFIK DENGAN ANGGARAN, REALISASI, DAN %) */}
+            <div className="bg-slate-50/70 rounded-2xl border border-slate-200/80 overflow-hidden">
+              <div className="p-3.5 sm:p-4 bg-slate-100/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <Info size={14} className="text-blue-600" />
+                  <span>Keterangan Distribusi ({chartData.length} Indikator):</span>
+                </span>
+                <span className="text-[10px] text-slate-500 font-medium">
+                  Klik salah satu baris untuk memfilter tampilan daftar kegiatan di bawah
+                </span>
+              </div>
 
-                    return (
-                      <div
-                        key={`legend-item-${idx}`}
-                        onClick={() => {
-                          setSelectedRef(item.fullName);
-                          setViewMode('grouped');
-                        }}
-                        className={`flex items-center justify-between gap-2 p-2 rounded-xl text-xs cursor-pointer transition-all ${
-                          isSelected 
-                            ? 'bg-blue-100/90 border border-blue-300 font-black text-blue-900 shadow-2xs' 
-                            : 'bg-white hover:bg-slate-100/80 text-slate-700 border border-slate-100 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span 
-                            className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white" 
-                            style={{ backgroundColor: color }}
-                          />
-                          <span className="truncate font-semibold text-[11px]" title={item.fullName}>
-                            {item.fullName}
-                          </span>
-                        </div>
-                        <div className="shrink-0 flex items-center gap-1.5 font-mono text-[11px] font-bold">
-                          <span className="text-slate-800">{item.count} keg.</span>
-                          <span className="text-slate-400 text-[10px]">({pct}%)</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="overflow-x-auto max-h-96 custom-scrollbar">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-100/90 text-slate-600 uppercase text-[10px] font-black sticky top-0 z-10 border-b border-slate-200">
+                    <tr>
+                      <th className="py-2.5 px-3 w-10 text-center">No</th>
+                      <th className="py-2.5 px-3">Indikator IKU</th>
+                      <th className="py-2.5 px-3 text-right">Jumlah Kegiatan</th>
+                      <th className="py-2.5 px-3 text-right">Porsi (%)</th>
+                      <th className="py-2.5 px-3 text-right">Pagu Anggaran (Rp)</th>
+                      <th className="py-2.5 px-3 text-right">Realisasi Serapan (Rp)</th>
+                      <th className="py-2.5 px-3 text-center">% Serapan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 bg-white">
+                    {chartData.map((item, idx) => {
+                      const pct = Math.round((item.count / (totalMatched || 1)) * 100);
+                      const color = item.fullName === 'Belum Ada IKU' ? '#f59e0b' : PIE_COLORS[idx % PIE_COLORS.length];
+                      const isSelected = selectedRef === item.fullName;
+
+                      return (
+                        <tr
+                          key={`dist-row-${idx}`}
+                          onClick={() => {
+                            setSelectedRef(item.fullName);
+                            setViewMode('grouped');
+                          }}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected 
+                              ? 'bg-blue-50/90 font-black text-blue-950' 
+                              : 'hover:bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          <td className="py-2 px-3 text-center text-slate-400 font-mono text-[10px]">
+                            {idx + 1}
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="flex items-center gap-2">
+                              <span 
+                                className="w-3 h-3 rounded-full shrink-0 shadow-2xs border border-white" 
+                                style={{ backgroundColor: color }}
+                              />
+                              <span className="font-semibold text-slate-800" title={item.fullName}>
+                                {item.fullName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-800">
+                            {item.count}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono text-slate-500">
+                            {pct}%
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-medium text-slate-800">
+                            {item.anggaran > 0 ? `Rp ${formatRupiahFull(item.anggaran)}` : '-'}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-medium text-emerald-700">
+                            {item.realisasi > 0 ? `Rp ${formatRupiahFull(item.realisasi)}` : '-'}
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            {item.anggaran > 0 ? (
+                              <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-black font-mono border ${
+                                Number(item.persen) >= 75
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : Number(item.persen) >= 50
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}>
+                                {item.persen}%
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-[10px]">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  {/* Footer Ringkasan Total */}
+                  <tfoot className="bg-slate-100/90 font-black text-slate-800 text-[11px] border-t-2 border-slate-300">
+                    <tr>
+                      <td colSpan={2} className="py-2.5 px-3 text-right uppercase tracking-wider">
+                        Total Keseluruhan:
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono">
+                        {totalMatched}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono">
+                        100%
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono">
+                        Rp {formatRupiahFull(summary.totalAnggaran)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-emerald-700">
+                        Rp {formatRupiahFull(summary.totalRealisasi)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black font-mono bg-blue-100 text-blue-900 border border-blue-200">
+                          {summary.persenRealisasi.toFixed(2)}%
+                        </span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
               </div>
             </div>
           </div>
@@ -1656,6 +1904,16 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                   >
                     <Layers size={13} />
                     <span>Grup IKU</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('rekap')}
+                    className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+                      viewMode === 'rekap' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Coins size={13} />
+                    <span>Rekap Anggaran</span>
                   </button>
                   <button
                     type="button"
@@ -1902,7 +2160,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                         </div>
                       </div>
 
-                      <div className="shrink-0 flex items-center">
+                      <div className="shrink-0 flex items-center gap-3">
                         <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-transform ${
                           isExpanded 
                             ? (isUnmapped ? 'bg-amber-600 text-white rotate-180' : 'bg-blue-600 text-white rotate-180') 
@@ -2186,6 +2444,25 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                                 <span className="text-[10px] font-bold text-slate-500">
                                                   Kegiatan RKAT
                                                 </span>
+                                                {(it.anggaran !== undefined && it.anggaran > 0) ? (
+                                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-mono" title={`Pagu: Rp ${formatRupiahFull(it.anggaran)}`}>
+                                                      Pagu: Rp {formatRupiahShort(it.anggaran)}
+                                                    </span>
+                                                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono" title={`Realisasi: Rp ${formatRupiahFull(it.realisasi || 0)}`}>
+                                                      Serapan: Rp {formatRupiahShort(it.realisasi || 0)}
+                                                      {it.anggaran > 0 && (
+                                                        <span className="ml-1 text-emerald-950 font-extrabold">
+                                                          ({((Number(it.realisasi || 0) / Number(it.anggaran)) * 100).toFixed(1)}%)
+                                                        </span>
+                                                      )}
+                                                    </span>
+                                                  </div>
+                                                ) : (
+                                                  <span className="text-[10px] font-medium text-slate-400 italic">
+                                                    (Pagu: Rp 0)
+                                                  </span>
+                                                )}
                                               </div>
                                               <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
                                                 {it.kegiatan_nama || '-'}
@@ -2472,6 +2749,185 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
           </div>
         )}
 
+        {/* CONTENT VIEW: TABEL REKAPITULASI EKSEKUTIF PAGU & SERAPAN PER IKU */}
+        {!loading && viewMode === 'rekap' && (
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5 sm:p-6 animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+                    <Coins size={18} className="text-blue-600" />
+                    <span>Tabel Rekapitulasi Alokasi Pagu &amp; Realisasi Serapan per Referensi IKU</span>
+                  </h3>
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
+                    Tahun {selectedTahun === 'all' ? '2026' : selectedTahun}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 font-medium mt-1">
+                  Matriks agregat seluruh indikator IKU, jumlah kegiatan RKAT, total pagu, realisasi serapan, dan persentase capaian.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportExcelAll}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                >
+                  <Download size={13} />
+                  <span>Unduh Rekap Excel</span>
+                </button>
+              </div>
+            </div>
+
+            {/* TABEL REKAP */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-2xs">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider">
+                    <th className="py-3 px-3 text-center w-12">No</th>
+                    <th className="py-3 px-4">Referensi Indikator Kinerja Utama (IKU)</th>
+                    <th className="py-3 px-3 text-center w-20">Tahun</th>
+                    <th className="py-3 px-3 text-center w-24">Kegiatan</th>
+                    <th className="py-3 px-4 text-right w-44">Pagu Anggaran (Rp)</th>
+                    <th className="py-3 px-4 text-right w-44">Realisasi Serapan (Rp)</th>
+                    <th className="py-3 px-4 text-center w-40">% Serapan</th>
+                    <th className="py-3 px-3 text-center w-24">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {groups.map((g, idx) => {
+                    const isUnmapped = g.ref_iku === 'Belum Ada IKU';
+                    const isEven = idx % 2 === 1;
+                    const groupKey = `${g.ref_tahun_iku}_${g.ref_iku}`;
+
+                    return (
+                      <tr 
+                        key={`rekap_${groupKey}`}
+                        className={`transition-colors hover:bg-blue-50/50 ${
+                          isUnmapped ? 'bg-amber-50/40 hover:bg-amber-100/40' : isEven ? 'bg-slate-50/40' : 'bg-white'
+                        }`}
+                      >
+                        <td className="py-3 px-3 text-center font-bold text-slate-400 font-mono">
+                          {isUnmapped ? '⚠️' : idx + 1}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="space-y-0.5">
+                            <span className={`font-black text-xs leading-snug block ${
+                              isUnmapped ? 'text-amber-950 font-black' : 'text-slate-900'
+                            }`}>
+                              {g.ref_iku}
+                            </span>
+                            {g.uraian && (
+                              <p className="text-[10px] text-slate-500 line-clamp-1 italic">
+                                {g.uraian}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-600">
+                          {g.ref_tahun_iku}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-700">
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200">
+                            {g.count}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-slate-900" title={`Rp ${formatRupiahFull(g.totalAnggaran || 0)}`}>
+                          {(g.totalAnggaran || 0) > 0 ? (
+                            `Rp ${formatRupiahFull(g.totalAnggaran || 0)}`
+                          ) : (
+                            <span className="text-slate-400 font-normal italic">Rp 0</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700" title={`Rp ${formatRupiahFull(g.totalRealisasi || 0)}`}>
+                          {(g.totalRealisasi || 0) > 0 ? (
+                            `Rp ${formatRupiahFull(g.totalRealisasi || 0)}`
+                          ) : (
+                            <span className="text-slate-400 font-normal italic">Rp 0</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="flex flex-col items-center gap-1">
+                            <div className="flex items-center justify-between w-full text-[10px] font-bold">
+                              <span className={`px-1.5 py-0.2 rounded font-black ${
+                                (g.persenRealisasi || 0) >= 75 
+                                  ? 'bg-emerald-100 text-emerald-800' 
+                                  : (g.persenRealisasi || 0) >= 50 
+                                    ? 'bg-amber-100 text-amber-800' 
+                                    : (g.persenRealisasi || 0) > 0 
+                                      ? 'bg-rose-100 text-rose-800' 
+                                      : 'bg-slate-100 text-slate-500'
+                              }`}>
+                                {(g.persenRealisasi || 0).toFixed(1)}%
+                              </span>
+                              <span className="text-slate-400 font-sans text-[9px]">
+                                {(g.persenRealisasi || 0) >= 75 ? 'Optimal' : (g.persenRealisasi || 0) >= 50 ? 'Sedang' : (g.persenRealisasi || 0) > 0 ? 'Rendah' : '-'}
+                              </span>
+                            </div>
+                            <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                              <div 
+                                className={`h-full rounded-full transition-all duration-300 ${
+                                  (g.persenRealisasi || 0) >= 75 
+                                    ? 'bg-emerald-500' 
+                                    : (g.persenRealisasi || 0) >= 50 
+                                      ? 'bg-amber-500' 
+                                      : 'bg-rose-500'
+                                }`}
+                                style={{ width: `${Math.min(100, Math.max(0, g.persenRealisasi || 0))}%` }}
+                              />
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewMode('grouped');
+                              setExpandedGroups({ [groupKey]: true });
+                              setTimeout(() => {
+                                const el = document.getElementById(isUnmapped ? 'group-unmapped-section' : groupKey);
+                                if (el) el.scrollIntoView({ behavior: 'smooth' });
+                              }, 100);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[10px] font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+                            title="Buka daftar rincian kegiatan untuk IKU ini"
+                          >
+                            <span>Rincian</span>
+                            <ChevronDown size={11} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-700">
+                    <td colSpan={3} className="py-3.5 px-4 text-center tracking-wider">
+                      TOTAL REKAPITULASI
+                    </td>
+                    <td className="py-3.5 px-3 text-center font-mono text-blue-300">
+                      {totalMatched}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono text-blue-200">
+                      Rp {formatRupiahFull(summary.totalAnggaran)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono text-emerald-300">
+                      Rp {formatRupiahFull(summary.totalRealisasi)}
+                    </td>
+                    <td className="py-3.5 px-4 text-center font-mono text-amber-300">
+                      {summary.persenRealisasi.toFixed(2)}%
+                    </td>
+                    <td className="py-3.5 px-3 text-center text-[10px] font-bold text-slate-400">
+                      -
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* CONTENT VIEW: TABLE FLAT (TABULAR) */}
         {!loading && viewMode === 'table' && (
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5">
@@ -2732,6 +3188,21 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                 }`}>
                                   IKU: {it.ref_iku}
                                 </span>
+                                {(it.anggaran !== undefined && it.anggaran > 0) && (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-mono" title={`Pagu: Rp ${formatRupiahFull(it.anggaran)}`}>
+                                      Pagu: Rp {formatRupiahShort(it.anggaran)}
+                                    </span>
+                                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono" title={`Realisasi: Rp ${formatRupiahFull(it.realisasi || 0)}`}>
+                                      Serapan: Rp {formatRupiahShort(it.realisasi || 0)}
+                                      {it.anggaran > 0 && (
+                                        <span className="ml-1 text-emerald-950 font-extrabold">
+                                          ({((Number(it.realisasi || 0) / Number(it.anggaran)) * 100).toFixed(1)}%)
+                                        </span>
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
                               <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
                                 {it.kegiatan_nama || '-'}

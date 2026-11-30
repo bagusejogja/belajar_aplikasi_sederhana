@@ -1,0 +1,171 @@
+version: '3.8'
+
+name: portalkeu-app
+
+services:
+    # -------------------------------------------------------------------------
+    # 1. Aplikasi Utama (Next.js 16 Standalone / Node.js)
+    # -------------------------------------------------------------------------
+    app:
+        image: ${LOCAL_REGISTRY:-registry.local}/portalkeu-app:${IMAGE_TAG:-latest}
+        build:
+            context: .
+            dockerfile: Dockerfile
+            args:
+                NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+                NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        restart: unless-stopped
+        env_file:
+            - stack.env
+        environment:
+            - NODE_ENV=production
+            - PORT=3000
+            - HOSTNAME=0.0.0.0
+        networks:
+            - portalkeu-network
+        volumes:
+            - app-storage:/app/storage
+            - app-public:/app/public
+        healthcheck:
+            test: ["CMD-SHELL", "nc -z 127.0.0.1 3000 || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 20s
+
+    # -------------------------------------------------------------------------
+    # 2. Web Server (Nginx Reverse Proxy & Static Asset Caching)
+    # -------------------------------------------------------------------------
+    web:
+        image: ${LOCAL_REGISTRY:-registry.local}/portalkeu-web:1.27-alpine
+        restart: unless-stopped
+        configs:
+            - source: nginx_conf
+              target: /etc/nginx/conf.d/default.conf
+        ports:
+            - "${HTTP_EXPOSE:-8080}:80"
+        networks:
+            - portalkeu-network
+        volumes:
+            - app-public:/var/www/html/public:ro
+        depends_on:
+            app:
+                condition: service_healthy
+
+    # -------------------------------------------------------------------------
+    # 3. Database (PostgreSQL / Relasional Lokal - Opsional/Pendukung)
+    # -------------------------------------------------------------------------
+    database:
+        image: ${LOCAL_REGISTRY:-registry.local}/portalkeu-database:16-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: "${DB_DATABASE:-portalkeu_db}"
+            POSTGRES_USER: "${DB_USERNAME:-portalkeu_user}"
+            POSTGRES_PASSWORD: "${DB_PASSWORD:-portalkeu_password}"
+        ports:
+            - "${DATABASE_EXPOSE:-5432}:5432"
+        networks:
+            - portalkeu-network
+        volumes:
+            - db-data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-portalkeu_user} -d ${DB_DATABASE:-portalkeu_db}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    app-storage:
+        driver: local
+        driver_opts:
+            type: none
+            o: bind
+            device: ${STORAGEPOINT:-./storage}
+    app-public:
+        driver: local
+        driver_opts:
+            type: none
+            o: bind
+            device: ${PUBLICPOINT:-./public}
+    db-data:
+        driver: local
+        driver_opts:
+            type: none
+            o: bind
+            device: ${DBPOINT:-./db-data}
+
+networks:
+    portalkeu-network:
+        driver: bridge
+
+configs:
+  nginx_conf:
+    content: |
+      upstream nextjs_upstream {
+          server app:3000;
+          keepalive 32;
+      }
+
+      server {
+          listen 80;
+          server_name _;
+          server_tokens off;
+          client_max_body_size 50M;
+
+          # Security Headers
+          add_header X-Frame-Options "SAMEORIGIN" always;
+          add_header X-Content-Type-Options "nosniff" always;
+          add_header X-XSS-Protection "1; mode=block" always;
+          add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+          # Blokir akses ke hidden files (.git, .env, dll)
+          location ~ /\.(?!well-known).* {
+              deny all;
+          }
+
+          # Next.js Static Cache (/_next/static/)
+          location /_next/static/ {
+              proxy_pass http://nextjs_upstream;
+              proxy_http_version 1.1;
+              proxy_set_header Connection "";
+              proxy_cache_bypass $$http_upgrade;
+              
+              expires 365d;
+              access_log off;
+              add_header Cache-Control "public, max-age=31536000, immutable";
+          }
+
+          # Public Static Files (Favicon, Logo, Gambar)
+          location ~* ^/(favicon\.ico|robots\.txt|images/|icons/|.*\.png|.*\.jpg|.*\.svg|.*\.webp)$$ {
+              proxy_pass http://nextjs_upstream;
+              proxy_http_version 1.1;
+              proxy_set_header Connection "";
+              expires 30d;
+              access_log off;
+              add_header Cache-Control "public, max-age=2592000";
+          }
+
+          # Main Application Reverse Proxy & WebSocket Support (Portalkeu Next.js App)
+          location / {
+              proxy_pass http://nextjs_upstream;
+              proxy_http_version 1.1;
+
+              # WebSocket Support (Next.js Server Actions & Hot Reload)
+              proxy_set_header Upgrade $$http_upgrade;
+              proxy_set_header Connection "upgrade";
+
+              proxy_set_header Host $$host;
+              proxy_set_header X-Real-IP $$remote_addr;
+              proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $$scheme;
+              proxy_set_header X-Forwarded-Host $$host;
+
+              # Timeout untuk file upload besar (misal lampiran berkas RKA / foto nota)
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 120s;
+              proxy_read_timeout 120s;
+          }
+
+          error_log  /var/log/nginx/error.log warn;
+          access_log /var/log/nginx/access.log;
+      }

@@ -83,7 +83,27 @@ const BASELINE_TABLES = [
   'rka_penerimaan',
   'rka_penyesuaian',
   'rka_realisasi_tahunan',
-  'rka_rules'
+  'rka_rules',
+  // IKU & Pemetaan
+  'pemetaan_iku',
+  'ref_iku_master',
+  'app_iku_anggaran',
+  'ref_kegiatan_anggaran',
+  'app_iku_custom_kegiatan',
+  'app_iku_locks',
+  'app_iku_uraian',
+  // Catatan Penelitian
+  'catatan_penelitian',
+  'catatan_penelitian_nota',
+  // Dokumen & Tugas
+  'documents',
+  'app_tasks',
+  'app_user_favorites',
+  // Snapshot & Analisis
+  'rkat_laporan_snapshots',
+  'app_komparasi_versi',
+  'app_review_anggaran',
+  'rka_kegiatan_db'
 ];
 
 async function getDynamicTables(): Promise<string[]> {

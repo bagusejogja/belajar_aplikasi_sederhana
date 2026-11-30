@@ -129,22 +129,55 @@ export default function PerubahanRkatPage() {
     setIsParsing(true);
     setErrorMsg('');
     try {
-      const wb = new ExcelJS.Workbook();
+      let activeWb = new ExcelJS.Workbook();
+      let isLoaded = false;
+
+      // 1. Coba baca langsung menggunakan ExcelJS
       try {
-        await wb.xlsx.load(buffer);
+        await activeWb.xlsx.load(buffer);
+        if (activeWb.worksheets && activeWb.worksheets.length > 0) {
+          const hasData = activeWb.worksheets.some(s => s && s.rowCount > 0);
+          if (hasData) {
+            isLoaded = true;
+          }
+        }
       } catch (loadErr: any) {
-        console.warn('ExcelJS xlsx.load fallback ke SheetJS (XLSX)...', loadErr);
+        console.warn('ExcelJS xlsx.load awal gagal/tidak ada sheet, mencoba fallback SheetJS...', loadErr);
+      }
+
+      // 2. Fallback SheetJS jika ExcelJS gagal atau tidak menemukan worksheet berisi data
+      if (!isLoaded) {
         try {
-          const xlsxWb = XLSX.read(buffer, { type: 'array' });
+          // SheetJS mendukung .xlsx, .xls (BIFF8), HTML Table, CSV, dan XML Spreadsheet
+          const xlsxWb = XLSX.read(buffer, { type: 'array', cellDates: true });
+          if (!xlsxWb || !xlsxWb.SheetNames || xlsxWb.SheetNames.length === 0) {
+            throw new Error('File Excel tidak memiliki lembar kerja (worksheet).');
+          }
+
+          // Konversi workbook SheetJS ke buffer XLSX standar yang bersih
           const converted = XLSX.write(xlsxWb, { type: 'array', bookType: 'xlsx' });
-          await wb.xlsx.load(converted);
+          const u8 = new Uint8Array(converted);
+          const fallbackWb = new ExcelJS.Workbook();
+          await fallbackWb.xlsx.load(u8.buffer);
+          if (fallbackWb.worksheets && fallbackWb.worksheets.length > 0) {
+            activeWb = fallbackWb;
+            isLoaded = true;
+          }
         } catch (convErr: any) {
-          throw new Error('File tidak dapat dibaca. Pastikan format file adalah Excel (.xlsx atau .xls) yang valid.');
+          console.error('Konversi SheetJS gagal:', convErr);
+          throw new Error('File Excel tidak dapat dibaca. Jika file didownload dari aplikasi web/sistem lain, silakan buka file di Microsoft Excel lalu simpan ulang (Save As) sebagai "Excel Workbook (*.xlsx)".');
         }
       }
 
-      const ws = wb.worksheets[0];
-      if (!ws) throw new Error('File Excel tidak memiliki lembar kerja (worksheet).');
+      // Cari worksheet yang memiliki baris data RKAT (prioritaskan worksheet dengan data terbanyak / bukan cover kosong)
+      const ws = activeWb.worksheets.find(s => s && s.rowCount > 15) ||
+                 activeWb.worksheets.reduce((prev, curr) => (curr && curr.rowCount > (prev?.rowCount || 0)) ? curr : prev, activeWb.worksheets[0]) ||
+                 activeWb.worksheets[0] ||
+                 activeWb.getWorksheet(1);
+
+      if (!ws || ws.rowCount === 0) {
+        throw new Error('File Excel tidak memiliki lembar kerja (worksheet) yang berisi data. Pastikan file berisi tabel data RKAT.');
+      }
 
       // 1. Unit Kerja (baris 16, fallback baris 4)
       let unitKerja = '';

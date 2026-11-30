@@ -10,7 +10,8 @@ import {
   Copy, 
   Check, 
   Sparkles, 
-  Share2
+  Share2,
+  Compass
 } from 'lucide-react';
 
 interface PublicNavHeaderProps {
@@ -75,6 +76,17 @@ export const PUBLIC_SERVICES = [
     textColor: 'text-amber-600',
     badge: 'Hub Publik',
     desc: 'Pusat semua formulir & layanan publik tanpa login'
+  },
+  {
+    id: 'latihan-soal',
+    path: '/latihan-soal',
+    title: 'Pulau Angka - Latihan Soal',
+    shortName: 'Pulau Angka',
+    icon: Compass,
+    color: 'from-orange-500 to-amber-500',
+    textColor: 'text-orange-600',
+    badge: 'Game Edukasi',
+    desc: 'Petualangan latihan soal perkalian matematika interaktif'
   }
 ];
 

@@ -28,6 +28,8 @@ interface IkuItem {
   kegiatan_nama: string;
   ref_iku: string;
   ref_tahun_iku: number;
+  anggaran?: number;
+  realisasi?: number;
 }
 
 let cachedData: {
@@ -39,14 +41,15 @@ function getJsonPath() {
   return path.join(process.cwd(), 'src', 'data', 'iku-data.json');
 }
 
-function loadIkuData() {
-  if (cachedData) return cachedData;
+function loadIkuData(): {
+  masterReferences: Array<{ id: number; ref_tahun_iku: number; nama_ref_iku: string; uraian?: string }>;
+  mappings: IkuItem[];
+} {
   try {
     const jsonPath = getJsonPath();
     if (fs.existsSync(jsonPath)) {
       const raw = fs.readFileSync(jsonPath, 'utf-8');
-      cachedData = JSON.parse(raw);
-      return cachedData;
+      return JSON.parse(raw);
     }
   } catch (err) {
     console.error('Error loading iku-data.json:', err);
@@ -121,6 +124,8 @@ export async function GET(req: NextRequest) {
               if (c.tujuan_kode !== null && c.tujuan_kode !== undefined) existing.tujuan_kode = c.tujuan_kode;
               if (c.ref_iku) existing.ref_iku = c.ref_iku;
               if (c.ref_tahun_iku) existing.ref_tahun_iku = c.ref_tahun_iku;
+              if (c.anggaran !== undefined && c.anggaran !== null) existing.anggaran = Number(c.anggaran);
+              if (c.realisasi !== undefined && c.realisasi !== null) existing.realisasi = Number(c.realisasi);
             }
           } else {
             // Kegiatan baru
@@ -150,7 +155,9 @@ export async function GET(req: NextRequest) {
                 indikator_tujuan_kode: '',
                 indikator_tujuan_nama: '',
                 ref_iku: c.ref_iku || 'Belum Ada IKU',
-                ref_tahun_iku: c.ref_tahun_iku || 2026
+                ref_tahun_iku: c.ref_tahun_iku || 2026,
+                anggaran: Number(c.anggaran) || 0,
+                realisasi: Number(c.realisasi) || 0
               });
             }
           }
@@ -158,6 +165,45 @@ export async function GET(req: NextRequest) {
       }
     } catch (e) {
       console.warn('Gagal memuat custom kegiatan dari Supabase:', e);
+    }
+
+    // Sinkronisasi data anggaran & realisasi terkini khusus modul IKU dari Supabase (antisipasi update berkala)
+    try {
+      // 1. Coba baca dari tabel khusus IKU (app_iku_anggaran atau ref_kegiatan_anggaran)
+      let anggaranList: any[] | null = null;
+      const { data: ikuAnggaran, error: ikuAngErr } = await supabase
+        .from('app_iku_anggaran')
+        .select('kegiatan_kode, tahun_anggaran, anggaran, realisasi');
+
+      if (!ikuAngErr && ikuAnggaran && ikuAnggaran.length > 0) {
+        anggaranList = ikuAnggaran;
+      } else {
+        const { data: refAnggaran, error: refAngErr } = await supabase
+          .from('ref_kegiatan_anggaran')
+          .select('kegiatan_kode, tahun_anggaran, anggaran, realisasi');
+        if (!refAngErr && refAnggaran && refAnggaran.length > 0) {
+          anggaranList = refAnggaran;
+        }
+      }
+
+      if (anggaranList && anggaranList.length > 0) {
+        const angMap = new Map<string, { anggaran: number; realisasi: number }>();
+        anggaranList.forEach((a: any) => {
+          const key = `${a.tahun_anggaran}_${(a.kegiatan_kode || '').trim()}`;
+          angMap.set(key, { anggaran: Number(a.anggaran) || 0, realisasi: Number(a.realisasi) || 0 });
+        });
+
+        allMappings.forEach(m => {
+          const key = `${m.ref_tahun_iku}_${(m.kegiatan_kode || '').trim()}`;
+          const found = angMap.get(key);
+          if (found) {
+            m.anggaran = found.anggaran;
+            m.realisasi = found.realisasi;
+          }
+        });
+      }
+    } catch (e) {
+      // Graceful fallback jika tabel khusus belum dibuat di Supabase
     }
 
     // Filter pemetaan
@@ -197,6 +243,19 @@ export async function GET(req: NextRequest) {
       return true;
     });
 
+    // Kalkulasi total anggaran & realisasi dari data yang terfilter
+    let totalAllAnggaran = 0;
+    let totalAllRealisasi = 0;
+    filtered.forEach(it => {
+      totalAllAnggaran += Number(it.anggaran) || 0;
+      totalAllRealisasi += Number(it.realisasi) || 0;
+    });
+    totalAllAnggaran = Math.round(totalAllAnggaran * 100) / 100;
+    totalAllRealisasi = Math.round(totalAllRealisasi * 100) / 100;
+    const totalAllPersen = totalAllAnggaran > 0 
+      ? Math.round((totalAllRealisasi / totalAllAnggaran) * 10000) / 100 
+      : 0;
+
     // Jika mode list (tabel datar)
     if (mode === 'list') {
       const page = parseInt(searchParams.get('page') || '1', 10);
@@ -210,6 +269,11 @@ export async function GET(req: NextRequest) {
         page,
         limit,
         totalPages: Math.ceil(filtered.length / limit),
+        summary: {
+          totalAnggaran: totalAllAnggaran,
+          totalRealisasi: totalAllRealisasi,
+          persenRealisasi: totalAllPersen
+        },
         data: paginated
       });
     }
@@ -220,6 +284,9 @@ export async function GET(req: NextRequest) {
       ref_tahun_iku: number;
       uraian?: string;
       count: number;
+      totalAnggaran: number;
+      totalRealisasi: number;
+      persenRealisasi: number;
       items: IkuItem[];
     }>();
 
@@ -233,6 +300,9 @@ export async function GET(req: NextRequest) {
           ref_tahun_iku: tahunParam === 'all' ? 0 : Number(tahunParam),
           uraian: '',
           count: 0,
+          totalAnggaran: 0,
+          totalRealisasi: 0,
+          persenRealisasi: 0,
           items: []
         });
       } else {
@@ -244,6 +314,9 @@ export async function GET(req: NextRequest) {
           ref_tahun_iku: thn,
           uraian: targetMaster?.uraian || '',
           count: 0,
+          totalAnggaran: 0,
+          totalRealisasi: 0,
+          persenRealisasi: 0,
           items: []
         });
       }
@@ -256,6 +329,9 @@ export async function GET(req: NextRequest) {
           ref_tahun_iku: m.ref_tahun_iku,
           uraian: m.uraian || '',
           count: 0,
+          totalAnggaran: 0,
+          totalRealisasi: 0,
+          persenRealisasi: 0,
           items: []
         });
       });
@@ -267,6 +343,9 @@ export async function GET(req: NextRequest) {
         ref_tahun_iku: tahunParam === 'all' ? 0 : Number(tahunParam),
         uraian: '',
         count: 0,
+        totalAnggaran: 0,
+        totalRealisasi: 0,
+        persenRealisasi: 0,
         items: []
       });
     }
@@ -289,11 +368,18 @@ export async function GET(req: NextRequest) {
           ref_tahun_iku: item.ref_tahun_iku,
           uraian: targetMaster?.uraian || '',
           count: 0,
+          totalAnggaran: 0,
+          totalRealisasi: 0,
+          persenRealisasi: 0,
           items: []
         };
         groupedMap.set(key, group);
       }
       group.count++;
+      const ang = Number(item.anggaran) || 0;
+      const real = Number(item.realisasi) || 0;
+      group.totalAnggaran = Math.round((group.totalAnggaran + ang) * 100) / 100;
+      group.totalRealisasi = Math.round((group.totalRealisasi + real) * 100) / 100;
       group.items.push({
         ...item,
         ref_iku: itemRef
@@ -302,6 +388,12 @@ export async function GET(req: NextRequest) {
 
     // 3. Konversi ke array & Urutkan Sort By Abjad (A-Z) (Poin 4)
     const groupedList = Array.from(groupedMap.values())
+      .map(g => {
+        g.persenRealisasi = g.totalAnggaran > 0 
+          ? Math.round((g.totalRealisasi / g.totalAnggaran) * 10000) / 100 
+          : 0;
+        return g;
+      })
       .filter(g => {
         // Jika sedang filter IKU tertentu, pastikan hanya grup itu yang muncul
         if (refParam && refParam !== 'ALL') {
@@ -387,6 +479,11 @@ export async function GET(req: NextRequest) {
       tahun: tahunParam,
       totalMatchedRows: filtered.length,
       totalGroups: groupedList.length,
+      summary: {
+        totalAnggaran: totalAllAnggaran,
+        totalRealisasi: totalAllRealisasi,
+        persenRealisasi: totalAllPersen
+      },
       masters: filteredMasters,
       groups: groupedList,
       lockedIds: lockedIds
@@ -560,7 +657,9 @@ export async function POST(req: NextRequest) {
         tujuan_nama,
         tujuan_kode,
         ref_iku: inputRefIku,
-        ref_tahun_iku: inputTahun
+        ref_tahun_iku: inputTahun,
+        anggaran,
+        realisasi
       } = body;
 
       if (!kegiatan_nama || !String(kegiatan_nama).trim()) {
@@ -621,6 +720,8 @@ export async function POST(req: NextRequest) {
               if (sasaran_kode !== undefined) item.sasaran_kode = sasaran_kode;
               if (tujuan_nama !== undefined) item.tujuan_nama = tujuan_nama;
               if (tujuan_kode !== undefined) item.tujuan_kode = tujuan_kode;
+              if (anggaran !== undefined) item.anggaran = Number(anggaran) || 0;
+              if (realisasi !== undefined) item.realisasi = Number(realisasi) || 0;
               item.ref_iku = cleanRefIku;
               item.ref_tahun_iku = cleanTahun;
               saveIkuData(ikuData);
@@ -731,10 +832,13 @@ export async function POST(req: NextRequest) {
       const upsertRows = targetItems.map(item => ({
         kegiatan_id: item.id,
         kegiatan_nama: item.kegiatan_nama,
-        kegiatan_kode: item.kegiatan_kode,
-        program_nama: item.program_nama,
-        sasaran_nama: item.sasaran_nama,
-        tujuan_nama: item.tujuan_nama,
+        kegiatan_kode: item.kegiatan_kode || '',
+        program_nama: item.program_nama || '',
+        program_kode: item.program_kode || '',
+        sasaran_nama: item.sasaran_nama || '',
+        sasaran_kode: item.sasaran_kode || '',
+        tujuan_nama: item.tujuan_nama || '',
+        tujuan_kode: item.tujuan_kode || '',
         ref_iku: item.ref_iku,
         ref_tahun_iku: item.ref_tahun_iku || 2026,
         updated_at: new Date().toISOString()
