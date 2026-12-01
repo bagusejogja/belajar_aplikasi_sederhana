@@ -474,6 +474,17 @@ export async function GET(req: NextRequest) {
       console.warn('Gagal memuat custom uraian dari Supabase:', e);
     }
 
+    // Ambil data unit breakdown jika ada
+    let unitData: any = null;
+    try {
+      const unitPath = path.join(process.cwd(), 'src', 'data', 'iku-unit-summary.json');
+      if (fs.existsSync(unitPath)) {
+        unitData = JSON.parse(fs.readFileSync(unitPath, 'utf-8'));
+      }
+    } catch (e) {
+      // ignore
+    }
+
     return NextResponse.json({
       success: true,
       tahun: tahunParam,
@@ -486,7 +497,9 @@ export async function GET(req: NextRequest) {
       },
       masters: filteredMasters,
       groups: groupedList,
-      lockedIds: lockedIds
+      lockedIds: lockedIds,
+      unitSummary: unitData?.unitSummary || null,
+      ikuUnitSummary: unitData?.ikuUnitSummary || null
     });
 
   } catch (error: any) {
