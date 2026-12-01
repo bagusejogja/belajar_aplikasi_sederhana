@@ -30,6 +30,8 @@ interface IkuItem {
   ref_tahun_iku: number;
   anggaran?: number;
   realisasi?: number;
+  detailUnitCount?: number;
+  detailRowCount?: number;
 }
 
 let cachedData: {
@@ -204,6 +206,24 @@ export async function GET(req: NextRequest) {
       }
     } catch (e) {
       // Graceful fallback jika tabel khusus belum dibuat di Supabase
+    }
+
+    // Gabungkan metadata jumlah unit & baris detail dari iku-detail-meta.json (untuk badge cepat di tombol Detail Unit)
+    try {
+      const metaPath = path.join(process.cwd(), 'src', 'data', 'iku-detail-meta.json');
+      if (fs.existsSync(metaPath)) {
+        const detailMeta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as Record<string, { units: number; rows: number }>;
+        allMappings.forEach(m => {
+          const kode = (m.kegiatan_kode || '').trim();
+          const metaEntry = detailMeta[`${m.ref_tahun_iku}_${kode}`];
+          if (metaEntry) {
+            m.detailUnitCount = metaEntry.units;
+            m.detailRowCount = metaEntry.rows;
+          }
+        });
+      }
+    } catch (e) {
+      // ignore
     }
 
     // Filter pemetaan

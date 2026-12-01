@@ -18,6 +18,7 @@ import {
   Cell, Legend
 } from 'recharts';
 import PublicNavHeader from '@/components/PublicNavHeader';
+import IkuDetailUnitPanel from '@/components/IkuDetailUnitPanel';
 
 interface IkuItem {
   id: number;
@@ -46,6 +47,8 @@ interface IkuItem {
   ref_tahun_iku: number;
   anggaran?: number;
   realisasi?: number;
+  detailUnitCount?: number;
+  detailRowCount?: number;
 }
 
 interface IkuGroup {
@@ -145,7 +148,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
   const [selectedTahun, setSelectedTahun] = useState<string>('2026');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedRef, setSelectedRef] = useState<string>('ALL');
-  const [viewMode, setViewMode] = useState<'grouped' | 'unit' | 'rekap' | 'table'>('grouped');
+  const [viewMode, setViewMode] = useState<'grouped' | 'rekap' | 'table'>('grouped');
 
   const [loading, setLoading] = useState<boolean>(true);
   const [groups, setGroups] = useState<IkuGroup[]>([]);
@@ -157,12 +160,8 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
     persenRealisasi: number;
   }>({ totalAnggaran: 0, totalRealisasi: 0, persenRealisasi: 0 });
 
-  // Data Analisis Unit & Dropdown Unit
+  // Data Ringkasan Unit untuk kebutuhan Export Excel Rekapitulasi Per Unit
   const [unitSummaryData, setUnitSummaryData] = useState<Record<string, { totalAng: number; totalReal: number; totalTrx: number; ikuMap: Record<string, { ang: number; real: number; count: number }> }> | null>(null);
-  const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
-  const [unitSearchKeyword, setUnitSearchKeyword] = useState<string>('');
-  const [isUnitDropdownOpen, setIsUnitDropdownOpen] = useState<boolean>(false);
-  const unitDropdownRef = useRef<HTMLDivElement>(null);
 
   // POIN 2: Accordion default tertutup semua saja
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
@@ -281,9 +280,18 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
 
   // Collapsible state untuk Baris 3, 4, 5 (Hirarki Tujuan, Sasaran, Program) - Default Tertutup Semua
   const [expandedHierarchyIds, setExpandedHierarchyIds] = useState<Record<number, boolean>>({});
+  // Collapsible state untuk Detail Belanja per Unit & Baris Data di samping tombol Hirarki
+  const [expandedDetailIds, setExpandedDetailIds] = useState<Record<number, boolean>>({});
 
   const toggleItemHierarchy = (id: number) => {
     setExpandedHierarchyIds(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  const toggleItemDetail = (id: number) => {
+    setExpandedDetailIds(prev => ({
       ...prev,
       [id]: !prev[id]
     }));
@@ -500,9 +508,6 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
     function handleClickOutside(event: MouseEvent) {
       if (comboboxRef.current && !comboboxRef.current.contains(event.target as Node)) {
         setIsIkuComboboxOpen(false);
-      }
-      if (unitDropdownRef.current && !unitDropdownRef.current.contains(event.target as Node)) {
-        setIsUnitDropdownOpen(false);
       }
       if (movePopoverRef.current && !movePopoverRef.current.contains(event.target as Node)) {
         setActiveMoveItemId(null);
@@ -2078,16 +2083,6 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                   </button>
                   <button
                     type="button"
-                    onClick={() => setViewMode('unit')}
-                    className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
-                      viewMode === 'unit' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <Building2 size={13} />
-                    <span>Unit</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setViewMode('rekap')}
                     className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
                       viewMode === 'rekap' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'
@@ -2551,6 +2546,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                     const isLocked = !!lockedItemIds[it.id];
                                     const isSelected = !!selectedItemIds[it.id];
                                     const isHierarchyOpen = !!expandedHierarchyIds[it.id];
+                                    const isDetailOpen = !!expandedDetailIds[it.id];
                                     const itemNo = (currentInnerPage - 1) * innerPageSize + itemIdx + 1;
 
                                     return (
@@ -2684,6 +2680,37 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                                   <ChevronDown size={14} className="stroke-[2.5]" />
                                                 )}
                                                 <span className="font-extrabold">{isHierarchyOpen ? 'Tutup Hirarki' : 'Lihat Hirarki'}</span>
+                                              </button>
+
+                                              {/* Tombol Lihat Detail per Unit & Baris Data di samping tombol Hirarki */}
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleItemDetail(it.id)}
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border active:scale-95 ${
+                                                  isDetailOpen
+                                                    ? 'bg-teal-600 text-white border-teal-700 shadow-xs ring-2 ring-teal-200'
+                                                    : (it.detailUnitCount || 0) > 0
+                                                      ? 'bg-teal-50/90 hover:bg-teal-100 text-teal-800 border-teal-200 hover:border-teal-300 shadow-2xs'
+                                                      : 'bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200 shadow-2xs'
+                                                }`}
+                                                title={isDetailOpen ? "Tutup Detail Belanja per Unit" : "Lihat rincian belanja per unit kerja & detail baris data"}
+                                              >
+                                                <Building2 size={13} className={isDetailOpen ? 'text-teal-100' : (it.detailUnitCount || 0) > 0 ? 'text-teal-600' : 'text-slate-400'} />
+                                                <span className="font-extrabold">
+                                                  {isDetailOpen ? 'Tutup Detail' : 'Detail Unit'}
+                                                </span>
+                                                {(it.detailUnitCount || 0) > 0 && (
+                                                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black font-mono ${
+                                                    isDetailOpen ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-900'
+                                                  }`}>
+                                                    {it.detailUnitCount} Unit
+                                                  </span>
+                                                )}
+                                                {isDetailOpen ? (
+                                                  <ChevronUp size={13} className="stroke-[2.5]" />
+                                                ) : (
+                                                  <ChevronDown size={13} className="stroke-[2.5]" />
+                                                )}
                                               </button>
 
                                               {/* Searchable Autocomplete Combobox Popover Pindah IKU */}
@@ -2894,6 +2921,16 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                               </div>
 
                                             </div>
+                                          )}
+
+                                          {/* DETAIL BELANJA DI-GROUP PER UNIT & DETAIL PER ROW DATA */}
+                                          {isDetailOpen && (
+                                            <IkuDetailUnitPanel
+                                              kegiatanKode={it.kegiatan_kode}
+                                              kegiatanNama={it.kegiatan_nama}
+                                              tahun={it.ref_tahun_iku}
+                                              onClose={() => toggleItemDetail(it.id)}
+                                            />
                                           )}
 
                                         </td>
@@ -3119,161 +3156,6 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
           </div>
         )}
 
-        {/* CONTENT VIEW: TABEL DISTRIBUSI PER UNIT KERJA */}
-        {!loading && viewMode === 'unit' && (
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5 sm:p-6 animate-in fade-in duration-200">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
-                    <Building2 size={18} className="text-teal-600" />
-                    <span>Distribusi Alokasi Pagu &amp; Serapan per Unit Kerja</span>
-                  </h3>
-                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">
-                    {unitSummaryData ? Object.keys(unitSummaryData).length : 0} Unit Kerja
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 font-medium mt-1">
-                  Pilih unit kerja untuk melihat detail proporsi kontribusi indikator IKU, nominal alokasi, dan serapan belanja.
-                </p>
-              </div>
-
-              {/* Dropdown Filter Unit */}
-              <div className="relative w-full sm:w-80" ref={unitDropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsUnitDropdownOpen(!isUnitDropdownOpen)}
-                  className="w-full text-left pl-3 pr-8 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 flex items-center justify-between shadow-2xs"
-                >
-                  <span className="truncate">
-                    {selectedUnit === 'ALL' ? '🏢 Semua Unit Kerja (83 Unit)' : selectedUnit}
-                  </span>
-                  <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform ${isUnitDropdownOpen ? 'rotate-180 text-teal-600' : ''}`} />
-                </button>
-
-                {isUnitDropdownOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 z-50 w-full sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl p-2.5 space-y-2 max-h-80 flex flex-col animate-in fade-in zoom-in-95">
-                    <div className="relative shrink-0">
-                      <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        value={unitSearchKeyword}
-                        onChange={e => setUnitSearchKeyword(e.target.value)}
-                        placeholder="Cari nama unit..."
-                        className="w-full pl-7 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div className="overflow-y-auto divide-y divide-slate-100 flex-1 pr-1 max-h-60">
-                      <div
-                        onClick={() => {
-                          setSelectedUnit('ALL');
-                          setIsUnitDropdownOpen(false);
-                        }}
-                        className={`p-2 rounded-lg cursor-pointer text-xs font-bold ${selectedUnit === 'ALL' ? 'bg-teal-50 text-teal-900 font-black' : 'hover:bg-slate-50 text-slate-700'}`}
-                      >
-                        🏢 Semua Unit Kerja
-                      </div>
-                      {unitSummaryData && Object.keys(unitSummaryData)
-                        .filter(u => u.toLowerCase().includes(unitSearchKeyword.toLowerCase()))
-                        .map(unitName => (
-                          <div
-                            key={unitName}
-                            onClick={() => {
-                              setSelectedUnit(unitName);
-                              setIsUnitDropdownOpen(false);
-                            }}
-                            className={`p-2 rounded-lg cursor-pointer text-xs transition-colors ${selectedUnit === unitName ? 'bg-teal-50 text-teal-900 font-black' : 'hover:bg-slate-50 text-slate-700'}`}
-                          >
-                            <span className="leading-snug block">{unitName}</span>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* TABEL UNIT */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-2xs">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-white font-black text-[11px] uppercase tracking-wider">
-                    <th className="py-3 px-3 text-center w-12">No</th>
-                    <th className="py-3 px-4">Nama Unit Kerja</th>
-                    <th className="py-3 px-4 text-right w-44">Pagu Anggaran (Rp)</th>
-                    <th className="py-3 px-4 text-right w-44">Realisasi Serapan (Rp)</th>
-                    <th className="py-3 px-4 text-center w-36">% Serapan</th>
-                    <th className="py-3 px-3 text-center w-24">Transaksi</th>
-                    <th className="py-3 px-4">Rincian Kontribusi IKU Terbesar</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {unitSummaryData && Object.entries(unitSummaryData)
-                    .filter(([unitName]) => selectedUnit === 'ALL' || unitName === selectedUnit)
-                    .sort((a, b) => b[1].totalAng - a[1].totalAng)
-                    .map(([unitName, uData], idx) => {
-                      const uPct = uData.totalAng > 0 ? (uData.totalReal / uData.totalAng) * 100 : 0;
-                      const isEven = idx % 2 === 1;
-                      const ikuList = Object.entries(uData.ikuMap || {}).sort((a, b) => b[1].ang - a[1].ang);
-
-                      return (
-                        <tr 
-                          key={`unit_${unitName}`}
-                          className={`transition-colors hover:bg-teal-50/40 ${isEven ? 'bg-slate-50/40' : 'bg-white'}`}
-                        >
-                          <td className="py-3 px-3 text-center font-bold text-slate-400 font-mono">
-                            {idx + 1}
-                          </td>
-                          <td className="py-3 px-4 font-bold text-slate-900 leading-snug">
-                            {unitName}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">
-                            Rp {formatRupiahFull(uData.totalAng)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700">
-                            Rp {formatRupiahFull(uData.totalReal)}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-black font-mono border ${
-                              uPct >= 75 
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                                : uPct >= 50 
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200' 
-                                  : 'bg-rose-50 text-rose-700 border-rose-200'
-                            }`}>
-                              {uPct.toFixed(1)}%
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono font-bold text-slate-600">
-                            {uData.totalTrx}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex flex-wrap gap-1 max-w-xl">
-                              {ikuList.slice(0, 3).map(([ikName, ikVal], ikIdx) => (
-                                <span 
-                                  key={`ik_badge_${ikIdx}`}
-                                  className="text-[10px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200"
-                                  title={`${ikName}: Rp ${formatRupiahFull(ikVal.ang)}`}
-                                >
-                                  {ikName.length > 25 ? ikName.slice(0, 25) + '...' : ikName}: <strong className="font-mono text-slate-900">Rp {formatRupiahShort(ikVal.ang)}</strong>
-                                </span>
-                              ))}
-                              {ikuList.length > 3 && (
-                                <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded-md">
-                                  +{ikuList.length - 3} IKU lainnya
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
         {/* CONTENT VIEW: TABLE FLAT (TABULAR) */}
         {!loading && viewMode === 'table' && (
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden space-y-4 p-5">
@@ -3441,6 +3323,7 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                     const isLocked = !!lockedItemIds[it.id];
                     const isSelected = !!selectedItemIds[it.id];
                     const isHierarchyOpen = !!expandedHierarchyIds[it.id];
+                    const isDetailOpen = !!expandedDetailIds[it.id];
                     const itemNo = (flatTablePage - 1) * flatTableSize + idx + 1;
                     const isUpdatingThis = isUpdatingId === it.id;
 
@@ -3579,6 +3462,37 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                                   <ChevronDown size={14} className="stroke-[2.5]" />
                                 )}
                                 <span className="font-extrabold">{isHierarchyOpen ? 'Tutup Hirarki' : 'Lihat Hirarki'}</span>
+                              </button>
+
+                              {/* Tombol Lihat Detail per Unit & Baris Data di samping tombol Hirarki */}
+                              <button
+                                type="button"
+                                onClick={() => toggleItemDetail(it.id)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border active:scale-95 ${
+                                  isDetailOpen
+                                    ? 'bg-teal-600 text-white border-teal-700 shadow-xs ring-2 ring-teal-200'
+                                    : (it.detailUnitCount || 0) > 0
+                                      ? 'bg-teal-50/90 hover:bg-teal-100 text-teal-800 border-teal-200 hover:border-teal-300 shadow-2xs'
+                                      : 'bg-slate-50 hover:bg-slate-100 text-slate-500 border-slate-200 shadow-2xs'
+                                }`}
+                                title={isDetailOpen ? "Tutup Detail Belanja per Unit" : "Lihat rincian belanja per unit kerja & detail baris data"}
+                              >
+                                <Building2 size={13} className={isDetailOpen ? 'text-teal-100' : (it.detailUnitCount || 0) > 0 ? 'text-teal-600' : 'text-slate-400'} />
+                                <span className="font-extrabold">
+                                  {isDetailOpen ? 'Tutup Detail' : 'Detail Unit'}
+                                </span>
+                                {(it.detailUnitCount || 0) > 0 && (
+                                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black font-mono ${
+                                    isDetailOpen ? 'bg-white/20 text-white' : 'bg-teal-100 text-teal-900'
+                                  }`}>
+                                    {it.detailUnitCount} Unit
+                                  </span>
+                                )}
+                                {isDetailOpen ? (
+                                  <ChevronUp size={13} className="stroke-[2.5]" />
+                                ) : (
+                                  <ChevronDown size={13} className="stroke-[2.5]" />
+                                )}
                               </button>
 
                               {/* Searchable Autocomplete Combobox Popover Pindah IKU */}
@@ -3788,6 +3702,16 @@ export default function PemetaanIkuView({ hideHeader = false }: { hideHeader?: b
                               </div>
 
                             </div>
+                          )}
+
+                          {/* DETAIL BELANJA DI-GROUP PER UNIT & DETAIL PER ROW DATA */}
+                          {isDetailOpen && (
+                            <IkuDetailUnitPanel
+                              kegiatanKode={it.kegiatan_kode}
+                              kegiatanNama={it.kegiatan_nama}
+                              tahun={it.ref_tahun_iku}
+                              onClose={() => toggleItemDetail(it.id)}
+                            />
                           )}
 
                         </td>
