@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { FileSpreadsheet, Plus, Trash2, History, Paperclip, ClipboardPaste, BarChart3 } from 'lucide-react';
-import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { getSafeFileUrl } from '@/lib/fileHelper';
 
 export default function DataPendukung({ mainData, setMainData, detailData, setDetailData, historisData, setHistorisData, renderMode = 'tabs', readOnly = false }: any) {
@@ -396,9 +396,10 @@ export default function DataPendukung({ mainData, setMainData, detailData, setDe
                   <BarChart3 className="text-indigo-600" size={20}/>
                   <h3 className="font-black text-gray-800 text-sm">Grafik Pagu vs Realisasi (Multi-Tahun)</h3>
                 </div>
-                <div className="w-full h-[300px]">
+                <div className="w-full h-[320px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart
+                      stackOffset="sign"
                       data={historisData.map((d: any) => {
                         const rVal = parseNum(d.realisasi_historis);
 
@@ -408,47 +409,60 @@ export default function DataPendukung({ mainData, setMainData, detailData, setDe
                           Pengalihan: parseNum(d.pengalihan),
                           TambahPenugasan: parseNum(d.tambah_pagu_penugasan),
                           TambahInisiatif: parseNum(d.tambah_pagu_inisiatif),
-                          Efisiensi: -Math.abs(parseNum(d.efisiensi)),
                           Talangan: parseNum(d.talangan),
-                          total_pagu: d.total_pagu,
+                          Efisiensi: -Math.abs(parseNum(d.efisiensi)),
+                          total_pagu: parseNum(d.total_pagu),
                           Realisasi: rVal,
                         };
                       })}
                       margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
                     >
-                      <CartesianGrid stroke="#f5f5f5" />
-                      <XAxis dataKey="tahun" axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} />
-                      <YAxis tickFormatter={(value) => `Rp ${new Intl.NumberFormat('id-ID', {notation: 'compact'}).format(value)}`} axisLine={false} tickLine={false} tick={{fill: '#6b7280', fontSize: 12}} width={80} />
-                      <Tooltip formatter={(value: any) => `Rp ${new Intl.NumberFormat('id-ID').format(value)}`} />
+                      <CartesianGrid stroke="#f1f5f9" strokeDasharray="3 3" />
+                      <XAxis dataKey="tahun" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12, fontWeight: 600}} />
+                      <YAxis tickFormatter={(value) => `${value < 0 ? '-' : ''}Rp ${new Intl.NumberFormat('id-ID', {notation: 'compact'}).format(Math.abs(value))}`} axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 11}} width={88} />
+                      <ReferenceLine y={0} stroke="#64748b" strokeWidth={1.5} />
+                      <Tooltip formatter={(value: any) => {
+                        const num = Number(value) || 0;
+                        return `${num < 0 ? '-' : ''}Rp ${new Intl.NumberFormat('id-ID').format(Math.abs(num))}`;
+                      }} />
                       <Legend wrapperStyle={{fontSize: '12px'}} />
-                      <Bar dataKey="PaguAwal" stackId="a" fill="#3b82f6" name="Pagu Awal" radius={[0, 0, 0, 0]} />
-                      <Bar dataKey="Pengalihan" stackId="a" fill="#8b5cf6" name="Pengalihan" radius={[0, 0, 0, 0]} />
-                      {showTambahPaguPenugasan && <Bar dataKey="TambahPenugasan" stackId="a" fill="#10b981" name="Tmbh Penugasan" radius={[0, 0, 0, 0]} />}
-                      {showTambahPaguInisiatif && <Bar dataKey="TambahInisiatif" stackId="a" fill="#34d399" name="Tmbh Inisiatif" radius={[0, 0, 0, 0]} />}
-                      <Bar dataKey="Efisiensi" stackId="a" fill="#ef4444" name="Efisiensi" radius={[4, 4, 0, 0]} />
-                      <Line type="monotone" dataKey={(d: any) => parseNum(d.total_pagu)} stroke="#06b6d4" strokeWidth={3} name="Total Pagu" dot={{r: 5, fill: '#06b6d4'}} activeDot={{r: 7}} />
-                      <Line type="monotone" dataKey="Realisasi" stroke="#f59e0b" strokeWidth={3} name="Realisasi" dot={{r: 5, fill: '#f59e0b'}} activeDot={{r: 7}} />
+                      <Bar dataKey="PaguAwal" stackId="a" fill="#3b82f6" name="Pagu Awal" />
+                      <Bar dataKey="Pengalihan" stackId="a" fill="#8b5cf6" name="Pengalihan (+/-)" />
+                      {showTambahPaguPenugasan && <Bar dataKey="TambahPenugasan" stackId="a" fill="#10b981" name="Tmbh Penugasan" />}
+                      {showTambahPaguInisiatif && <Bar dataKey="TambahInisiatif" stackId="a" fill="#34d399" name="Tmbh Inisiatif" />}
+                      {showTalangan && <Bar dataKey="Talangan" stackId="a" fill="#f59e0b" name="Talangan (+)" />}
+                      <Bar dataKey="Efisiensi" stackId="a" fill="#f43f5e" name="Efisiensi (-)" radius={[0, 0, 4, 4]} />
+                      <Line type="monotone" dataKey="total_pagu" stroke="#06b6d4" strokeWidth={3} name="Total Pagu" dot={{r: 5, fill: '#06b6d4'}} activeDot={{r: 7}} />
+                      <Line type="monotone" dataKey="Realisasi" stroke="#ea580c" strokeWidth={3} name="Realisasi" dot={{r: 5, fill: '#ea580c'}} activeDot={{r: 7}} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </div>
              </div>
           )}
-          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col h-[350px]">
-            <fieldset disabled={readOnly} className="overflow-y-auto custom-scrollbar flex-1">
-              <table className="w-full text-left text-sm text-gray-700">
-                <thead className="bg-gray-50 text-gray-500 uppercase font-black text-[10px] sticky top-0 border-b border-gray-200">
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-4 py-2.5 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-gray-800 uppercase tracking-wider">
+                Tabel Pagu vs Realisasi (Multi-Tahun)
+              </span>
+              <span className="text-[10px] font-bold text-gray-500 bg-white px-2 py-0.5 rounded-md border border-gray-200">
+                Satuan: Rupiah (tanpa Rp)
+              </span>
+            </div>
+            <fieldset disabled={readOnly} className="w-full overflow-x-auto">
+              <table className="w-full text-left text-xs text-gray-700 border-collapse">
+                <thead className="bg-gray-50 text-gray-500 uppercase font-black text-[10px] border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-3">Tahun</th>
-                    <th className="px-4 py-3 text-right">Pagu Awal</th>
-                    <th className="px-4 py-3 text-right">Pengalihan</th>
-                    {showTambahPaguPenugasan && <th className="px-4 py-3 text-right">Tambah Pagu (Penugasan)</th>}
-                    {showTambahPaguInisiatif && <th className="px-4 py-3 text-right">Tambah Pagu (Inisiatif)</th>}
-                    {showEfisiensi && <th className="px-4 py-3 text-right text-rose-500">Efisiensi (-)</th>}
-                    {showTalangan && <th className="px-4 py-3 text-right text-amber-500">Talangan (+)</th>}
-                    <th className="px-4 py-3 text-right font-bold text-indigo-600">Total Pagu</th>
-                    <th className="px-4 py-3 text-right text-rose-500">Realisasi</th>
-                    <th className="px-4 py-3 text-center w-20">% Serapan</th>
-                    {!readOnly && <th className="px-4 py-3 w-16 text-center">Aksi</th>}
+                    <th className="px-2 py-2.5 whitespace-nowrap">Tahun</th>
+                    <th className="px-2 py-2.5 text-right leading-tight">Pagu Awal</th>
+                    <th className="px-2 py-2.5 text-right leading-tight">Pengalihan</th>
+                    {showTambahPaguPenugasan && <th className="px-2 py-2.5 text-right leading-tight">Tambah Penugasan</th>}
+                    {showTambahPaguInisiatif && <th className="px-2 py-2.5 text-right leading-tight">Tambah Inisiatif</th>}
+                    {showEfisiensi && <th className="px-2 py-2.5 text-right text-rose-500 leading-tight">Efisiensi (-)</th>}
+                    {showTalangan && <th className="px-2 py-2.5 text-right text-amber-500 leading-tight">Talangan (+)</th>}
+                    <th className="px-2 py-2.5 text-right font-bold text-indigo-600 leading-tight">Total Pagu</th>
+                    <th className="px-2 py-2.5 text-right text-rose-500 leading-tight">Realisasi</th>
+                    <th className="px-2 py-2.5 text-center leading-tight whitespace-nowrap">% Serapan</th>
+                    {!readOnly && <th className="px-2 py-2.5 w-10 text-center">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -460,128 +474,128 @@ export default function DataPendukung({ mainData, setMainData, detailData, setDe
 
                     return (
                       <tr key={idx} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-4 py-3 font-bold text-gray-700">
+                        <td className="px-2 py-2 font-bold text-gray-700 whitespace-nowrap">
                           {readOnly ? d.tahun : (
                             <input type="text" value={d.tahun} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].tahun = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-20 bg-transparent outline-none font-bold text-gray-700 focus:border-b border-indigo-500"/>
+                            }} className="w-12 bg-transparent outline-none font-bold text-gray-700 focus:border-b border-indigo-500"/>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-2 py-2 text-right whitespace-nowrap">
                           {readOnly ? (
-                            <span className="font-mono text-gray-700 text-xs sm:text-sm">Rp {formatRp(parseNum(d.pagu_awal))}</span>
+                            <span className="font-mono tabular-nums text-gray-700 text-[11px]">{formatRp(parseNum(d.pagu_awal))}</span>
                           ) : (
                             <input type="text" value={d.pagu_awal} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].pagu_awal = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-full bg-transparent outline-none text-right focus:border-b border-indigo-500"/>
+                            }} className="w-full min-w-[78px] bg-transparent outline-none text-right font-mono text-[11px] focus:border-b border-indigo-500"/>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-2 py-2 text-right whitespace-nowrap">
                           {readOnly ? (
-                            <span className="font-mono text-purple-700 text-xs sm:text-sm">{parseNum(d.pengalihan) !== 0 ? `Rp ${formatRp(parseNum(d.pengalihan))}` : '-'}</span>
+                            <span className="font-mono tabular-nums text-purple-700 text-[11px]">{parseNum(d.pengalihan) !== 0 ? formatRp(parseNum(d.pengalihan)) : '-'}</span>
                           ) : (
                             <input type="text" value={d.pengalihan} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].pengalihan = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-full bg-transparent outline-none text-right focus:border-b border-indigo-500"/>
+                            }} className="w-full min-w-[70px] bg-transparent outline-none text-right font-mono text-[11px] focus:border-b border-indigo-500"/>
                           )}
                         </td>
                         {showTambahPaguPenugasan && (
-                           <td className="px-4 py-3 text-right">
+                           <td className="px-2 py-2 text-right whitespace-nowrap">
                              {readOnly ? (
-                               <span className="font-mono text-emerald-700 text-xs sm:text-sm">{parseNum(d.tambah_pagu_penugasan) !== 0 ? `Rp ${formatRp(parseNum(d.tambah_pagu_penugasan))}` : '-'}</span>
+                               <span className="font-mono tabular-nums text-emerald-700 text-[11px]">{parseNum(d.tambah_pagu_penugasan) !== 0 ? formatRp(parseNum(d.tambah_pagu_penugasan)) : '-'}</span>
                              ) : (
                                <input type="text" value={d.tambah_pagu_penugasan} onChange={(e) => {
                                  const newD = [...historisData];
                                  newD[idx].tambah_pagu_penugasan = e.target.value;
                                  setHistorisData(newD);
-                               }} className="w-full bg-transparent outline-none text-right focus:border-b border-indigo-500"/>
+                               }} className="w-full min-w-[70px] bg-transparent outline-none text-right font-mono text-[11px] focus:border-b border-indigo-500"/>
                              )}
                            </td>
                         )}
                         {showTambahPaguInisiatif && (
-                           <td className="px-4 py-3 text-right">
+                           <td className="px-2 py-2 text-right whitespace-nowrap">
                              {readOnly ? (
-                               <span className="font-mono text-teal-700 text-xs sm:text-sm">{parseNum(d.tambah_pagu_inisiatif) !== 0 ? `Rp ${formatRp(parseNum(d.tambah_pagu_inisiatif))}` : '-'}</span>
+                               <span className="font-mono tabular-nums text-teal-700 text-[11px]">{parseNum(d.tambah_pagu_inisiatif) !== 0 ? formatRp(parseNum(d.tambah_pagu_inisiatif)) : '-'}</span>
                              ) : (
                                <input type="text" value={d.tambah_pagu_inisiatif} onChange={(e) => {
                                  const newD = [...historisData];
                                  newD[idx].tambah_pagu_inisiatif = e.target.value;
                                  setHistorisData(newD);
-                               }} className="w-full bg-transparent outline-none text-right focus:border-b border-indigo-500"/>
+                               }} className="w-full min-w-[70px] bg-transparent outline-none text-right font-mono text-[11px] focus:border-b border-indigo-500"/>
                              )}
                            </td>
                         )}
                         {showEfisiensi && (
-                           <td className="px-4 py-3 text-right">
+                           <td className="px-2 py-2 text-right whitespace-nowrap">
                              {readOnly ? (
-                               <span className="font-mono text-rose-600 text-xs sm:text-sm">{parseNum(d.efisiensi) !== 0 ? `Rp ${formatRp(parseNum(d.efisiensi))}` : '-'}</span>
+                               <span className="font-mono tabular-nums text-rose-600 text-[11px]">{parseNum(d.efisiensi) !== 0 ? formatRp(parseNum(d.efisiensi)) : '-'}</span>
                              ) : (
                                <input type="text" value={d.efisiensi} onChange={(e) => {
                                  const newD = [...historisData];
                                  newD[idx].efisiensi = e.target.value;
                                  setHistorisData(newD);
-                               }} className="w-full bg-transparent outline-none text-right text-rose-600 focus:border-b border-indigo-500"/>
+                               }} className="w-full min-w-[70px] bg-transparent outline-none text-right font-mono text-[11px] text-rose-600 focus:border-b border-indigo-500"/>
                              )}
                            </td>
                         )}
                         {showTalangan && (
-                           <td className="px-4 py-3 text-right">
+                           <td className="px-2 py-2 text-right whitespace-nowrap">
                              {readOnly ? (
-                               <span className="font-mono text-amber-600 text-xs sm:text-sm">{parseNum(d.talangan) !== 0 ? `Rp ${formatRp(parseNum(d.talangan))}` : '-'}</span>
+                               <span className="font-mono tabular-nums text-amber-600 text-[11px]">{parseNum(d.talangan) !== 0 ? formatRp(parseNum(d.talangan)) : '-'}</span>
                              ) : (
                                <input type="text" value={d.talangan} onChange={(e) => {
                                  const newD = [...historisData];
                                  newD[idx].talangan = e.target.value;
                                  setHistorisData(newD);
-                               }} className="w-full bg-transparent outline-none text-right text-amber-600 focus:border-b border-indigo-500"/>
+                               }} className="w-full min-w-[70px] bg-transparent outline-none text-right font-mono text-[11px] text-amber-600 focus:border-b border-indigo-500"/>
                              )}
                            </td>
                         )}
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-2 py-2 text-right whitespace-nowrap">
                           {readOnly ? (
-                            <span className="font-mono font-black text-indigo-700 text-xs sm:text-sm">Rp {formatRp(parseNum(d.total_pagu))}</span>
+                            <span className="font-mono tabular-nums font-black text-indigo-700 text-[11px]">{formatRp(parseNum(d.total_pagu))}</span>
                           ) : (
                             <input type="text" value={d.total_pagu} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].total_pagu = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-full bg-transparent outline-none text-right font-bold text-indigo-700 focus:border-b border-indigo-500"/>
+                            }} className="w-full min-w-[78px] bg-transparent outline-none text-right font-mono text-[11px] font-bold text-indigo-700 focus:border-b border-indigo-500"/>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-2 py-2 text-right whitespace-nowrap">
                           {readOnly ? (
-                            <span className="font-mono font-bold text-rose-600 text-xs sm:text-sm">
-                              {rVal > 0 ? `Rp ${formatRp(rVal)}` : '-'}
+                            <span className="font-mono tabular-nums font-bold text-rose-600 text-[11px]">
+                              {rVal > 0 ? formatRp(rVal) : '-'}
                             </span>
                           ) : (
                             <input type="text" value={d.realisasi_historis || ''} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].realisasi_historis = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-full bg-transparent outline-none text-right text-rose-500 focus:border-b border-indigo-500" placeholder="0"/>
+                            }} className="w-full min-w-[78px] bg-transparent outline-none text-right font-mono text-[11px] text-rose-500 focus:border-b border-indigo-500" placeholder="0"/>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-2 py-2 text-center whitespace-nowrap">
                           {readOnly ? (
-                            <span className="font-mono font-bold text-indigo-700 text-xs sm:text-sm">{pctStr}</span>
+                            <span className="font-mono tabular-nums font-bold text-indigo-700 text-[11px]">{pctStr}</span>
                           ) : (
                             <input type="text" value={d.persen_serapan || ''} onChange={(e) => {
                               const newD = [...historisData];
                               newD[idx].persen_serapan = e.target.value;
                               setHistorisData(newD);
-                            }} className="w-full bg-transparent outline-none text-center focus:border-b border-indigo-500" placeholder="0%"/>
+                            }} className="w-14 bg-transparent outline-none text-center font-mono text-[11px] focus:border-b border-indigo-500" placeholder="0%"/>
                           )}
                         </td>
                         {!readOnly && (
-                          <td className="px-4 py-3 text-center">
-                            <button onClick={() => setHistorisData(historisData.filter((_: any, i: number) => i !== idx))} className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
-                              <Trash2 size={16} />
+                          <td className="px-1.5 py-2 text-center">
+                            <button onClick={() => setHistorisData(historisData.filter((_: any, i: number) => i !== idx))} className="p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                              <Trash2 size={14} />
                             </button>
                           </td>
                         )}

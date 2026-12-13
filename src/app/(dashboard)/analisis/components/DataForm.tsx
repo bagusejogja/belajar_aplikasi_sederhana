@@ -526,8 +526,9 @@ ${mainData.ringkasan_ai}`;
   const handleKeputusanChange = (newKeputusan: string) => {
     let newNominal = mainData.nominal_disetujui;
     if (newKeputusan === 'disetujui semua') {
-      newNominal = mainData.total_anggaran || '0';
-    } else if (newKeputusan === 'ditolak') {
+      const totalUsulan = parseNum(mainData.total_anggaran);
+      newNominal = totalUsulan > 0 ? formatRp(totalUsulan) : (mainData.total_anggaran || '0');
+    } else if (newKeputusan === 'ditolak' || newKeputusan === 'draft') {
       newNominal = '0';
     }
     setMainData((prev: any) => ({
@@ -536,6 +537,9 @@ ${mainData.ringkasan_ai}`;
       nominal_disetujui: newNominal
     }));
   };
+
+  const buildPengantarMuslifah = (unit: string, nominalFormatted: string) =>
+    `Assalamualaikum warahmatullahi wabarakatuh,\nMbak Muslifah Iswandari, nyuwun tulung dibuatkan surat persetujuan penambahan pagu ${unit} yang ditandatangani Bapak WR, dengan keterangan bahwa pengajuan disetujui Rp${nominalFormatted},00.\nTerima kasih.`;
 
   const handleGenerateSuratBalasan = () => {
     const kepRaw = (mainData.keputusan || 'disetujui semua').toLowerCase().trim();
@@ -577,7 +581,10 @@ ${mainData.ringkasan_ai}`;
       htmlSurat = `<p>Yth. ${unit}<br/>Universitas Gadjah Mada</p><br/><p style="text-align: justify;">Sehubungan dengan surat nomor <strong>${noSurat}</strong> tanggal <strong>${tglSuratIndo}</strong> perihal <strong>${perihal}</strong>, bersama ini kami sampaikan bahwa Universitas menyetujui penambahan pagu anggaran sebesar <strong>Rp${nominalFormatted},00</strong> (<em>${nominalTerbilangText}</em>) ${ket ? `untuk ${ket}` : 'untuk mendukung kelancaran kegiatan kedinasan'}. Penambahan pagu anggaran tersebut dialokasikan ke RKAT <strong>${unit}</strong>.</p><p style="text-align: justify;">Mekanisme penganggaran dan pertanggungjawaban mohon dapat berkoordinasi dengan bidang terkait di Direktorat Keuangan yaitu bidang Anggaran untuk mekanisme penganggaran, bidang Verifikasi dan bidang Pengeluaran terkait pertanggungjawaban. Penambahan dana tersebut hanya untuk kegiatan yang dimaksud dan tidak bisa dialihkan untuk kegiatan lain. Apabila diberlakukan efisiensi dari kegiatan tersebut maka sisa dana akan dikembalikan ke Universitas.</p><p>Atas perhatian dan kerja sama yang baik, kami mengucapkan terima kasih.</p>`;
     }
 
-    setMainData((prev: any) => ({ ...prev, surat_balasan_html: htmlSurat.trim() }));
+    const pengantarHtml = `<p>Assalamualaikum warahmatullahi wabarakatuh,<br/>Mbak Muslifah Iswandari, nyuwun tulung dibuatkan surat persetujuan penambahan pagu <strong>${unit}</strong> yang ditandatangani Bapak WR, dengan keterangan bahwa pengajuan disetujui <strong>Rp${nominalFormatted},00</strong>.<br/>Terima kasih.</p><hr/><br/>`;
+    const finalHtml = isDitolak ? htmlSurat.trim() : `${pengantarHtml}${htmlSurat.trim()}`;
+
+    setMainData((prev: any) => ({ ...prev, surat_balasan_html: finalHtml }));
     alert("✨ Berhasil me-generate Draft Surat Balasan UGM sesuai Status Persetujuan!");
   };
 
@@ -896,9 +903,11 @@ ${mainData.ringkasan_ai}`;
                 <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
                   (mainData.keputusan === 'disetujui semua' || mainData.keputusan === 'disetujui 100%') ? 'bg-emerald-500 text-white' :
                   mainData.keputusan === 'disetujui sebagian' ? 'bg-amber-500 text-white' :
+                  mainData.keputusan === 'diajukan' ? 'bg-blue-500 text-white' :
+                  (mainData.keputusan === 'draft' || !mainData.keputusan) ? 'bg-slate-600 text-white' :
                   'bg-rose-500 text-white'
                 }`}>
-                  {mainData.keputusan || 'disetujui semua'}
+                  {mainData.keputusan || 'draft'}
                 </span>
               </div>
 
@@ -906,10 +915,12 @@ ${mainData.ringkasan_ai}`;
                 <div>
                   <label className="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">Status Persetujuan</label>
                   <select 
-                    value={mainData.keputusan || 'disetujui semua'} 
+                    value={mainData.keputusan || 'draft'} 
                     onChange={e => handleKeputusanChange(e.target.value)}
                     className="w-full p-3 bg-slate-800 border border-slate-600 rounded-xl outline-none focus:border-indigo-400 text-white font-bold capitalize"
                   >
+                    <option value="draft">Draft (Belum Diajukan)</option>
+                    <option value="diajukan">Diajukan (Menunggu Keputusan)</option>
                     <option value="disetujui semua">Disetujui Semua (100%)</option>
                     <option value="disetujui sebagian">Disetujui Sebagian</option>
                     <option value="ditolak">Ditolak</option>
@@ -947,7 +958,35 @@ ${mainData.ringkasan_ai}`;
               </div>
             </div>
             {/* 2. DRAFT SURAT BALASAN RESMI (UGM) */}
-            <div>
+            <div className="space-y-4">
+              {/* Template Pengantar Permohonan Pembuatan Surat (Mbak Muslifah) */}
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-emerald-800 uppercase tracking-wider">
+                    Pengantar Permohonan Surat Balasan (Mbak Muslifah)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const unit = mainData.unit_pengirim || 'Unit Kerja';
+                      const numDisetujui = parseNum(mainData.nominal_disetujui || mainData.total_anggaran);
+                      const nomFmt = new Intl.NumberFormat('id-ID').format(numDisetujui);
+                      navigator.clipboard.writeText(buildPengantarMuslifah(unit, nomFmt));
+                      alert('✅ Teks pengantar berhasil disalin!');
+                    }}
+                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    Salin Teks
+                  </button>
+                </div>
+                <p className="text-xs text-emerald-950 whitespace-pre-line leading-relaxed font-medium bg-white/80 p-3 rounded-xl border border-emerald-100">
+                  {buildPengantarMuslifah(
+                    mainData.unit_pengirim || 'Unit Kerja',
+                    new Intl.NumberFormat('id-ID').format(parseNum(mainData.nominal_disetujui || mainData.total_anggaran))
+                  )}
+                </p>
+              </div>
+
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-emerald-700 uppercase tracking-widest">Draft Surat Balasan Resmi (UGM Format)</label>
                 <button onClick={handleGenerateSuratBalasan} className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1 rounded-lg font-bold text-xs transition-colors flex items-center gap-1.5 shadow-sm">

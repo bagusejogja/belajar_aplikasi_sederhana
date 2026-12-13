@@ -20,7 +20,10 @@ import {
   Printer,
   Landmark,
   FolderTree,
-  X
+  X,
+  ChevronDown,
+  ChevronRight,
+  ChevronsUpDown
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
@@ -35,6 +38,7 @@ import AutocompleteCombobox, { ComboboxOption } from '@/components/shared/Autoco
 
 // Format Rupiah tanpa desimal sen sesuai Design System
 const fmt = (n: number) => Math.round(Math.abs(n)).toLocaleString('id-ID');
+const fmtSigned = (n: number) => `${n < 0 ? '-' : ''}${fmt(n)}`;
 
 const formatDateId = (dateStr: string) => {
   if (!dateStr) return '-';
@@ -116,6 +120,21 @@ export default function BukuBesarPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(25);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (akunKey: string) => {
+    setCollapsedGroups(prev => ({ ...prev, [akunKey]: !prev[akunKey] }));
+  };
+
+  const expandAllGroups = () => setCollapsedGroups({});
+
+  const collapseAllGroups = () => {
+    const next: Record<string, boolean> = {};
+    ledgerData.groups.forEach(g => {
+      next[g.akunKey] = true;
+    });
+    setCollapsedGroups(next);
+  };
 
   const fetchAllPages = async (queryBuilder: any) => {
     let allData: any[] = [];
@@ -272,9 +291,9 @@ export default function BukuBesarPage() {
     return opts;
   }, [activeAkunOptions]);
 
-  // Calculate Ledger Data with Filters
+  // Calculate Ledger Data with Filters & Grouping per Akun Anggaran
   const ledgerData = useMemo(() => {
-    if (!startDate || !endDate) return { rows: [], finalSaldo: 0, totalDebit: 0, totalKredit: 0 };
+    if (!startDate || !endDate) return { rows: [], groups: [], finalSaldo: 0, totalDebit: 0, totalKredit: 0 };
     
     const startT = new Date(`${startDate}T00:00:00`).getTime();
     const endT = new Date(`${endDate}T23:59:59`).getTime();
@@ -313,22 +332,71 @@ export default function BukuBesarPage() {
       filteredRows.push(d);
     });
 
-    let runningSaldo = 0;
-    let totalDebit = 0;
-    let totalKredit = 0;
+    // Group by Akun Anggaran
+    const groupMap = new Map<string, {
+      akunKey: string;
+      nomor_akun: string;
+      nama_akun: string;
+      rawRows: any[];
+    }>();
 
-    const rowsWithSaldo = filteredRows.map(r => {
-      runningSaldo += (r.masuk - r.keluar);
-      totalDebit += r.masuk;
-      totalKredit += r.keluar;
-      return { ...r, runningSaldo };
+    filteredRows.forEach(r => {
+      const akunKey = r.akun_id ? String(r.akun_id) : 'tanpa-akun';
+      if (!groupMap.has(akunKey)) {
+        groupMap.set(akunKey, {
+          akunKey,
+          nomor_akun: r.nomor_akun || '-',
+          nama_akun: r.nama_akun || 'Tanpa Akun',
+          rawRows: [],
+        });
+      }
+      groupMap.get(akunKey)!.rawRows.push(r);
     });
 
-    return { 
-      rows: rowsWithSaldo, 
-      finalSaldo: runningSaldo,
+    const sortedGroups = Array.from(groupMap.values()).sort((a, b) => {
+      if (a.akunKey === 'tanpa-akun') return 1;
+      if (b.akunKey === 'tanpa-akun') return -1;
+      return a.nomor_akun.localeCompare(b.nomor_akun, 'id', { numeric: true });
+    });
+
+    let totalDebit = 0;
+    let totalKredit = 0;
+    const allGroupedRows: any[] = [];
+
+    const groups = sortedGroups.map(g => {
+      let groupRunningSaldo = 0;
+      let subtotalDebit = 0;
+      let subtotalKredit = 0;
+
+      const rows = g.rawRows.map(r => {
+        groupRunningSaldo += (r.masuk - r.keluar);
+        subtotalDebit += r.masuk;
+        subtotalKredit += r.keluar;
+        const enriched = { ...r, runningSaldo: groupRunningSaldo };
+        allGroupedRows.push(enriched);
+        return enriched;
+      });
+
+      totalDebit += subtotalDebit;
+      totalKredit += subtotalKredit;
+
+      return {
+        akunKey: g.akunKey,
+        nomor_akun: g.nomor_akun,
+        nama_akun: g.nama_akun,
+        rows,
+        subtotalDebit,
+        subtotalKredit,
+        subtotalSaldo: groupRunningSaldo,
+      };
+    });
+
+    return {
+      rows: allGroupedRows,
+      groups,
+      finalSaldo: totalDebit - totalKredit,
       totalDebit,
-      totalKredit
+      totalKredit,
     };
   }, [unifiedData, startDate, endDate, selectedRekening, selectedAkun, searchQuery]);
 
@@ -337,29 +405,71 @@ export default function BukuBesarPage() {
     setCurrentPage(1);
   }, [startDate, endDate, selectedRekening, selectedAkun, searchQuery, itemsPerPage]);
 
-  // Paginated Rows
-  const totalItems = ledgerData.rows.length;
+  // Paginated Groups (so each Akun Anggaran stays complete with its header & subtotal)
+  const totalItems = ledgerData.groups.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
-  const paginatedRows = useMemo(() => {
+  const paginatedGroups = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
-    return ledgerData.rows.slice(start, start + itemsPerPage);
-  }, [ledgerData.rows, currentPage, itemsPerPage]);
+    return ledgerData.groups.slice(start, start + itemsPerPage);
+  }, [ledgerData.groups, currentPage, itemsPerPage]);
 
-  // Export Excel
+  // Export Excel (dikelompokkan per Akun Anggaran + baris Subtotal Akun Anggaran)
   const handleExportExcel = async () => {
     try {
       setIsExportingExcel(true);
-      const rows = ledgerData.rows.map((r, i) => ({
-        'No': i + 1,
-        'Tanggal': r.tanggal.toLocaleDateString('id-ID'),
-        'Uraian & Keterangan': r.uraian,
-        'Sumber Rekening / Kas': r.nama_rekening,
-        'Nomor Akun': r.nomor_akun,
-        'Nama Akun': r.nama_akun,
-        'Debit (+)': r.masuk,
-        'Kredit (-)': r.keluar,
-        'Saldo Berjalan': r.runningSaldo,
-      }));
+      const rows: any[] = [];
+
+      ledgerData.groups.forEach(group => {
+        rows.push({
+          'No': '',
+          'Tanggal': '',
+          'Uraian & Keterangan': `AKUN ANGGARAN: ${group.nomor_akun} - ${group.nama_akun}`,
+          'Sumber Rekening / Kas': '',
+          'Nomor Akun': group.nomor_akun,
+          'Nama Akun': group.nama_akun,
+          'Debit (+)': '',
+          'Kredit (-)': '',
+          'Saldo Berjalan': '',
+        });
+
+        group.rows.forEach((r, i) => {
+          rows.push({
+            'No': i + 1,
+            'Tanggal': r.tanggal.toLocaleDateString('id-ID'),
+            'Uraian & Keterangan': r.uraian,
+            'Sumber Rekening / Kas': r.nama_rekening,
+            'Nomor Akun': r.nomor_akun,
+            'Nama Akun': r.nama_akun,
+            'Debit (+)': r.masuk,
+            'Kredit (-)': r.keluar,
+            'Saldo Berjalan': r.runningSaldo,
+          });
+        });
+
+        rows.push({
+          'No': '',
+          'Tanggal': '',
+          'Uraian & Keterangan': `Subtotal Akun Anggaran (${group.nomor_akun} - ${group.nama_akun})`,
+          'Sumber Rekening / Kas': '',
+          'Nomor Akun': group.nomor_akun,
+          'Nama Akun': group.nama_akun,
+          'Debit (+)': group.subtotalDebit,
+          'Kredit (-)': group.subtotalKredit,
+          'Saldo Berjalan': group.subtotalSaldo,
+        });
+      });
+
+      rows.push({
+        'No': '',
+        'Tanggal': '',
+        'Uraian & Keterangan': 'TOTAL KESELURUHAN PERIODE',
+        'Sumber Rekening / Kas': '',
+        'Nomor Akun': '',
+        'Nama Akun': '',
+        'Debit (+)': ledgerData.totalDebit,
+        'Kredit (-)': ledgerData.totalKredit,
+        'Saldo Berjalan': ledgerData.finalSaldo,
+      });
 
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
@@ -569,15 +679,36 @@ export default function BukuBesarPage() {
       <div className="bg-white rounded-2xl border border-gray-200/90 shadow-2xs overflow-hidden">
         {/* Table Top Bar with Density Toggle */}
         <div className="p-3.5 px-5 bg-gray-50/70 border-b border-gray-200/80 flex items-center justify-between gap-3 print-hidden">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xs font-black text-gray-800 uppercase tracking-wider">
-              Daftar Transaksi Buku Besar
+              Daftar Transaksi Buku Besar per Akun Anggaran
             </h2>
+            <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
+              {ledgerData.groups.length} Akun Anggaran
+            </span>
             <span className="px-2 py-0.5 rounded-full bg-gray-200/80 text-gray-700 text-[10px] font-bold">
               {ledgerData.rows.length} Transaksi
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            {ledgerData.groups.length > 0 && (
+              <div className="inline-flex items-center bg-white border border-gray-200 rounded-xl p-0.5 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={expandAllGroups}
+                  className="px-2.5 py-1 text-[11px] font-bold text-gray-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  Buka Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={collapseAllGroups}
+                  className="px-2.5 py-1 text-[11px] font-bold text-gray-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  Tutup Semua
+                </button>
+              </div>
+            )}
             <TableDensityToggle density={tableDensity} onChange={setTableDensity} />
           </div>
         </div>
@@ -588,19 +719,18 @@ export default function BukuBesarPage() {
                 <th className={`w-12 text-center ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>No</th>
                 <th className={`w-28 ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Tanggal</th>
                 <th className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Uraian Transaksi</th>
-                <th className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Sumber Dana</th>
-                <th className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Akun Anggaran</th>
-                <th className={`text-right ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Debit (+)</th>
-                <th className={`text-right ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Kredit (-)</th>
+                <th className={`w-44 ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Sumber Dana</th>
+                <th className={`text-right w-32 ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Debit (+)</th>
+                <th className={`text-right w-32 ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Kredit (-)</th>
                 <th className={`text-right w-36 ${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-3 px-3'}`}>Saldo Berjalan</th>
               </tr>
             </thead>
 
-            {/* WEB PAGED TBODY */}
+            {/* WEB PAGED TBODY (DIKELOMPOKKAN PER AKUN ANGGARAN) */}
             <tbody className="divide-y divide-gray-100 web-paged-table">
-              {paginatedRows.length === 0 ? (
+              {paginatedGroups.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8">
+                  <td colSpan={7} className="p-8">
                     <EmptyState
                       type="search"
                       title="Tidak Ada Mutasi Transaksi"
@@ -611,98 +741,169 @@ export default function BukuBesarPage() {
                   </td>
                 </tr>
               ) : (
-                paginatedRows.map((row, idx) => {
-                  const itemIndex = (currentPage - 1) * itemsPerPage + idx + 1;
+                paginatedGroups.map((group) => {
+                  const isCollapsed = !!collapsedGroups[group.akunKey];
                   return (
-                    <tr 
-                      key={row.id} 
-                      className={`hover:bg-blue-50/40 transition-colors even:bg-slate-50/30 ${
-                        tableDensity === 'compact' ? 'text-[11px]' : 'text-xs'
-                      }`}
+                  <React.Fragment key={group.akunKey}>
+                    {/* JUDUL PER AKUN ANGGARAN (KLIK UNTUK EXPAND / COLLAPSE) */}
+                    <tr
+                      onClick={() => toggleGroup(group.akunKey)}
+                      className="bg-gradient-to-r from-indigo-50/90 via-blue-50/40 to-slate-50 border-t-2 border-indigo-200/80 cursor-pointer hover:from-indigo-100/80 transition-colors select-none"
+                      title={isCollapsed ? 'Klik untuk membuka rincian transaksi' : 'Klik untuk melipat rincian transaksi'}
                     >
-                      <td className={`text-center font-mono text-gray-400 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {itemIndex}
-                      </td>
-                      <td className={`whitespace-nowrap font-medium text-gray-700 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {row.tanggal.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
-                      </td>
-                      <td className={`font-semibold text-gray-900 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {row.uraian}
-                      </td>
-                      <td className={`${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                          row.rekening_id === 'kas'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                        }`}>
-                          {row.nama_rekening}
-                        </span>
-                      </td>
-                      <td className={`${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono font-bold text-[10px] bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded border border-gray-200">
-                            {row.nomor_akun}
-                          </span>
-                          <span className="text-gray-600 truncate max-w-[170px]" title={row.nama_akun}>
-                            {row.nama_akun}
+                      <td colSpan={7} className={tableDensity === 'compact' ? 'py-2 px-3' : 'py-2.5 px-4'}>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="p-0.5 rounded-md bg-white border border-indigo-200 text-indigo-600">
+                              {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-indigo-700 bg-white px-2 py-0.5 rounded-lg border border-indigo-200 shadow-2xs">
+                              <FolderTree size={11} className="text-indigo-600" />
+                              Akun Anggaran
+                            </span>
+                            <span className="font-mono font-black text-xs text-indigo-900 bg-indigo-100/80 px-2 py-0.5 rounded-md border border-indigo-200/80">
+                              {group.nomor_akun}
+                            </span>
+                            <span className="text-xs font-black text-gray-900">
+                              {group.nama_akun}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-bold text-indigo-700 bg-white/90 px-2.5 py-0.5 rounded-full border border-indigo-200/70">
+                            {group.rows.length} Transaksi
                           </span>
                         </div>
                       </td>
-                      <td className={`text-right font-black font-mono whitespace-nowrap text-emerald-600 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {row.masuk > 0 ? (
-                          <div className="inline-flex items-center gap-0.5">
-                            <ArrowDownRight size={12} className="text-emerald-500" />
-                            <span>{fmt(row.masuk)}</span>
-                          </div>
-                        ) : '-'}
+                    </tr>
+
+                    {/* BARIS TRANSAKSI DALAM AKUN ANGGARAN */}
+                    {!isCollapsed && group.rows.map((row, idx) => (
+                      <tr 
+                        key={row.id} 
+                        className={`hover:bg-blue-50/40 transition-colors even:bg-slate-50/30 ${
+                          tableDensity === 'compact' ? 'text-[11px]' : 'text-xs'
+                        }`}
+                      >
+                        <td className={`text-center font-mono text-gray-400 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {idx + 1}
+                        </td>
+                        <td className={`whitespace-nowrap font-medium text-gray-700 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {row.tanggal.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </td>
+                        <td className={`font-semibold text-gray-900 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {row.uraian}
+                        </td>
+                        <td className={`${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                            row.rekening_id === 'kas'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          }`}>
+                            {row.nama_rekening}
+                          </span>
+                        </td>
+                        <td className={`text-right font-black font-mono whitespace-nowrap text-emerald-600 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {row.masuk > 0 ? (
+                            <div className="inline-flex items-center gap-0.5">
+                              <ArrowDownRight size={12} className="text-emerald-500" />
+                              <span>{fmt(row.masuk)}</span>
+                            </div>
+                          ) : '-'}
+                        </td>
+                        <td className={`text-right font-black font-mono whitespace-nowrap text-rose-600 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {row.keluar > 0 ? (
+                            <div className="inline-flex items-center gap-0.5">
+                              <ArrowUpRight size={12} className="text-rose-500" />
+                              <span>{fmt(row.keluar)}</span>
+                            </div>
+                          ) : '-'}
+                        </td>
+                        <td className={`text-right font-black font-mono whitespace-nowrap ${row.runningSaldo < 0 ? 'text-rose-700' : 'text-gray-900'} ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
+                          {fmtSigned(row.runningSaldo)}
+                        </td>
+                      </tr>
+                    ))}
+
+                    {/* SUBTOTAL PER AKUN ANGGARAN */}
+                    <tr className="bg-slate-100/75 border-t border-slate-200 border-b-2 border-b-gray-200 text-xs">
+                      <td colSpan={4} className={`${tableDensity === 'compact' ? 'py-2 px-3' : 'py-2.5 px-4'} text-right font-black text-slate-700`}>
+                        <span className="uppercase tracking-wider text-[10px] text-indigo-700 mr-1.5">
+                          Subtotal Akun Anggaran:
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-800">
+                          {group.nomor_akun}
+                        </span>
+                        <span className="text-slate-600 font-bold ml-1">
+                          — {group.nama_akun}
+                        </span>
                       </td>
-                      <td className={`text-right font-black font-mono whitespace-nowrap text-rose-600 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {row.keluar > 0 ? (
-                          <div className="inline-flex items-center gap-0.5">
-                            <ArrowUpRight size={12} className="text-rose-500" />
-                            <span>{fmt(row.keluar)}</span>
-                          </div>
-                        ) : '-'}
+                      <td className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-mono font-black whitespace-nowrap text-emerald-700`}>
+                        {fmt(group.subtotalDebit)}
                       </td>
-                      <td className={`text-right font-black font-mono whitespace-nowrap text-gray-900 ${tableDensity === 'compact' ? 'py-1.5 px-2.5' : 'py-2.5 px-3'}`}>
-                        {fmt(row.runningSaldo)}
+                      <td className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-mono font-black whitespace-nowrap text-rose-700`}>
+                        {fmt(group.subtotalKredit)}
+                      </td>
+                      <td className={`${tableDensity === 'compact' ? 'py-2 px-2.5' : 'py-2.5 px-3'} text-right font-mono font-black whitespace-nowrap bg-indigo-50/40 ${group.subtotalSaldo < 0 ? 'text-rose-700' : 'text-indigo-700'}`}>
+                        {fmtSigned(group.subtotalSaldo)}
                       </td>
                     </tr>
+                  </React.Fragment>
                   );
                 })
               )}
             </tbody>
 
-            {/* PRINT-ONLY FULL TABLE BODY */}
+            {/* PRINT-ONLY FULL TABLE BODY (DIKELOMPOKKAN PER AKUN ANGGARAN) */}
             <tbody className="hidden print-full-table divide-y divide-gray-200">
-              {ledgerData.rows.map((row, idx) => (
-                <tr key={`print-${row.id}`}>
-                  <td className="text-center font-mono text-gray-500">{idx + 1}</td>
-                  <td className="whitespace-nowrap font-medium text-gray-700">
-                    {row.tanggal.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
-                  </td>
-                  <td className="font-semibold text-gray-900">{row.uraian}</td>
-                  <td>{row.nama_rekening}</td>
-                  <td>{row.nomor_akun} - {row.nama_akun}</td>
-                  <td className="text-right font-mono font-bold text-emerald-700">
-                    {row.masuk > 0 ? fmt(row.masuk) : '-'}
-                  </td>
-                  <td className="text-right font-mono font-bold text-rose-700">
-                    {row.keluar > 0 ? fmt(row.keluar) : '-'}
-                  </td>
-                  <td className="text-right font-mono font-bold text-gray-900">
-                    {fmt(row.runningSaldo)}
-                  </td>
-                </tr>
+              {ledgerData.groups.map((group) => (
+                <React.Fragment key={`print-group-${group.akunKey}`}>
+                  <tr className="bg-gray-100 font-bold">
+                    <td colSpan={7} className="font-black text-gray-900">
+                      Akun Anggaran: {group.nomor_akun} — {group.nama_akun} ({group.rows.length} Transaksi)
+                    </td>
+                  </tr>
+                  {group.rows.map((row, idx) => (
+                    <tr key={`print-${row.id}`}>
+                      <td className="text-center font-mono text-gray-500">{idx + 1}</td>
+                      <td className="whitespace-nowrap font-medium text-gray-700">
+                        {row.tanggal.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      </td>
+                      <td className="font-semibold text-gray-900">{row.uraian}</td>
+                      <td>{row.nama_rekening}</td>
+                      <td className="text-right font-mono font-bold text-emerald-700">
+                        {row.masuk > 0 ? fmt(row.masuk) : '-'}
+                      </td>
+                      <td className="text-right font-mono font-bold text-rose-700">
+                        {row.keluar > 0 ? fmt(row.keluar) : '-'}
+                      </td>
+                      <td className="text-right font-mono font-bold text-gray-900">
+                        {fmtSigned(row.runningSaldo)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="bg-gray-50 font-bold">
+                    <td colSpan={4} className="text-right font-black text-gray-800">
+                      Subtotal Akun Anggaran: {group.nomor_akun} — {group.nama_akun}
+                    </td>
+                    <td className="text-right font-mono font-black text-emerald-700">
+                      {fmt(group.subtotalDebit)}
+                    </td>
+                    <td className="text-right font-mono font-black text-rose-700">
+                      {fmt(group.subtotalKredit)}
+                    </td>
+                    <td className="text-right font-mono font-black text-gray-900">
+                      {fmtSigned(group.subtotalSaldo)}
+                    </td>
+                  </tr>
+                </React.Fragment>
               ))}
             </tbody>
 
             {/* SUMMARY FOOTER */}
             {ledgerData.rows.length > 0 && (
               <tfoot>
-                <tr className="bg-slate-100/90 font-bold border-t-2 border-gray-200 text-xs">
-                  <td colSpan={5} className="py-3 px-4 text-right text-gray-700 uppercase tracking-wider text-[11px] font-black">
-                    Total Debit & Kredit Periode
+                <tr className="bg-slate-100/90 font-bold border-t-2 border-gray-300 text-xs">
+                  <td colSpan={4} className="py-3 px-4 text-right text-gray-700 uppercase tracking-wider text-[11px] font-black">
+                    Total Keseluruhan Debit &amp; Kredit Periode
                   </td>
                   <td className="py-3 px-4 text-right text-emerald-700 font-mono font-black whitespace-nowrap">
                     {fmt(ledgerData.totalDebit)}
@@ -710,8 +911,8 @@ export default function BukuBesarPage() {
                   <td className="py-3 px-4 text-right text-rose-700 font-mono font-black whitespace-nowrap">
                     {fmt(ledgerData.totalKredit)}
                   </td>
-                  <td className="py-3 px-4 text-right text-indigo-700 font-mono font-black whitespace-nowrap bg-indigo-50/50">
-                    {fmt(ledgerData.finalSaldo)}
+                  <td className={`py-3 px-4 text-right font-mono font-black whitespace-nowrap bg-indigo-50/50 ${ledgerData.finalSaldo < 0 ? 'text-rose-700' : 'text-indigo-700'}`}>
+                    {fmtSigned(ledgerData.finalSaldo)}
                   </td>
                 </tr>
               </tfoot>

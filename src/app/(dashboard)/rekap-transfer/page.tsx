@@ -4,12 +4,13 @@ import React, { useState, useEffect } from 'react';
 import {
   Database, Loader2, Search, FileText, Eye, Check, Copy, XCircle,
   FileSpreadsheet, Wallet, CheckCircle2, Clock, User, RefreshCw,
-  Filter, Calendar, ExternalLink, Paperclip, Image as ImageIcon
+  Filter, Calendar, ExternalLink, Paperclip, Image as ImageIcon, Lock
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import * as XLSX from 'xlsx';
 import { getSafeFileUrl } from '@/lib/fileHelper';
 import StatCard from '@/components/shared/StatCard';
+import PageHeader from '@/components/shared/PageHeader';
 import MonthRangePicker, { MonthRange } from '@/components/shared/MonthRangePicker';
 import GalleryLightbox, { GalleryItem, getSafeImageUrl } from '@/components/shared/GalleryLightbox';
 import { TableActionButton, TableActionGroup } from '@/components/shared/ActionButtons';
@@ -20,6 +21,7 @@ export default function RekapTransferPage() {
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'Diajukan' | 'Disetujui' | 'Ditolak' | 'Batal Diajukan'>('all');
 
   // Tanggal Awal = Tanggal 1 Bulan Berjalan (Waktu Lokal)
   const getLocalMonthStart = () => {
@@ -241,20 +243,34 @@ export default function RekapTransferPage() {
     }
   };
 
+  const isLockedCancelled = (item: any) =>
+    item?.status === 'Dibatalkan' ||
+    String(item?.catatan || '').includes('[BATAL_DIAJUKAN]');
+
+  const getDisplayStatus = (item: any) =>
+    isLockedCancelled(item) ? 'Batal Diajukan' : item?.status || '-';
+
   const openDetail = (item: any) => {
     setSelectedData(item);
     setIsModalOpen(true);
   };
 
-  const filteredData = listData.filter(item =>
+  const searchFilteredData = listData.filter(item =>
     item.kegiatan?.toLowerCase().includes(search.toLowerCase()) ||
     item.barang?.toLowerCase().includes(search.toLowerCase()) ||
     item.master_rekening?.nama_rekening?.toLowerCase().includes(search.toLowerCase()) ||
-    item.status?.toLowerCase().includes(search.toLowerCase()) ||
+    getDisplayStatus(item).toLowerCase().includes(search.toLowerCase()) ||
     item.ref_jenis_belanja?.nama_belanja?.toLowerCase().includes(search.toLowerCase()) ||
     item.ref_jenis_belanja?.ref_akun?.nama_akun?.toLowerCase().includes(search.toLowerCase()) ||
     item.ref_jenis_belanja?.ref_akun?.nomor_akun?.includes(search)
   );
+
+  const filteredData = searchFilteredData.filter(item => {
+    if (statusFilter === 'all') return true;
+    if (statusFilter === 'Batal Diajukan') return isLockedCancelled(item);
+    if (statusFilter === 'Ditolak') return item.status === 'Ditolak' && !isLockedCancelled(item);
+    return item.status === statusFilter;
+  });
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -262,7 +278,7 @@ export default function RekapTransferPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, startDate, endDate, dateFilterField]);
+  }, [search, statusFilter, startDate, endDate, dateFilterField]);
 
   const totalPages = itemsPerPage === -1 ? 1 : Math.ceil(filteredData.length / itemsPerPage) || 1;
   const paginatedData = React.useMemo(() => {
@@ -451,8 +467,8 @@ export default function RekapTransferPage() {
       'Nominal': d.nominal,
       'Kegiatan': d.kegiatan || '-',
       'Pengaju': d.barang || '-',
-      'Catatan': d.catatan || '-',
-      'Status': d.status || '-'
+      'Catatan': String(d.catatan || '-').replace('[BATAL_DIAJUKAN]', '').trim() || '-',
+      'Status': getDisplayStatus(d)
     }));
 
     const ws = XLSX.utils.json_to_sheet(exportData);
@@ -464,28 +480,17 @@ export default function RekapTransferPage() {
   return (
     <div className="max-w-7xl mx-auto pb-24 space-y-4 font-sans text-gray-900">
 
-      {/* SLIM & UNIFIED TOP TOOLBAR */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-white p-3.5 px-5 rounded-2xl border border-gray-200/80 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-indigo-600 to-sky-600 p-2 rounded-xl text-white shadow-xs">
-            <FileSpreadsheet size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-black text-gray-900 tracking-tight leading-none">
-                Rekap & Riwayat Transfer
-              </h1>
-              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
-                {filteredData.length} Transaksi
-              </span>
-            </div>
-            <p className="text-gray-500 font-medium text-[11px] mt-0.5">
-              Laporan riwayat transaksi dan arsip persetujuan transfer kas & bank.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+      {/* STANDARD PAGE HEADER */}
+      <PageHeader
+        title="Rekap & Riwayat Transfer"
+        subtitle="Laporan riwayat transaksi dan arsip persetujuan transfer kas & bank."
+        icon={FileSpreadsheet}
+        breadcrumbs={[
+          { label: 'Operasional & Transfer' },
+          { label: 'Rekap Transfer' }
+        ]}
+        badge={{ text: `${filteredData.length} Transaksi`, variant: 'primary' }}
+        actions={
           <button
             onClick={downloadExcel}
             className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
@@ -493,8 +498,8 @@ export default function RekapTransferPage() {
             <FileSpreadsheet size={13} />
             <span>Unduh Excel</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* SUMMARY CARDS (4 Modern KPI Summary Cards sesuai Design System dengan Light Pastel Gradient & Neon Glow) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -517,7 +522,7 @@ export default function RekapTransferPage() {
         />
         <StatCard
           title="TOTAL MENUNGGU"
-          value={`${filteredData.filter(d => d.status !== 'Disetujui' && d.status !== 'Ditolak').length} Transaksi`}
+          value={`${filteredData.filter(d => d.status !== 'Disetujui' && d.status !== 'Ditolak' && !isLockedCancelled(d)).length} Transaksi`}
           subtitle="Menunggu persetujuan transfer"
           icon={Clock}
           variant="amber"
@@ -526,7 +531,7 @@ export default function RekapTransferPage() {
         />
         <StatCard
           title="TOTAL DITOLAK"
-          value={`${filteredData.filter(d => d.status === 'Ditolak').length} Transaksi`}
+          value={`${filteredData.filter(d => d.status === 'Ditolak' || isLockedCancelled(d)).length} Transaksi`}
           subtitle="Pengajuan ditolak / batal"
           icon={XCircle}
           variant="rose"
@@ -594,6 +599,36 @@ export default function RekapTransferPage() {
             className="w-full h-9 pl-9 pr-3 bg-gray-50 hover:bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 ring-indigo-500/20 focus:bg-white transition-all text-xs font-semibold text-gray-700"
           />
         </div>
+      </div>
+
+      {/* QUICK FILTER CHIPS STATUS */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: 'all', label: 'Semua', count: searchFilteredData.length, activeClass: 'bg-slate-900 text-white border-slate-900' },
+          { key: 'Diajukan', label: 'Diajukan', count: searchFilteredData.filter(d => d.status === 'Diajukan').length, activeClass: 'bg-amber-600 text-white border-amber-600' },
+          { key: 'Disetujui', label: 'Disetujui', count: searchFilteredData.filter(d => d.status === 'Disetujui').length, activeClass: 'bg-emerald-600 text-white border-emerald-600' },
+          { key: 'Ditolak', label: 'Ditolak', count: searchFilteredData.filter(d => d.status === 'Ditolak' && !isLockedCancelled(d)).length, activeClass: 'bg-rose-600 text-white border-rose-600' },
+          { key: 'Batal Diajukan', label: 'Batal Diajukan', count: searchFilteredData.filter(d => isLockedCancelled(d)).length, activeClass: 'bg-slate-700 text-white border-slate-700' },
+        ].map((chip) => {
+          const active = statusFilter === chip.key;
+          return (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => setStatusFilter(chip.key as any)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                active
+                  ? `${chip.activeClass} shadow-xs`
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <span>{chip.label}</span>
+              <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${active ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                {chip.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* TABEL DATA REKAP */}
@@ -708,11 +743,17 @@ export default function RekapTransferPage() {
 
                     {/* Status */}
                     <td className="py-3.5 px-4 text-center">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${item.status === 'Disetujui' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                        item.status === 'Ditolak' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                          'bg-amber-50 text-amber-700 border-amber-200'
-                        }`}>
-                        {item.status}
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                        isLockedCancelled(item)
+                          ? 'bg-slate-100 text-slate-700 border-slate-300'
+                          : item.status === 'Disetujui'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : item.status === 'Ditolak'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }`}>
+                        {isLockedCancelled(item) && <Lock size={10} />}
+                        {getDisplayStatus(item)}
                       </span>
                     </td>
 
@@ -740,7 +781,7 @@ export default function RekapTransferPage() {
                             onClick={() => handleCancelTransfer(item)}
                           />
                         )}
-                        {item.status === 'Ditolak' && (
+                        {item.status === 'Ditolak' && !isLockedCancelled(item) && (
                           <TableActionButton
                             icon={RefreshCw}
                             variant="danger"
@@ -858,8 +899,26 @@ export default function RekapTransferPage() {
 
             <div className="p-5 overflow-y-auto space-y-4 flex-1">
 
-              {/* BANNER NOTIFIKASI JIKA DITOLAK */}
-              {selectedData.status === 'Ditolak' && (
+              {/* BANNER NOTIFIKASI JIKA BATAL DIAJUKAN (TERKUNCI) */}
+              {isLockedCancelled(selectedData) && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 shadow-xs">
+                  <div className="flex items-center gap-2 text-slate-800 font-black text-xs uppercase tracking-wide">
+                    <Lock size={15} className="text-slate-600 shrink-0" />
+                    <span>Batal Diajukan — Terkunci Permanen</span>
+                  </div>
+                  <p className="text-xs text-slate-600 font-medium">
+                    Pengajuan ini telah dibatalkan permanen dan dikunci, sehingga tidak dapat diperbaiki atau diajukan ulang.
+                  </p>
+                  {selectedData.catatan && (
+                    <div className="bg-white/90 p-3 rounded-xl border border-slate-200/80 text-xs text-slate-700 whitespace-pre-line leading-relaxed font-medium">
+                      {String(selectedData.catatan).replace('[BATAL_DIAJUKAN]', '').trim()}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* BANNER NOTIFIKASI JIKA DITOLAK (MASIH BISA DIPERBAIKI) */}
+              {selectedData.status === 'Ditolak' && !isLockedCancelled(selectedData) && (
                 <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-rose-50/80 to-white border border-rose-200 space-y-2.5 shadow-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-rose-800 font-black text-xs uppercase tracking-wide">
@@ -888,11 +947,16 @@ export default function RekapTransferPage() {
                 <div className="bg-gray-50/90 p-4 rounded-2xl border border-gray-200/80 space-y-3">
                   <div className="flex items-center justify-between border-b border-gray-200/60 pb-2">
                     <span className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Status & Log Pengajuan</span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${selectedData.status === 'Disetujui' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                      selectedData.status === 'Ditolak' ? 'bg-rose-50 text-rose-700 border-rose-200' :
-                        'bg-amber-50 text-amber-700 border-amber-200'
-                      }`}>
-                      ● {selectedData.status}
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                      isLockedCancelled(selectedData)
+                        ? 'bg-slate-100 text-slate-700 border-slate-300'
+                        : selectedData.status === 'Disetujui'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : selectedData.status === 'Ditolak'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}>
+                      {isLockedCancelled(selectedData) ? <Lock size={10} /> : '●'} {getDisplayStatus(selectedData)}
                     </span>
                   </div>
 

@@ -668,7 +668,14 @@ export default function RiwayatList({
   }, [riwayat]);
 
   const getStatusBadge = (status: string) => {
-     const st = (status || 'diajukan').toLowerCase();
+     const st = (status || 'draft').toLowerCase();
+     if (st === 'draft') {
+        return (
+           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full text-[10px] font-black uppercase tracking-wider border border-slate-300">
+              <FileText size={12}/> Draft
+           </span>
+        );
+     }
      if (st === 'disetujui semua' || st === 'disetujui 100%') {
         return (
            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-black uppercase tracking-wider border border-emerald-200">
@@ -796,6 +803,7 @@ export default function RiwayatList({
            <div className="flex items-center gap-0.5 bg-gray-100 p-0.5 rounded-xl border border-gray-200/70">
               {[
                 { id: 'semua', label: 'Semua' },
+                { id: 'draft', label: 'Draft' },
                 { id: 'diajukan', label: 'Diajukan' },
                 { id: 'disetujui semua', label: 'Disetujui 100%' },
                 { id: 'disetujui sebagian', label: 'Sebagian' },

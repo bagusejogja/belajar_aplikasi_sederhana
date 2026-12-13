@@ -20,19 +20,26 @@ interface TabConfig {
 
 const TABS: TabConfig[] = [
   {
-    id: 'dokumen',
-    title: 'Daftar Dokumen Surat',
-    path: '/dokumen',
-    icon: FileText,
-    badge: 'Arsip',
-  },
-  {
     id: 'tambah',
-    title: 'Input Surat Baru',
+    title: 'Input Arsip Surat',
     path: '/surat/tambah',
     icon: PlusCircle,
     badge: 'Form',
     adminOnly: true,
+  },
+  {
+    id: 'laporan-surat',
+    title: 'Dashboard Arsip Surat',
+    path: '/anggaran/laporan-surat',
+    icon: BookOpen,
+    badge: 'Rekap',
+  },
+  {
+    id: 'dokumen',
+    title: 'Arsip Dokumen',
+    path: '/dokumen',
+    icon: FileText,
+    badge: 'Arsip',
   },
   {
     id: 'convert-ai',
@@ -49,13 +56,6 @@ const TABS: TabConfig[] = [
     icon: FileCode,
     badge: 'Template',
     adminOnly: true,
-  },
-  {
-    id: 'laporan-surat',
-    title: 'Laporan Arsip Surat',
-    path: '/anggaran/laporan-surat',
-    icon: BookOpen,
-    badge: 'Rekap',
   },
 ];
 

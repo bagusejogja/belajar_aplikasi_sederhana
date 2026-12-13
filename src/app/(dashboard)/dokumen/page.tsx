@@ -862,7 +862,7 @@ NOTIFY pgrst, 'reload schema';`;
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 p-4 md:p-8 space-y-6">
+    <div className="space-y-6 pb-20">
       {/* COHESIVE PERSURATAN TABS */}
       <PersuratanTabs activeTab="dokumen" />
 

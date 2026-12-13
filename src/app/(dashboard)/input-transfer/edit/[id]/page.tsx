@@ -2,11 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Save, Loader2, UploadCloud, X, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Save, Loader2, UploadCloud, X, ArrowLeft, RefreshCw, Lock, XCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { logActivity } from '@/lib/activityLogger';
 import Select from 'react-select';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
+import PageHeader from '@/components/shared/PageHeader';
+import { getSafeFileUrl } from '@/lib/fileHelper';
 
 export default function EditPengajuanTransferPage() {
   const params = useParams();
@@ -17,6 +20,8 @@ export default function EditPengajuanTransferPage() {
   const [listRekening, setListRekening] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
 
   const [formData, setFormData] = useState({
      tanggal: new Date().toISOString().split('T')[0],
@@ -59,6 +64,10 @@ export default function EditPengajuanTransferPage() {
         if (detailRes.data) {
            const d = detailRes.data;
            setInitialStatus(d.status || '');
+           const locked =
+             d.status === 'Dibatalkan' ||
+             String(d.catatan || '').includes('[BATAL_DIAJUKAN]');
+           setIsLocked(locked);
            
            let matchedBelanja = null;
            if (d.kategori_belanja_id && belanjaRes.data) {
@@ -169,8 +178,78 @@ export default function EditPengajuanTransferPage() {
      return urls.join(',');
   };
 
+  const handleCancelPermanent = async () => {
+     if (isLocked || isCancelling || isSaving) return;
+     const confirmed = window.confirm(
+       `Apakah Anda yakin ingin membatalkan pengajuan "${formData.kegiatan || id}" secara permanen (Batal Diajukan)?\n\nSetelah dibatalkan, data akan TERKUNCI dan tidak dapat diperbaiki maupun diajukan ulang lagi.`
+     );
+     if (!confirmed) return;
+
+     setIsCancelling(true);
+     try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const currentUserId = sessionData?.session?.user?.id || null;
+        const lockedNote = formData.catatan?.trim()
+          ? `[BATAL_DIAJUKAN] Pengajuan dibatalkan permanen oleh pengaju. (${formData.catatan.trim()})`
+          : '[BATAL_DIAJUKAN] Pengajuan dibatalkan permanen oleh pengaju.';
+
+        let { error } = await supabase
+          .from('pengajuan_transfer')
+          .update({
+            status: 'Dibatalkan',
+            catatan: lockedNote,
+          })
+          .eq('id', id);
+
+        if (
+          error &&
+          (error.code === '23514' ||
+            String(error.message || '').toLowerCase().includes('check constraint'))
+        ) {
+          const fallbackRes = await supabase
+            .from('pengajuan_transfer')
+            .update({
+              status: 'Ditolak',
+              catatan: lockedNote,
+            })
+            .eq('id', id);
+          error = fallbackRes.error;
+        }
+
+        if (error) throw error;
+
+        logActivity({
+          user_id: currentUserId || undefined,
+          user_email: sessionData?.session?.user?.email,
+          action_type: 'UPDATE',
+          action_title: `Batal Diajukan (Terkunci) Transfer #${id}: Rp ${(Number(formData.nominal) || 0).toLocaleString('id-ID')} (${formData.kegiatan})`,
+          module: 'MASJID',
+          path: `/input-transfer/edit/${id}`,
+          details: {
+            id,
+            status: 'Dibatalkan',
+            locked: true,
+            kegiatan: formData.kegiatan,
+          },
+        });
+
+        setIsLocked(true);
+        setInitialStatus('Dibatalkan');
+        toast.success('Pengajuan ditandai Batal Diajukan dan dikunci permanen.');
+        router.push('/rekap-transfer');
+     } catch (err: any) {
+        toast.error('Gagal membatalkan pengajuan: ' + (err?.message || 'Terjadi kesalahan'));
+     } finally {
+        setIsCancelling(false);
+     }
+  };
+
   const handleUpdateAndResubmit = async (e: React.FormEvent) => {
      e.preventDefault();
+     if (isLocked) {
+        toast.error('Pengajuan ini sudah dikunci (Batal Diajukan) dan tidak dapat diajukan ulang.');
+        return;
+     }
      if (!formData.kategori_belanja_id || !formData.rek_tujuan_id || !formData.nominal || !formData.kegiatan) {
         alert("Lengkapi Kategori Belanja, Dibayarkan Ke, Nominal, dan Uraian!");
         return;
@@ -294,28 +373,55 @@ export default function EditPengajuanTransferPage() {
   const optionRekening = listRekening.map(r => ({ value: r.rek_id, label: `${r.nama_rekening} - ${r.ref_bank?.nama_bank}` }));
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 overflow-hidden max-w-4xl mx-auto mt-6">
-         
-         <div className="mb-6 flex items-center justify-between border-b border-gray-100 pb-6">
-            <div>
-              <Link href="/rekap-transfer" className="inline-flex items-center gap-1 text-xs font-bold text-gray-500 hover:text-indigo-600 mb-2 transition-colors">
-                <ArrowLeft size={14} /> Kembali ke Rekap
-              </Link>
-              <h1 className="text-2xl font-black text-gray-900 flex items-center gap-2">
-                 <RefreshCw className="text-indigo-600" /> Perbaiki &amp; Ajukan Ulang Transfer
-              </h1>
-              <p className="text-gray-500 mt-1 text-xs">Perbaiki rincian pengajuan yang ditolak agar dapat ditinjau kembali oleh reviewer.</p>
-            </div>
-            {initialStatus && (
-               <span className={`px-3 py-1 rounded-xl text-xs font-bold ${
-                  initialStatus === 'Ditolak' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-gray-100 text-gray-700'
-               }`}>
-                  Status Saat Ini: {initialStatus}
-               </span>
-            )}
-         </div>
+    <div className="space-y-4 pb-16">
+      <PageHeader
+        title="Perbaiki & Ajukan Ulang Transfer"
+        subtitle="Perbaiki rincian pengajuan yang ditolak agar dapat ditinjau kembali, atau kunci permanen sebagai Batal Diajukan."
+        icon={RefreshCw}
+        breadcrumbs={[
+          { label: 'Operasional & Transfer' },
+          { label: 'Rekap Transfer', href: '/rekap-transfer' },
+          { label: 'Perbaiki Transfer' }
+        ]}
+        badge={
+          initialStatus
+            ? {
+                text: isLocked ? 'Batal Diajukan (Terkunci)' : `Status: ${initialStatus}`,
+                variant: isLocked ? 'purple' : initialStatus === 'Ditolak' ? 'warning' : 'primary'
+              }
+            : undefined
+        }
+        actions={
+          <Link
+            href="/rekap-transfer"
+            className="h-9 px-3.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+          >
+            <ArrowLeft size={14} /> Kembali ke Rekap
+          </Link>
+        }
+      />
 
+      <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 sm:p-8 overflow-hidden max-w-4xl mx-auto">
+
+         {isLocked ? (
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
+               <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-200/80 text-slate-700 flex items-center justify-center">
+                  <Lock size={22} />
+               </div>
+               <h2 className="text-base font-black text-slate-900">Pengajuan Terkunci (Batal Diajukan)</h2>
+               <p className="text-xs text-slate-600 max-w-md mx-auto">
+                  Pengajuan transfer ini telah dibatalkan secara permanen dan dikunci, sehingga tidak dapat diperbaiki maupun diajukan ulang kembali.
+               </p>
+               <div className="pt-2">
+                  <Link
+                     href="/rekap-transfer"
+                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                  >
+                     <ArrowLeft size={14} /> Kembali ke Rekap Transfer
+                  </Link>
+               </div>
+            </div>
+         ) : (
          <form onSubmit={handleUpdateAndResubmit} className="space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div className="space-y-2">
@@ -384,7 +490,33 @@ export default function EditPengajuanTransferPage() {
                            <p className="font-bold text-xs text-gray-700 w-full mb-2 pt-2 border-b pb-2">📂 {title} - ({item.files.length} File Baru)</p>
                            
                            {item.url && (
-                              <p className="text-[10px] text-emerald-600 font-semibold mb-1">✓ Berkas lama tersimpan</p>
+                              <div className="w-full mb-2 relative z-20">
+                                 <p className="text-[10px] text-emerald-600 font-semibold mb-1.5">✓ Berkas lama tersimpan</p>
+                                 <div className="flex flex-wrap justify-center gap-1.5">
+                                    {item.url.split(',').map((rawUrl, uIdx) => {
+                                       const clean = rawUrl.trim();
+                                       if (!clean) return null;
+                                       const safe = getSafeFileUrl(clean);
+                                       const isPdf = clean.toLowerCase().includes('.pdf');
+                                       return (
+                                          <a
+                                             key={uIdx}
+                                             href={safe}
+                                             target="_blank"
+                                             rel="noopener noreferrer"
+                                             title="Klik untuk melihat lampiran lama"
+                                             className="w-12 h-12 rounded-lg border border-gray-200 bg-white overflow-hidden flex items-center justify-center hover:ring-2 hover:ring-indigo-400 transition-all shadow-2xs"
+                                          >
+                                             {isPdf ? (
+                                                <span className="text-[9px] font-black text-rose-600">PDF</span>
+                                             ) : (
+                                                <img src={safe} alt={`${title} ${uIdx + 1}`} className="w-full h-full object-cover" />
+                                             )}
+                                          </a>
+                                       );
+                                    })}
+                                 </div>
+                              </div>
                            )}
 
                            <div className="w-full flex-1 overflow-y-auto max-h-[80px] space-y-1 mb-2">
@@ -414,17 +546,27 @@ export default function EditPengajuanTransferPage() {
                </div>
             </div>
 
-            <div className="flex gap-4 pt-6 mt-6 border-t border-gray-100">
+            <div className="flex flex-col sm:flex-row gap-3 pt-6 mt-6 border-t border-gray-100">
+               <button 
+                  type="button"
+                  disabled={isSaving || isCancelling}
+                  onClick={handleCancelPermanent}
+                  className="sm:w-auto flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border-2 border-rose-200 font-black text-sm py-4 px-6 rounded-2xl transition-all disabled:opacity-50 cursor-pointer"
+               >
+                  {isCancelling ? <Loader2 size={20} className="animate-spin" /> : <Lock size={18} />}
+                  BATAL DIAJUKAN
+               </button>
                <button 
                   type="submit" 
-                  disabled={isSaving}
-                  className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-lg py-4 px-6 rounded-2xl shadow-xl shadow-indigo-200 transition-all disabled:opacity-50"
+                  disabled={isSaving || isCancelling}
+                  className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base sm:text-lg py-4 px-6 rounded-2xl shadow-xl shadow-indigo-200 transition-all disabled:opacity-50 cursor-pointer"
                >
-                  {isSaving ? <Loader2 size={24} className="animate-spin" /> : <RefreshCw size={24} />}
+                  {isSaving ? <Loader2 size={22} className="animate-spin" /> : <RefreshCw size={22} />}
                   SIMPAN PERBAIKAN &amp; AJUKAN ULANG
                </button>
             </div>
          </form>
+         )}
       </div>
     </div>
   );

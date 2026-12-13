@@ -405,7 +405,14 @@ export default function PresentasiAnalisisPage() {
   };
 
   const getStatusBadge = (status: string) => {
-    const st = (status || 'diajukan').toLowerCase();
+    const st = (status || 'draft').toLowerCase();
+    if (st === 'draft') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded-full text-xs font-black tracking-wide uppercase">
+          <FileText size={13} className="text-slate-500" /> Draft
+        </span>
+      );
+    }
     if (st === 'disetujui semua' || st === 'disetujui 100%' || st === 'disetujui penuh') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 rounded-full text-xs font-black tracking-wide uppercase">
@@ -1121,13 +1128,14 @@ export default function PresentasiAnalisisPage() {
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
               1. Pilih Status Keputusan:
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
               {[
+                { id: 'draft', label: 'Draft', activeClass: 'bg-slate-600 text-white border-slate-600 shadow-sm ring-2 ring-slate-400/40' },
+                { id: 'diajukan', label: 'Diajukan (Pending)', activeClass: 'bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-blue-400/40' },
                 { id: 'disetujui semua', label: 'Disetujui Penuh', activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-400/40' },
                 { id: 'disetujui sebagian', label: 'Disetujui Sebagian', activeClass: 'bg-amber-500 text-white border-amber-500 shadow-sm ring-2 ring-amber-400/40' },
                 { id: 'ditolak', label: 'Ditolak', activeClass: 'bg-rose-600 text-white border-rose-600 shadow-sm ring-2 ring-rose-400/40' },
-                { id: 'perlu revisi', label: 'Perlu Revisi', activeClass: 'bg-purple-600 text-white border-purple-600 shadow-sm ring-2 ring-purple-400/40' },
-                { id: 'diajukan', label: 'Diajukan (Pending)', activeClass: 'bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-blue-400/40' }
+                { id: 'perlu revisi', label: 'Perlu Revisi', activeClass: 'bg-purple-600 text-white border-purple-600 shadow-sm ring-2 ring-purple-400/40' }
               ].map((st) => {
                 const isSelected = modalKeputusan.toLowerCase() === st.id.toLowerCase();
                 return (
@@ -1138,7 +1146,7 @@ export default function PresentasiAnalisisPage() {
                       setModalKeputusan(st.id);
                       if (st.id === 'disetujui semua') {
                         setModalNominalDisetujui(data.total_anggaran?.toString() || '0');
-                      } else if (st.id === 'ditolak') {
+                      } else if (st.id === 'ditolak' || st.id === 'draft') {
                         setModalNominalDisetujui('0');
                       }
                     }}
@@ -1252,6 +1260,40 @@ export default function PresentasiAnalisisPage() {
 
         </div>
         )}
+
+        {/* TEMPLATE PENGANTAR SURAT BALASAN (MBAK MUSLIFAH) */}
+        {(() => {
+          const unitText = data.unit_pengirim || 'Unit Kerja';
+          const nomVal = parseNum(modalNominalDisetujui || data.nominal_disetujui || data.total_anggaran || '0');
+          const nomText = `Rp${formatRp(nomVal)},00`;
+          const pengantarText = `Assalamualaikum warahmatullahi wabarakatuh,\nMbak Muslifah Iswandari, nyuwun tulung dibuatkan surat persetujuan penambahan pagu ${unitText} yang ditandatangani Bapak WR, dengan keterangan bahwa pengajuan disetujui ${nomText}.\nTerima kasih.`;
+          return (
+            <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-3 print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileText size={16} className="text-emerald-700" />
+                  <h3 className="text-xs sm:text-sm font-black text-emerald-900 uppercase tracking-wider">
+                    Pengantar Permohonan Surat Balasan (Mbak Muslifah)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(pengantarText);
+                    toast.success('Teks pengantar berhasil disalin!');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Copy size={13} />
+                  <span>Salin Pengantar</span>
+                </button>
+              </div>
+              <p className="text-xs sm:text-sm text-emerald-950 whitespace-pre-line leading-relaxed font-medium bg-white/90 p-4 rounded-xl border border-emerald-100">
+                {pengantarText}
+              </p>
+            </div>
+          );
+        })()}
 
       </div>
 

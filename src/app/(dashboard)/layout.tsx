@@ -473,7 +473,7 @@ export default function DashboardLayout({
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                           {pendingMakCount > 0
                             ? 'Menunggu verifikasi & proses dari unit kerja.'
-                            : 'Buka Monitoring Revisi MAK & RKAT.'}
+                            : 'Buka Revisi RKAT.'}
                         </p>
                       </div>
                     </Link>

@@ -359,7 +359,7 @@ export default function PdfPreview({ mainData, detailData, historisData, setActi
              parseNum(d.pagu_awal) + Math.max(0, parseNum(d.pengalihan)) + parseNum(d.tambah_pagu_penugasan) + parseNum(d.tambah_pagu_inisiatif) + parseNum(d.talangan),
              parseNum(d.total_pagu), parseNum(d.realisasi_historis)
           ))) || 1;
-          const minValRaw = Math.min(...historisData.map((d: any) => Math.min(0, parseNum(d.pengalihan)) - parseNum(d.efisiensi)));
+          const minValRaw = Math.min(...historisData.map((d: any) => Math.min(0, parseNum(d.pengalihan)) - Math.abs(parseNum(d.efisiensi))));
           const minVal = Math.min(minValRaw, 0);
           
           const range = maxVal - minVal;
@@ -369,10 +369,10 @@ export default function PdfPreview({ mainData, detailData, historisData, setActi
           if (range > 0) {
             doc.setFontSize(8);
             doc.setTextColor(100);
-            doc.text('Grafik Posisi Pagu Multi-Tahun', chartX, chartY - 2);
+            doc.text('Grafik Pagu vs Realisasi (Multi-Tahun)', chartX, chartY - 2);
             
             // Draw Zero Line
-            doc.setDrawColor(200);
+            doc.setDrawColor(148, 163, 184);
             doc.line(chartX, zeroY, chartX + chartWidth, zeroY); 
             
             const barWidth = 12;
@@ -437,8 +437,8 @@ export default function PdfPreview({ mainData, detailData, historisData, setActi
              doc.rect(currentX, currentRedY, barWidth, h, 'F');
              currentRedY += h;
           }
-          if (parseNum(d.efisiensi) > 0) {
-             const h = parseNum(d.efisiensi) * scale;
+          if (Math.abs(parseNum(d.efisiensi)) > 0) {
+             const h = Math.abs(parseNum(d.efisiensi)) * scale;
              doc.setFillColor(244, 63, 94);
              doc.rect(currentX, currentRedY, barWidth, h, 'F');
              currentRedY += h;

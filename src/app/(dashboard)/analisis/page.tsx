@@ -59,7 +59,7 @@ export default function AnalisisPaguPage() {
     pagu_berjalan: {},
     file_lampiran: '',
     link_lampiran: '',
-    keputusan: 'disetujui semua',
+    keputusan: 'draft',
     nominal_disetujui: '0',
     keterangan_keputusan: '',
     surat_balasan_html: ''
@@ -125,7 +125,7 @@ export default function AnalisisPaguPage() {
              pagu_berjalan: parsed.pagu_berjalan || {},
              file_lampiran: utama.file_lampiran || '',
              link_lampiran: utama.link_lampiran || '',
-             keputusan: utama.keputusan || parsed.keputusan || 'disetujui semua',
+             keputusan: utama.keputusan || parsed.keputusan || 'draft',
              nominal_disetujui: utama.nominal_disetujui || parsed.nominal_disetujui || '0',
              keterangan_keputusan: parsed.keterangan_keputusan || utama.alasan_keputusan || utama.catatan_tambahan || '',
              surat_balasan_html: parsed.surat_balasan_html || ''
@@ -223,13 +223,13 @@ export default function AnalisisPaguPage() {
         total_realisasi: mainData.total_realisasi || '0',
         persen_serapan: mainData.persen_serapan || '0',
         ringkasan_ai: mainData.ringkasan_ai || '',
-        keputusan: mainData.keputusan || 'disetujui semua',
+        keputusan: mainData.keputusan || 'draft',
         nominal_disetujui: mainData.nominal_disetujui || '0',
         analisis_html: JSON.stringify({
            analisis: mainData.analisis_html || '',
            rekomendasi: mainData.rekomendasi_html || '',
            pagu_berjalan: mainData.pagu_berjalan || {},
-           keputusan: mainData.keputusan || 'disetujui semua',
+           keputusan: mainData.keputusan || 'draft',
            nominal_disetujui: mainData.nominal_disetujui || '0',
            keterangan_keputusan: mainData.keterangan_keputusan || '',
            surat_balasan_html: mainData.surat_balasan_html || '',
@@ -314,7 +314,7 @@ export default function AnalisisPaguPage() {
             tahun_anggaran: targetYear,
             nominal_diajukan: cleanNum(mainData.total_anggaran),
             nominal_tanggapan: cleanNum(mainData.nominal_disetujui),
-            status_pengajuan: mainData.keputusan || 'disetujui semua',
+            status_pengajuan: mainData.keputusan || 'draft',
             ringkasan_substansi: mainData.analisis_html || mainData.ringkasan_ai || '',
             subyek_pengajuan_di_simaster_persuratan: mainData.subyek_persuratan_simaster || '',
             created_time: new Date().toISOString()
@@ -496,71 +496,87 @@ export default function AnalisisPaguPage() {
               </button>
             )}
 
-            {/* Master Pagu (id_db) Button */}
-            <button 
-              onClick={() => setActiveStep('master-pagu')} 
-              className={`h-9 px-3.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer ${
-                activeStep === 'master-pagu' 
-                  ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-500/20' 
-                  : 'bg-indigo-50/70 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-              }`}
-              title="Kelola Master Pagu Anggaran Unit & Referensi id_db"
-            >
-              <Database size={13} />
-              <span>Master Pagu (id_db)</span>
-            </button>
+            {/* Master Pagu & Riwayat & Buat Baru — tampil rapi saat mode daftar */}
+            {(activeStep === 'riwayat' || activeStep === 'master-pagu') && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  onClick={() => setActiveStep('master-pagu')}
+                  className={`h-9 px-3 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer ${
+                    activeStep === 'master-pagu'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-indigo-50/70 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                  }`}
+                  title="Kelola Master Pagu Anggaran Unit & Referensi id_db"
+                >
+                  <Database size={13} />
+                  <span>Master Pagu (id_db)</span>
+                </button>
 
-            {/* Riwayat Button */}
-            <button 
-              onClick={() => setActiveStep('riwayat')} 
-              className={`h-9 px-3 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer ${
-                activeStep === 'riwayat' 
-                  ? 'bg-amber-500 text-white border-amber-500' 
-                  : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
-              }`}
-            >
-              <History size={13} />
-              <span>Riwayat</span>
-            </button>
+                <button
+                  onClick={() => setActiveStep('riwayat')}
+                  className={`h-9 px-3 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs shrink-0 cursor-pointer ${
+                    activeStep === 'riwayat'
+                      ? 'bg-amber-500 text-white border-amber-500'
+                      : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  <History size={13} />
+                  <span>Riwayat</span>
+                </button>
 
-            <button 
-              onClick={handleBaru} 
-              className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
-              title="Mulai formulir usulan analisis pagu baru"
-            >
-              <PlusCircle size={14} />
-              <span>Buat Analisis Baru</span>
-            </button>
+                <button
+                  onClick={handleBaru}
+                  className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
+                  title="Mulai formulir usulan analisis pagu baru"
+                >
+                  <PlusCircle size={14} />
+                  <span>Buat Analisis Baru</span>
+                </button>
+              </div>
+            )}
 
-            {activeStep === 'riwayat' ? null : activeStep === 'pdf' ? (
-              <button 
-                onClick={exportCurrentToExcel} 
-                className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
-              >
-                <FileSpreadsheet size={13} />
-                <span>Convert to Excel</span>
-              </button>
-            ) : (
-              <>
-                <button 
-                  onClick={() => setActiveStep('riwayat')} 
+            {/* Mode PDF Preview */}
+            {activeStep === 'pdf' && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  onClick={() => setActiveStep('riwayat')}
                   className="h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 shrink-0 active:scale-95 border border-slate-200 cursor-pointer"
+                >
+                  <ArrowLeft size={13} />
+                  <span>Riwayat</span>
+                </button>
+                <button
+                  onClick={exportCurrentToExcel}
+                  className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
+                >
+                  <FileSpreadsheet size={13} />
+                  <span>Convert to Excel</span>
+                </button>
+              </div>
+            )}
+
+            {/* Mode Edit Step 1-5 */}
+            {activeStep !== 'riwayat' && activeStep !== 'master-pagu' && activeStep !== 'pdf' && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  onClick={() => setActiveStep('riwayat')}
+                  className="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 shrink-0 active:scale-95 border border-slate-200 cursor-pointer"
                   title="Kembali ke Daftar Riwayat Dokumen Analisis"
                 >
                   <ArrowLeft size={13} />
-                  <span>Kembali ke Riwayat</span>
+                  <span>Riwayat</span>
                 </button>
 
-                <button 
-                  onClick={() => setActiveStep('pdf')} 
-                  className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
+                <button
+                  onClick={() => setActiveStep('pdf')}
+                  className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
                 >
                   <Printer size={13} />
                   <span>Cetak PDF</span>
                 </button>
 
                 {analisisId && (
-                  <button 
+                  <button
                     type="button"
                     onClick={() => {
                       if (typeof window !== 'undefined') {
@@ -569,25 +585,25 @@ export default function AnalisisPaguPage() {
                         navigator.clipboard.writeText(shareUrl);
                         toast.success('Link presentasi web berhasil disalin! Siap dibagikan.');
                       }
-                    }} 
+                    }}
                     className="h-9 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
                     title="Salin Link Web Presentasi untuk Dibagikan Membaca Hasil di Web"
                   >
                     <Copy size={13} />
-                    <span>Salin Link Web</span>
+                    <span>Salin Link</span>
                   </button>
                 )}
 
-                <button 
-                  onClick={handleSave} 
-                  disabled={loading} 
-                  className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 shrink-0 active:scale-95 cursor-pointer"
+                <button
+                  onClick={handleSave}
+                  disabled={loading}
+                  className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 disabled:opacity-50 shrink-0 active:scale-95 cursor-pointer"
                   title="Simpan Dokumen dan Kembali ke Riwayat"
                 >
                   {loading ? <div className="w-3.5 h-3.5 border-2 border-indigo-200 border-t-white rounded-full animate-spin"/> : <Save size={13} />}
-                  <span>Simpan / Kembali</span>
+                  <span>Simpan</span>
                 </button>
-              </>
+              </div>
             )}
           </>
         }
