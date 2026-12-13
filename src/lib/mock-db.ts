@@ -34,30 +34,30 @@ export const menuList: MenuItem[] = [
   { title: 'Input Kas Masjid', path: '/input', icon: 'FileEdit', roles: ['ADMIN', 'STAFF'], group: 'Masjid' },
   { title: 'Approval Transfer', path: '/approval-transfer', icon: 'ShieldCheck', roles: ['ADMIN', 'MANAGER'], group: 'Masjid' },
   { title: 'Rekap Transfer', path: '/rekap-transfer', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
-  { title: 'Perbaikan Input', path: '/revisi', icon: 'ShieldAlert', roles: ['STAFF'], group: 'Masjid' },
+  { title: 'Perbaikan Input Kas', path: '/revisi', icon: 'ShieldAlert', roles: ['STAFF'], group: 'Masjid' },
   { title: 'Mutasi Kas & Bank', path: '/reports', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   { title: 'Ringkasan Kas Kecil', path: '/summary', icon: 'Layers', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   { title: 'Pengajuan Kas Kecil', path: '/report-photo', icon: 'FileText', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   { title: 'Impor Trx Bank', path: '/bank', icon: 'FileSpreadsheet', roles: ['ADMIN', 'STAFF'], group: 'Masjid' },
   { title: 'Rekening Koran', path: '/rekening-koran', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   { title: 'Buku Besar', path: '/buku-besar', icon: 'BookOpen', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
-  { title: 'Laporan', path: '/laporan-mak', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
+  { title: 'Laporan MAK Masjid', path: '/laporan-mak', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   { title: 'Analisis Pivot', path: '/pivot', icon: 'LayoutGrid', roles: ['ADMIN', 'MANAGER'], group: 'Masjid' },
   { title: 'Rekap Aset', path: '/rekap-aset', icon: 'Box', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Masjid' },
   
   // --- DIPA RUPIAH MURNI ---
-  { title: 'Dashboard Govt', path: '/gov-dashboard', icon: 'LayoutDashboard', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
-  { title: 'Input Belanja Gaji', path: '/gov-input', icon: 'Layers', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
+  { title: 'Dashboard DIPA Pemerintah', path: '/gov-dashboard', icon: 'LayoutDashboard', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
+  { title: 'Input Realisasi Gaji', path: '/gov-input', icon: 'Layers', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
   { title: 'Perbandingan Anggaran', path: '/usulan-anggaran', icon: 'Scale', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
   { title: 'Gaji & Tunjangan Pegawai', path: '/dana-pemerintah', icon: 'Database', roles: ['ADMIN'], group: 'DIPA Rupiah Murni' },
   { title: 'Pagu & Realisasi', path: '/gov-reports', icon: 'PieChart', roles: ['ADMIN'], group: 'DIPA Rupiah Murni', hiddenInSidebar: true },
 
   // --- REVIEW ANGGARAN ---
-  { title: 'Review Detail Anggaran', path: '/review', icon: 'CheckSquare', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran' },
-  { title: 'Smart Review Landing', path: '/review-anggaran', icon: 'ShieldCheck', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran' },
-  { title: 'Admin Review & Pivot', path: '/review-anggaran/admin', icon: 'Layers', roles: ['ADMIN', 'MANAGER'], group: 'Review Anggaran' },
-  { title: 'Master Aturan (Rule Engine)', path: '/review-anggaran/rules', icon: 'Wand2', roles: ['ADMIN', 'MANAGER'], group: 'Review Anggaran' },
-  { title: 'Portal Usulan Unit Kerja', path: '/review-anggaran/unit-kerja', icon: 'FileEdit', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran' },
+  { title: 'Dashboard Review Anggaran', path: '/review-anggaran', icon: 'ShieldCheck', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran' },
+  { title: 'Verifikasi Detail Anggaran', path: '/review', icon: 'CheckSquare', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran', hiddenInSidebar: true },
+  { title: 'Admin Review & Pivot', path: '/review-anggaran/admin', icon: 'Layers', roles: ['ADMIN', 'MANAGER'], group: 'Review Anggaran', hiddenInSidebar: true },
+  { title: 'Master Aturan (Rule Engine)', path: '/review-anggaran/rules', icon: 'Wand2', roles: ['ADMIN', 'MANAGER'], group: 'Review Anggaran', hiddenInSidebar: true },
+  { title: 'Portal Usulan Unit Kerja', path: '/review-anggaran/unit-kerja', icon: 'FileEdit', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Review Anggaran', hiddenInSidebar: true },
 
   // --- PENERIMAAN ---
   { title: 'Dashboard Penerimaan', path: '/penerimaan', icon: 'LayoutDashboard', roles: ['ADMIN', 'MANAGER'], group: 'Penerimaan' },
@@ -65,7 +65,7 @@ export const menuList: MenuItem[] = [
   { title: 'Master Penerimaan', path: '/penerimaan/master', icon: 'Settings', roles: ['ADMIN', 'MANAGER'], group: 'Penerimaan' },
 
   // --- PERSURATAN ---
-  { title: 'Dokumen', path: '/dokumen', icon: 'FileText', roles: ['ADMIN', 'STAFF', 'MANAGER'], group: 'Persuratan' },
+  { title: 'Arsip & Surat Dinas', path: '/dokumen', icon: 'FileText', roles: ['ADMIN', 'STAFF', 'MANAGER'], group: 'Persuratan' },
   { title: 'Input Surat Baru', path: '/surat/tambah', icon: 'PlusCircle', roles: ['ADMIN', 'STAFF'], group: 'Persuratan', hiddenInSidebar: true },
   { title: 'AI Convert Surat', path: '/surat/convert-ai', icon: 'Wand2', roles: ['ADMIN', 'STAFF', 'MANAGER'], group: 'Persuratan', hiddenInSidebar: true },
   { title: 'Editor HTML Surat', path: '/surat/editor-html', icon: 'FileCode', roles: ['ADMIN', 'STAFF', 'MANAGER'], group: 'Persuratan', hiddenInSidebar: true },
@@ -97,7 +97,7 @@ export const menuList: MenuItem[] = [
   { title: 'Analisis Usulan Tambah Pagu', path: '/analisis', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Anggaran & RKAT', hiddenInSidebar: true },
   { title: 'Cek Perubahan RKAT', path: '/perubahan-rkat', icon: 'TrendingUp', roles: ['ADMIN', 'MANAGER', 'STAFF', 'Pemroses Anggaran'], group: 'Anggaran & RKAT', hiddenInSidebar: true },
   { title: 'Sinkronisasi Pagu Finance', path: '/copas-pagu', icon: 'Database', roles: ['ADMIN', 'STAFF', 'Pemroses Anggaran', 'MANAGER'], group: 'Anggaran & RKAT', hiddenInSidebar: true },
-  { title: 'Portal Layanan Publik', path: '/anggaran/mak', icon: 'ShieldCheck', roles: ['ADMIN', 'MANAGER', 'STAFF', 'Pemroses Anggaran'], group: 'Anggaran & RKAT' },
+  { title: 'Monitoring Revisi MAK & RKAT', path: '/anggaran/mak', icon: 'ShieldCheck', roles: ['ADMIN', 'MANAGER', 'STAFF', 'Pemroses Anggaran'], group: 'Anggaran & RKAT' },
   { title: 'Pengajuan Perubahan RKAT', path: '/input-rkat', icon: 'FileSpreadsheet', roles: ['ADMIN', 'MANAGER', 'STAFF', 'Pemroses Anggaran'], group: 'Anggaran & RKAT', hiddenInSidebar: true },
   { title: 'Katalog & Pemetaan IKU', path: '/anggaran/iku', icon: 'Target', roles: ['ADMIN', 'MANAGER', 'STAFF', 'Pemroses Anggaran', 'GUEST'], group: 'Anggaran & RKAT' },
   { title: 'Pengajuan Revisi MAK Unit', path: '/input-mak', icon: 'FileEdit', roles: ['ADMIN', 'MANAGER', 'STAFF'], group: 'Anggaran & RKAT', hiddenInSidebar: true },

@@ -19,6 +19,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { menuList } from '@/lib/mock-db';
+import { getMenuIcon } from '@/lib/menuConfig';
 import { getCachedAuthUser } from '@/lib/authCache';
 import { isPathAllowed } from '@/lib/menuAccess';
 import { supabase } from '@/lib/supabase';
@@ -144,15 +145,18 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
   // Build command items from menuList & quick actions
   const defaultItems: CommandItem[] = [
     // Menu List from mock-db
-    ...menuList.map((m) => ({
-      id: `menu-${m.path}`,
-      title: m.title,
-      category: 'Menu Navigasi' as const,
-      subtitle: `Modul: ${m.group || 'Utama'} • Akses: ${m.roles.join(', ')}`,
-      icon: <FolderTree className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-      path: m.path,
-      badge: m.group
-    })),
+    ...menuList.map((m) => {
+      const ItemIcon = getMenuIcon(m.icon);
+      return {
+        id: `menu-${m.path}`,
+        title: m.title,
+        category: 'Menu Navigasi' as const,
+        subtitle: `Modul: ${m.group || 'Utama'} • ${m.path}`,
+        icon: <ItemIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
+        path: m.path,
+        badge: m.group
+      };
+    }),
     // Extra Sub-Menus
     {
       id: 'sub-review-masjid',
@@ -183,21 +187,21 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
     },
     // Quick Actions
     {
-      id: 'action-export-excel',
-      title: 'Download Format Excel Baku',
+      id: 'action-panduan-template',
+      title: 'Buka Panduan, SBU & Format Template Baku',
       category: 'Aksi Cepat',
-      subtitle: 'Unduh file template impor RKA & usulan pagu sesuai format Simaster',
+      subtitle: 'Unduh template Excel, dokumen rujukan, dan standar biaya umum',
       icon: <FileSpreadsheet className="w-4 h-4 text-emerald-600" />,
-      action: () => alert('Mengunduh Format Excel Standar Simaster...'),
-      badge: 'Excel'
+      path: '/panduan-template',
+      badge: 'Template'
     },
     {
       id: 'action-audit-log',
-      title: 'Buka Log Aktivitas & Jejak Rekam',
+      title: 'Buka Monitoring Aktivitas & Audit Trail',
       category: 'Aksi Cepat',
-      subtitle: 'Lihat riwayat perubahan data, waktu login, dan audit trail pengguna',
+      subtitle: 'Lihat riwayat perubahan data, waktu login, dan jejak rekam pengguna',
       icon: <History className="w-4 h-4 text-amber-600" />,
-      path: '/activity-logs',
+      path: '/monitoring-user',
       badge: 'Audit'
     },
     // Populer Unit Kerja

@@ -6,6 +6,7 @@ import { getMyPermissions } from '@/app/actions/surat';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import TambahPaguTabs from '@/components/TambahPaguTabs';
+import PageHeader from '@/components/shared/PageHeader';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { 
@@ -555,55 +556,42 @@ export default function TambahPaguPage() {
       {/* COHESIVE TAMBAH PAGU TABS */}
       <TambahPaguTabs activeTab="daftar" />
 
-      {/* ROW 1: SLIM & UNIFIED TOP TOOLBAR & ACTION BUTTONS */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-white p-3.5 px-5 rounded-2xl border border-gray-200/80 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-2 rounded-xl text-white shadow-xs">
-            <Wallet size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-black text-gray-900 tracking-tight leading-none">
-                Tambah Pagu Anggaran
-              </h1>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                TA {selectedYear} • {kpiMetrics.totalCount} Usulan
-              </span>
-            </div>
-            <p className="text-gray-500 font-medium text-[11px] mt-0.5">
-              Pantau status permohonan & surat penambahan pagu anggaran unit kerja UGM.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-          <button 
-            onClick={() => router.push('/tambah-pagu/komparasi')}
-            className="h-9 px-3 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <Scale size={14} />
-            <span>Komparasi DB</span>
-          </button>
-
-          <button 
-            onClick={exportToExcel}
-            className="h-9 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 active:scale-95"
-          >
-            <FileSpreadsheet size={14} />
-            <span>Export Excel</span>
-          </button>
-
-          {perms.can_create && (
+      {/* ROW 1: UNIFIED PAGE HEADER BAKU */}
+      <PageHeader
+        title="Dashboard Pagu & Mutasi"
+        subtitle="Pantau status permohonan & surat penambahan pagu anggaran unit kerja UGM."
+        icon={Wallet}
+        badge={{ text: `TA ${selectedYear} • ${kpiMetrics.totalCount} Usulan`, variant: 'success' }}
+        actions={
+          <>
             <button
-              onClick={() => router.push('/tambah-pagu/tambah')}
-              className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 active:scale-95 shrink-0"
+              onClick={() => router.push('/tambah-pagu/komparasi')}
+              className="h-9 px-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
-              <Plus size={15} />
-              <span>Tambah Usulan</span>
+              <Scale size={14} />
+              <span>Komparasi DB</span>
             </button>
-          )}
-        </div>
-      </div>
+
+            <button
+              onClick={exportToExcel}
+              className="h-9 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+            >
+              <FileSpreadsheet size={14} />
+              <span>Export Excel</span>
+            </button>
+
+            {perms.can_create && (
+              <button
+                onClick={() => router.push('/tambah-pagu/tambah')}
+                className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 active:scale-95 shrink-0 cursor-pointer"
+              >
+                <Plus size={15} />
+                <span>Tambah Usulan</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* ROW 2: 4 SUMMARY KPI CARDS (DESIGN SYSTEM HARMONIZED) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

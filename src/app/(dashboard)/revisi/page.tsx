@@ -444,6 +444,48 @@ export default function RevisiPage() {
     }
   };
 
+  // Batalkan Pengajuan: transaksi dikeluarkan dari antrean Verifikasi Kas (status -> Ditolak + catatan dibatalkan)
+  const handleCancelSubmission = async () => {
+    if (!modalTrx || modalTrx.disetujui === 'Ditolak') return;
+    const ok = window.confirm(
+      `Batalkan pengajuan transaksi "${modalTrx.uraian || '-'}"?\n\nTransaksi akan dikeluarkan dari antrean Verifikasi Kas dan tidak akan diproses.`
+    );
+    if (!ok) return;
+
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from('transactions')
+        .update({
+          disetujui: 'Ditolak',
+          catatan_verifikasi: 'Pengajuan dibatalkan oleh pengaju.',
+        })
+        .eq('id', modalTrx.id);
+
+      if (error) throw error;
+
+      await logActivity({
+        action_type: 'UPDATE',
+        action_title: `Batalkan Pengajuan Transaksi: ${modalTrx.uraian || '-'}`,
+        module: 'MASJID',
+        path: '/revisi',
+        details: {
+          transaction_id: modalTrx.id,
+          status_sebelumnya: modalTrx.disetujui,
+          status_baru: 'Ditolak (Dibatalkan)',
+        }
+      });
+
+      toast.success('Pengajuan dibatalkan dan dikeluarkan dari antrean Verifikasi Kas.');
+      setModalTrx(null);
+      await fetchTransactions();
+    } catch (err: any) {
+      toast.error('Gagal membatalkan pengajuan: ' + err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   // Export Excel
   const handleExportExcel = () => {
     setIsExporting(true);
@@ -1533,11 +1575,22 @@ export default function RevisiPage() {
               </span>
 
               <div className="flex items-center gap-2 ml-auto">
+                {!isModalReadOnly && (
+                  <button
+                    type="button"
+                    onClick={handleCancelSubmission}
+                    disabled={saving}
+                    className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+                    title="Batalkan pengajuan ini agar tidak muncul di antrean Verifikasi Kas"
+                  >
+                    Batalkan Pengajuan
+                  </button>
+                )}
                 <SecondaryButton
                   onClick={() => setModalTrx(null)}
                   disabled={saving}
                 >
-                  {isModalReadOnly ? 'Tutup' : 'Batal'}
+                  {isModalReadOnly ? 'Tutup' : 'Tutup Editor'}
                 </SecondaryButton>
 
                 {!isModalReadOnly && (

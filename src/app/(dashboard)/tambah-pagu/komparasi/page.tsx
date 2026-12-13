@@ -176,6 +176,17 @@ export default function KomparasiTambahPaguPage() {
     return new Intl.NumberFormat('id-ID').format(Number(clean) || 0);
   };
 
+  // Helper: Cocokkan semua variasi penulisan Tambah/Tambahan Pagu (Inisiatif & Penugasan) di gov_pagu_anggaran
+  const isGovTambahPaguRow = (jenis?: string): boolean => {
+    const j = (jenis || '').trim().toLowerCase();
+    return (
+      j === 'tambah pagu - inisiatif' ||
+      j === 'tambah pagu - penugasan' ||
+      j === 'tambahan pagu - inisiatif' ||
+      j === 'tambahan pagu - penugasan'
+    );
+  };
+
   // Helper: Ambil nominal persetujuan surat sesuai rumus resmi di /tambah-pagu
   const getSuratDisetujuiNominal = (l: any): number => {
     const status = (l.status_pengajuan || '').toLowerCase();
@@ -316,10 +327,10 @@ export default function KomparasiTambahPaguPage() {
         .filter(l => (l.jenis_tambah_pagu || '').toLowerCase().includes('penugasan') || !(l.jenis_tambah_pagu || '').toLowerCase().includes('inisiatif'))
         .reduce((a, b) => a + getSuratDisetujuiNominal(b), 0);
 
-      // Data dari gov_pagu_anggaran milik unit ini (hanya Tambah Pagu - Inisiatif dan Tambah Pagu - Penugasan)
+      // Data dari gov_pagu_anggaran milik unit ini (mencakup variasi 'Tambah Pagu - ...' maupun 'Tambahan Pagu - ...')
       const uGovRows = rawGovPagu.filter(r => 
         (r.unit_id === u.id || (r.unit_id && u.id && r.unit_id.toString() === u.id.toString())) &&
-        ((r.jenis_anggaran || '').toLowerCase() === 'tambah pagu - inisiatif' || (r.jenis_anggaran || '').toLowerCase() === 'tambah pagu - penugasan')
+        isGovTambahPaguRow(r.jenis_anggaran)
       );
 
       const govPaguInisiatif = uGovRows
@@ -1072,7 +1083,7 @@ export default function KomparasiTambahPaguPage() {
                   const rowNumber = (pageSize === 'ALL' ? 0 : (currentPage - 1) * Number(pageSize)) + idx + 1;
                   const dbRows = rawGovPagu.filter(r => 
                     (r.unit_id === u.id || (r.unit_id && u.id && r.unit_id.toString() === u.id.toString())) &&
-                    ((r.jenis_anggaran || '').toLowerCase() === 'tambah pagu - inisiatif' || (r.jenis_anggaran || '').toLowerCase() === 'tambah pagu - penugasan')
+                    isGovTambahPaguRow(r.jenis_anggaran)
                   );
 
                   return (
@@ -1403,7 +1414,7 @@ export default function KomparasiTambahPaguPage() {
                                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                                   <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2">
                                     <Layers size={14} className="text-emerald-600" />
-                                    Detail DB Pagu Tambahan: {u.nama_unit} ({rawGovPagu.filter(r => r.unit_id === u.id || (r.unit_id && u.id && r.unit_id.toString() === u.id.toString())).length} Record)
+                                    Detail DB Pagu Tambahan: {u.nama_unit} ({dbRows.length} Record)
                                   </h4>
                                 </div>
                                 <div className="overflow-x-auto">

@@ -37,7 +37,7 @@ const TABS: TabConfig[] = [
   },
   {
     id: 'analisis',
-    title: 'Anilisis Tambah Pagu',
+    title: 'Analisis Tambah Pagu',
     path: '/analisis',
     icon: FileSpreadsheet,
     badge: 'Telaah Usulan',
@@ -51,14 +51,14 @@ const TABS: TabConfig[] = [
   },
   {
     id: 'copas',
-    title: 'Input Mutasi Pagu dr FInanace',
+    title: 'Sinkronisasi Pagu Finance',
     path: '/copas-pagu',
     icon: ClipboardPaste,
     badge: 'Copas Finance',
   },
   {
     id: 'komparasi',
-    title: 'Perbandingan data Finance',
+    title: 'Perbandingan Data Finance',
     path: '/tambah-pagu/komparasi',
     icon: Scale,
     badge: 'Audit Versi',

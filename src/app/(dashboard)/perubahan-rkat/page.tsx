@@ -3,6 +3,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import TambahPaguTabs from '@/components/TambahPaguTabs';
+import PageHeader from '@/components/shared/PageHeader';
 import ExcelJS from 'exceljs';
 import * as XLSX from 'xlsx';
 import {
@@ -696,52 +697,43 @@ export default function PerubahanRkatPage() {
   }, [filteredKegiatanList]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto">
+    <div className="max-w-7xl mx-auto pb-24 space-y-4">
       
       {/* NAVIGASI TERPADU ALUR ANGGARAN & RKAT */}
       <TambahPaguTabs activeTab="rkat" />
 
-      {/* HEADER UTAMA DASHBOARD */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black uppercase tracking-wider">
-              Modul Perencanaan RKAT
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-            <FileSpreadsheet className="text-indigo-600" size={24} />
-            <span>Cek Perubahan RKAT</span>
-          </h1>
-          <p className="text-xs text-gray-500 font-medium">
-            Deteksi otomatis Unit Kerja, Sumber Dana, Multi-Kegiatan, Lingkup, Volume, Satuan, Harga Satuan, serta Selisih Kolom N &amp; R
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <a
-            href="/template.xlsx"
-            download="template-perubahan-rkat.xlsx"
-            className="h-9 px-3.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs"
-            title="Unduh template format file Excel RKAT"
-          >
-            <Download size={14} className="text-indigo-600" />
-            <span>Download Template RKAT</span>
-          </a>
-          {!file && (
-            <button
-              type="button"
-              onClick={handleLoadSampleFile}
-              disabled={isParsing}
-              className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-              title="Coba analisis langsung menggunakan file contoh"
+      {/* HEADER UTAMA DASHBOARD (SERAGAM MENGGUNAKAN PAGEHEADER BAKU) */}
+      <PageHeader
+        title="Cek Perubahan RKAT"
+        subtitle="Deteksi otomatis Unit Kerja, Sumber Dana, Multi-Kegiatan, Lingkup, Volume, Satuan, Harga Satuan, serta Selisih Kolom N & R."
+        icon={FileSpreadsheet}
+        badge={{ text: 'Modul Perencanaan RKAT', variant: 'purple' }}
+        actions={
+          <>
+            <a
+              href="/template.xlsx"
+              download="template-perubahan-rkat.xlsx"
+              className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs"
+              title="Unduh template format file Excel RKAT"
             >
-              <Sparkles size={14} className="text-amber-300" />
-              <span>Coba File Contoh</span>
-            </button>
-          )}
-        </div>
-      </div>
+              <Download size={14} className="text-indigo-600 dark:text-indigo-400" />
+              <span>Download Template RKAT</span>
+            </a>
+            {!file && (
+              <button
+                type="button"
+                onClick={handleLoadSampleFile}
+                disabled={isParsing}
+                className="h-9 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                title="Coba analisis langsung menggunakan file contoh"
+              >
+                <Sparkles size={14} className="text-amber-300" />
+                <span>Coba File Contoh</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* PETUNJUK RINGKAS PENGGUNAAN */}
       <div className="bg-gradient-to-r from-indigo-50/80 via-sky-50/40 to-slate-50 p-4 sm:p-5 rounded-2xl border border-indigo-100 shadow-2xs space-y-2.5">

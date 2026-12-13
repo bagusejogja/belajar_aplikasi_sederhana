@@ -10,6 +10,7 @@ import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 import toast from 'react-hot-toast';
 import TambahPaguTabs from '@/components/TambahPaguTabs';
+import PageHeader from '@/components/shared/PageHeader';
 
 interface GovUnit {
   id: number;
@@ -820,39 +821,30 @@ export default function CopasPaguPage() {
       {/* COHESIVE TAMBAH PAGU TABS */}
       <TambahPaguTabs activeTab="copas" />
 
-      {/* SLIM & UNIFIED TOP TOOLBAR */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-white p-3.5 px-5 rounded-2xl border border-gray-200/80 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-indigo-600 to-sky-600 p-2 rounded-xl text-white shadow-xs">
-            <FileSpreadsheet size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-black text-gray-900 tracking-tight leading-none">Copas Zone Pagu Anggaran</h1>
-              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
-                Format 8 Kolom Lengkap
-              </span>
-            </div>
-            <p className="text-gray-500 font-medium text-[11px] mt-0.5">Copy-paste masal pagu anggaran dari spreadsheet ke tabel gov_pagu_anggaran (ID DB, Nama Unit, Tahun, ...)</p>
-          </div>
-        </div>
+      {/* SLIM & UNIFIED TOP TOOLBAR (SERAGAM MENGGUNAKAN PAGEHEADER BAKU) */}
+      <PageHeader
+        title="Sinkronisasi Pagu Finance"
+        subtitle="Copy-paste massal pagu anggaran dari spreadsheet Finance ke tabel gov_pagu_anggaran (ID DB, Nama Unit, Tahun, Nominal, dsb)."
+        icon={FileSpreadsheet}
+        badge={{ text: 'Format 8 Kolom Lengkap', variant: 'primary' }}
+        actions={
+          <>
+            <button
+              onClick={loadExampleData}
+              className="h-9 px-3 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+            >
+              <Sparkles size={14} className="text-amber-600 dark:text-amber-400" />
+              <span>Isi Contoh Format Excel</span>
+            </button>
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
-          <button 
-            onClick={loadExampleData}
-            className="h-9 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
-          >
-            <Sparkles size={14} className="text-amber-600" />
-            <span>Isi Contoh Format Excel</span>
-          </button>
-
-          <label className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer">
-            <Upload size={14} />
-            <span>Import Excel</span>
-            <input type="file" className="hidden" accept=".xlsx, .xls, .csv" onChange={handleExcelUpload} />
-          </label>
-        </div>
-      </div>
+            <label className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer">
+              <Upload size={14} />
+              <span>Import Excel</span>
+              <input type="file" className="hidden" accept=".xlsx, .xls, .csv" onChange={handleExcelUpload} />
+            </label>
+          </>
+        }
+      />
 
       {/* FORMAT KOLOM GUIDE (8 KOLOM SESUAI EXCEL) */}
       <div className="p-4 bg-gradient-to-br from-amber-50/70 via-white to-amber-50/30 border border-amber-200 rounded-2xl text-amber-950 text-xs shadow-xs space-y-2.5">

@@ -1,207 +1,184 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { supabase } from '@/lib/supabase';
-import { 
-  CheckCircle2, Zap,
-  Sparkles, ShieldCheck, FileText, BarChart3, 
-  ArrowRight, Clock, Users, ArrowUpRight,
-  LayoutDashboard, TrendingUp, Search, Bell,
-  Calendar, Landmark, Wallet, Mail, FolderTree,
-  Building2, PieChart, Database, FileEdit, CheckCircle,
-  Layers, Lock, ExternalLink, Activity,
-  Star, X, Check, SlidersHorizontal, Settings2, Trash2,
-  Menu as MenuIcon, ShieldAlert, FileSpreadsheet, MessageSquare, BookOpen, Settings, Wand2, Radio, ListTodo, BarChart4
-} from 'lucide-react';
-import { 
-  getFavoriteUserKey, 
-  loadUserFavorites, 
-  saveUserFavorites, 
-  toggleUserFavorite 
-} from '@/lib/userFavorites';
-
-const iconMap: Record<string, any> = {
-  LayoutDashboard,
-  Users,
-  Building2,
-  Menu: MenuIcon,
-  CheckCircle,
-  ShieldCheck,
-  FileEdit,
-  PieChart,
-  Database,
-  ShieldAlert,
-  FileText,
-  FileSpreadsheet,
-  Layers,
-  MessageSquare,
-  BookOpen,
-  Settings,
-  Wand2,
-  Activity,
-  Radio,
-  Clock,
-  ListTodo,
-  Calendar,
-  FolderTree,
-  BarChart4
-};
-import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+import {
+  CheckCircle2,
+  Zap,
+  Sparkles,
+  ShieldCheck,
+  ArrowRight,
+  Clock,
+  ArrowUpRight,
+  LayoutDashboard,
+  TrendingUp,
+  Search,
+  Database,
+  FileEdit,
+  CheckCircle,
+  Layers,
+  Star,
+  X,
+  Check,
+  SlidersHorizontal,
+  FileSpreadsheet,
+  Target,
+  FolderTree,
+  LayoutGrid,
+  List,
+  Wallet,
+} from 'lucide-react';
+import {
+  getFavoriteUserKey,
+  loadUserFavorites,
+  saveUserFavorites,
+  toggleUserFavorite,
+} from '@/lib/userFavorites';
+import {
+  getRecentMenus,
+  clearRecentMenus,
+  formatRelativeTimeId,
+  type RecentMenuItem,
+} from '@/lib/recentMenus';
 import { cn } from '@/lib/utils';
 import { menuList } from '@/lib/mock-db';
-
-const groupMeta: Record<string, { icon: any; gradient: string; text: string; bg: string; border: string }> = {
-  'Utama': { 
-    icon: Sparkles, 
-    gradient: 'from-blue-600 to-indigo-600', 
-    text: 'text-indigo-600', 
-    bg: 'bg-indigo-50/50', 
-    border: 'border-indigo-200' 
-  },
-  'Manajemen Kegiatan': { 
-    icon: Calendar, 
-    gradient: 'from-violet-600 to-purple-700', 
-    text: 'text-purple-600', 
-    bg: 'bg-purple-50/50', 
-    border: 'border-purple-200' 
-  },
-  'Dana Pemerintah': { 
-    icon: Landmark, 
-    gradient: 'from-emerald-600 to-teal-700', 
-    text: 'text-emerald-600', 
-    bg: 'bg-emerald-50/50', 
-    border: 'border-emerald-200' 
-  },
-  'RKA': { 
-    icon: FolderTree, 
-    gradient: 'from-amber-500 to-orange-600', 
-    text: 'text-amber-600', 
-    bg: 'bg-amber-50/50', 
-    border: 'border-amber-200' 
-  },
-  'Review Anggaran': { 
-    icon: ShieldCheck, 
-    gradient: 'from-sky-500 to-blue-600', 
-    text: 'text-sky-600', 
-    bg: 'bg-sky-50/50', 
-    border: 'border-sky-200' 
-  },
-  'Anggaran & RKAT': {
-    icon: PieChart,
-    gradient: 'from-blue-600 to-indigo-600',
-    text: 'text-indigo-600',
-    bg: 'bg-indigo-50/50',
-    border: 'border-indigo-200'
-  },
-  'Anggaran': { 
-    icon: PieChart, 
-    gradient: 'from-rose-500 to-pink-600', 
-    text: 'text-rose-600', 
-    bg: 'bg-rose-50/50', 
-    border: 'border-rose-200' 
-  },
-  'Penerimaan': { 
-    icon: Wallet, 
-    gradient: 'from-cyan-600 to-blue-700', 
-    text: 'text-cyan-600', 
-    bg: 'bg-cyan-50/50', 
-    border: 'border-cyan-200' 
-  },
-  'Persuratan': { 
-    icon: Mail, 
-    gradient: 'from-indigo-500 to-indigo-700', 
-    text: 'text-indigo-600', 
-    bg: 'bg-indigo-50/50', 
-    border: 'border-indigo-200' 
-  },
-  'Masjid': { 
-    icon: Building2, 
-    gradient: 'from-teal-600 to-emerald-700', 
-    text: 'text-teal-600', 
-    bg: 'bg-teal-50/50', 
-    border: 'border-teal-200' 
-  },
-  'Catatan Khusus': { 
-    icon: FileSpreadsheet, 
-    gradient: 'from-violet-600 to-indigo-700', 
-    text: 'text-violet-600', 
-    bg: 'bg-violet-50/50', 
-    border: 'border-violet-200' 
-  },
-  'Master': { 
-    icon: Database, 
-    gradient: 'from-slate-700 to-gray-900', 
-    text: 'text-slate-700', 
-    bg: 'bg-slate-50/50', 
-    border: 'border-slate-200' 
-  },
-  'Input Form': { 
-    icon: FileEdit, 
-    gradient: 'from-amber-600 to-yellow-600', 
-    text: 'text-amber-600', 
-    bg: 'bg-amber-50/50', 
-    border: 'border-amber-200' 
-  },
-};
+import { fetchAuthUser, getCachedAuthUser } from '@/lib/authCache';
+import { isPathAllowed } from '@/lib/menuAccess';
+import {
+  getMenuIcon,
+  getGroupMeta,
+  WORKSPACE_CATEGORIES,
+} from '@/lib/menuConfig';
 
 export default function PremiumDashboard() {
-  const [userName, setUserName] = useState('');
-  const [userRole, setUserRole] = useState('ADMIN');
-  const [allowedPaths, setAllowedPaths] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const cachedAuth = getCachedAuthUser();
+
+  const [userName, setUserName] = useState<string>(() => {
+    if (cachedAuth?.email) return cachedAuth.email.split('@')[0];
+    return '';
+  });
+  const [userRole, setUserRole] = useState<string>(() => cachedAuth?.role || 'USER');
+  const [allowedPaths, setAllowedPaths] = useState<string[]>(() => cachedAuth?.allowedPaths || ['/']);
+  const [loading, setLoading] = useState<boolean>(() => !cachedAuth);
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeWorkspace, setActiveWorkspace] = useState<string>('ALL');
+  const [catalogView, setCatalogView] = useState<'grid' | 'compact'>('grid');
 
-  // Real-time KPI Analytics State
+  // Real-time Cross-Module KPI Analytics State
   const [analisisStats, setAnalisisStats] = useState({
     total: 0,
     menunggu: 0,
     disetujui: 0,
     nominalDisetujui: 0,
     revisi: 0,
-    loading: true
+    loading: true,
   });
 
-  useEffect(() => {
-    const fetchAnalisisStats = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('app_analisis_utama')
-          .select('id_analisis, keputusan, nominal_disetujui, total_anggaran');
-        if (data && !error) {
-          const total = data.length;
-          const disetujui = data.filter(d => (d.keputusan || '').toLowerCase().includes('setuju')).length;
-          const menunggu = data.filter(d => !d.keputusan || d.keputusan.toLowerCase().includes('proses') || d.keputusan.toLowerCase().includes('diajukan') || d.keputusan.toLowerCase().includes('telaah')).length;
-          const revisi = data.filter(d => (d.keputusan || '').toLowerCase().includes('tolak') || (d.keputusan || '').toLowerCase().includes('revisi')).length;
-          const sumDisetujui = data
-            .filter(d => (d.keputusan || '').toLowerCase().includes('setuju'))
-            .reduce((acc, curr) => {
-              const val = Number(curr.nominal_disetujui || curr.total_anggaran || 0);
-              return acc + (isNaN(val) ? 0 : val);
-            }, 0);
+  const [makStats, setMakStats] = useState({
+    total: 0,
+    pending: 0,
+    selesai: 0,
+    loading: true,
+  });
 
-          setAnalisisStats({
-            total,
-            menunggu,
-            disetujui,
-            nominalDisetujui: sumDisetujui,
-            revisi,
-            loading: false
-          });
-        }
-      } catch (e) {
-        console.warn('Gagal memuat stats analisis usulan:', e);
+  const [ikuStats, setIkuStats] = useState({
+    totalKegiatan: 0,
+    totalAnggaran: 0,
+    totalRealisasi: 0,
+    persenRealisasi: 0,
+    loading: true,
+  });
+
+  const [recentMenus, setRecentMenus] = useState<RecentMenuItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchCrossModuleStats = async () => {
+      const [analisisRes, makRes, ikuRes] = await Promise.allSettled([
+        supabase
+          .from('app_analisis_utama')
+          .select('id_analisis, keputusan, nominal_disetujui, total_anggaran'),
+        supabase.from('mak_submissions').select('id, status'),
+        fetch('/api/iku?tahun=2026&mode=grouped').then((r) => (r.ok ? r.json() : null)),
+      ]);
+
+      if (!active) return;
+
+      // 1. Analisis Tambah Pagu
+      if (analisisRes.status === 'fulfilled' && !analisisRes.value.error && analisisRes.value.data) {
+        const data = analisisRes.value.data;
+        const total = data.length;
+        const disetujui = data.filter((d) =>
+          (d.keputusan || '').toLowerCase().includes('setuju')
+        ).length;
+        const menunggu = data.filter((d) => {
+          const k = (d.keputusan || '').toLowerCase();
+          return !k || k.includes('proses') || k.includes('diajukan') || k.includes('telaah');
+        }).length;
+        const revisi = data.filter((d) => {
+          const k = (d.keputusan || '').toLowerCase();
+          return k.includes('tolak') || k.includes('revisi');
+        }).length;
+        const sumDisetujui = data
+          .filter((d) => (d.keputusan || '').toLowerCase().includes('setuju'))
+          .reduce((acc, curr) => {
+            const val = Number(curr.nominal_disetujui || curr.total_anggaran || 0);
+            return acc + (isNaN(val) ? 0 : val);
+          }, 0);
+
+        setAnalisisStats({
+          total,
+          menunggu,
+          disetujui,
+          nominalDisetujui: sumDisetujui,
+          revisi,
+          loading: false,
+        });
+      } else {
+        setAnalisisStats((prev) => ({ ...prev, loading: false }));
+      }
+
+      // 2. Pengajuan Revisi MAK & RKAT Publik
+      if (makRes.status === 'fulfilled' && !makRes.value.error && makRes.value.data) {
+        const rows = makRes.value.data;
+        const selesai = rows.filter((r) => (r.status || '').toLowerCase() === 'selesai').length;
+        setMakStats({
+          total: rows.length,
+          pending: rows.length - selesai,
+          selesai,
+          loading: false,
+        });
+      } else {
+        setMakStats((prev) => ({ ...prev, loading: false }));
+      }
+
+      // 3. Pemetaan & Serapan IKU 2026
+      if (ikuRes.status === 'fulfilled' && ikuRes.value?.success) {
+        const j = ikuRes.value;
+        setIkuStats({
+          totalKegiatan: Number(j.totalMatchedRows || 0),
+          totalAnggaran: Number(j.summary?.totalAnggaran || 0),
+          totalRealisasi: Number(j.summary?.totalRealisasi || 0),
+          persenRealisasi: Number(j.summary?.persenRealisasi || 0),
+          loading: false,
+        });
+      } else {
+        setIkuStats((prev) => ({ ...prev, loading: false }));
       }
     };
-    fetchAnalisisStats();
+
+    fetchCrossModuleStats();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const formatShortRp = (num: number) => {
-    if (num >= 1000000000000) return (num / 1000000000000).toFixed(2) + ' Triliun';
-    if (num >= 1000000000) return (num / 1000000000).toFixed(2) + ' Miliar';
-    if (num >= 1000000) return (num / 1000000).toFixed(2) + ' Juta';
+    if (num >= 1_000_000_000_000) return (num / 1_000_000_000_000).toFixed(2) + ' T';
+    if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(2) + ' M';
+    if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + ' Jt';
     return new Intl.NumberFormat('id-ID').format(num);
   };
 
@@ -214,89 +191,96 @@ export default function PremiumDashboard() {
   const [isSavingFavs, setIsSavingFavs] = useState(false);
   const [favSuccessMsg, setFavSuccessMsg] = useState('');
 
-  // Sinkronisasi event update favorit antar komponen
+  // Sinkronisasi event update favorit & aktivitas terakhir antar komponen
   useEffect(() => {
     const handleFavUpdate = (e: any) => {
       if (e.detail && (!userKey || e.detail.userKey === userKey)) {
         setFavoritePaths(e.detail.favorites || []);
       }
     };
+    const handleRecentUpdate = (e: any) => {
+      if (e.detail && (!userKey || e.detail.userKey === userKey)) {
+        setRecentMenus(e.detail.items || []);
+      }
+    };
     window.addEventListener('app_favorites_updated', handleFavUpdate);
-    return () => window.removeEventListener('app_favorites_updated', handleFavUpdate);
+    window.addEventListener('app_recent_menus_updated', handleRecentUpdate);
+    return () => {
+      window.removeEventListener('app_favorites_updated', handleFavUpdate);
+      window.removeEventListener('app_recent_menus_updated', handleRecentUpdate);
+    };
   }, [userKey]);
 
-  // Clock
+  // Clock (Hydration-safe)
   useEffect(() => {
+    setCurrentTime(new Date());
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch User & Role Permissions
+  // Fetch User & Role Permissions via Shared Auth Cache (Instant 0ms flicker)
   useEffect(() => {
-    fetchUserAndAccess();
+    let active = true;
+    const initUser = async () => {
+      try {
+        const auth = getCachedAuthUser() || (await fetchAuthUser());
+        if (!auth || !active) {
+          setLoading(false);
+          return;
+        }
+
+        setUserRole(auth.role);
+        setAllowedPaths(auth.allowedPaths);
+
+        const key = getFavoriteUserKey({ id: auth.userId, email: auth.email });
+        setUserKey(key);
+        setRecentMenus(getRecentMenus(key));
+        loadUserFavorites(key).then((favs) => {
+          if (active) setFavoritePaths(favs);
+        });
+
+        let displayName = auth.email ? auth.email.split('@')[0] : 'Pengguna';
+        setUserName(displayName);
+        setLoading(false);
+
+        // Background fetch nama lengkap dari app_users tanpa menahan render
+        if (auth.email) {
+          const { data: profile } = await supabase
+            .from('app_users')
+            .select('name')
+            .eq('email', auth.email)
+            .maybeSingle();
+          if (profile?.name && active) {
+            setUserName(profile.name);
+          }
+        }
+      } catch {
+        if (active) setLoading(false);
+      }
+    };
+    initUser();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchUserAndAccess = async () => {
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      let role = 'ADMIN';
-      let name = '';
-
-      const key = getFavoriteUserKey(user);
-      setUserKey(key);
-      const userFavs = await loadUserFavorites(key);
-      setFavoritePaths(userFavs);
-
-      if (user?.email) {
-        name = user.email.split('@')[0];
-        const { data: userData } = await supabase
-          .from('app_users')
-          .select('name, role')
-          .eq('email', user.email)
-          .single();
-
-        if (userData) {
-          if (userData.name) name = userData.name;
-          if (userData.role) role = userData.role;
-        }
-      }
-
-      setUserName(name);
-      setUserRole(role);
-
-      const isAdmin = role.toLowerCase() === 'admin' || role.toLowerCase() === 'administrator';
-
-      if (isAdmin) {
-        setAllowedPaths(menuList.map(m => m.path));
-      } else {
-        const { data: roleMenus } = await supabase
-          .from('app_role_menus')
-          .select('path')
-          .eq('role', role);
-
-        const paths = roleMenus?.map(rm => rm.path) || [];
-        setAllowedPaths(paths.includes('/') ? paths : ['/', ...paths]);
-      }
-    } catch (err) {
-      console.error('Error fetching dashboard user access:', err);
-      // Fallback: show all menus
-      setAllowedPaths(menuList.map(m => m.path));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Greeting based on hours
   const getGreeting = () => {
-    const hours = currentTime.getHours();
+    const hours = (currentTime || new Date()).getHours();
     if (hours < 11) return 'Selamat Pagi';
     if (hours < 15) return 'Selamat Siang';
     if (hours < 18) return 'Selamat Sore';
     return 'Selamat Malam';
   };
 
-  // Handler Buka Modal Pengaturan Favorit
+  const isAdmin =
+    userRole.toLowerCase() === 'admin' || userRole.toLowerCase() === 'administrator';
+
+  const canAccessPath = (path: string) => {
+    if (isAdmin) return true;
+    return isPathAllowed(allowedPaths, path);
+  };
+
+  // Handler Modal Pengaturan Favorit
   const openFavoriteModal = () => {
     setTempFavs([...favoritePaths]);
     setFavModalSearch('');
@@ -304,23 +288,20 @@ export default function PremiumDashboard() {
     setIsFavModalOpen(true);
   };
 
-  // Toggle item di dalam Modal
   const toggleTempFav = (path: string) => {
-    setTempFavs(prev => 
-      prev.includes(path) ? prev.filter(p => p !== path) : [...prev, path]
+    setTempFavs((prev) =>
+      prev.includes(path) ? prev.filter((p) => p !== path) : [...prev, path]
     );
   };
 
-  // Pilih Semua / Kosongkan di Modal
   const selectAllFilteredTempFavs = (pathsToSelect: string[]) => {
-    setTempFavs(prev => Array.from(new Set([...prev, ...pathsToSelect])));
+    setTempFavs((prev) => Array.from(new Set([...prev, ...pathsToSelect])));
   };
 
   const clearAllTempFavs = () => {
     setTempFavs([]);
   };
 
-  // Simpan Favorit dari Modal
   const handleSaveFavorites = async () => {
     setIsSavingFavs(true);
     try {
@@ -330,7 +311,7 @@ export default function PremiumDashboard() {
       setTimeout(() => {
         setIsFavModalOpen(false);
         setFavSuccessMsg('');
-      }, 700);
+      }, 600);
     } catch (err) {
       console.error('Gagal menyimpan menu favorit:', err);
     } finally {
@@ -338,766 +319,985 @@ export default function PremiumDashboard() {
     }
   };
 
-  // Quick 1-click Toggle Langsung dari Kartu Favorit
-  const handleQuickToggleFavorite = async (path: string) => {
+  const handleQuickToggleFavorite = async (e: React.MouseEvent, path: string) => {
+    e.preventDefault();
+    e.stopPropagation();
     const res = await toggleUserFavorite(userKey, path);
     setFavoritePaths(res.newFavorites);
   };
 
   // Filter accessible menus
   const accessibleMenus = useMemo(() => {
-    return menuList.filter(item => {
-      const isAdmin = userRole.toLowerCase() === 'admin' || userRole.toLowerCase() === 'administrator';
-      return isAdmin || allowedPaths.includes(item.path);
-    });
-  }, [userRole, allowedPaths]);
+    return menuList.filter((item) => isAdmin || allowedPaths.includes(item.path));
+  }, [isAdmin, allowedPaths]);
 
-  // Group accessible menus by group
+  // Group accessible menus & urutkan seragam sesuai GROUP_META.order
   const groupedAccessible = useMemo(() => {
     const groups: Record<string, typeof menuList> = {};
-    accessibleMenus.forEach(item => {
+    accessibleMenus.forEach((item) => {
       const g = item.group || 'Lainnya';
       if (!groups[g]) groups[g] = [];
       groups[g].push(item);
     });
-    return groups;
+
+    const ordered: Record<string, typeof menuList> = {};
+    Object.keys(groups)
+      .sort((a, b) => getGroupMeta(a).order - getGroupMeta(b).order)
+      .forEach((k) => {
+        ordered[k] = groups[k];
+      });
+    return ordered;
   }, [accessibleMenus]);
 
-  // Workspace Options with strict Role-Aware Filter & Rich Card Meta
-  const workspaceOptions = useMemo(() => {
-    const list = [
-      { 
-        id: 'ALL', 
-        label: 'Semua Menu Portal', 
-        desc: 'Tampilkan seluruh modul & menu operasional yang diizinkan untuk akun Anda.',
-        icon: Layers, 
-        color: 'from-slate-800 to-indigo-900',
-        textColor: 'text-indigo-600',
-        bgColor: 'bg-indigo-50 text-indigo-700',
-        groups: [] 
-      },
-      { 
-        id: 'ANGGARAN', 
-        label: 'Anggaran & RKAT', 
-        desc: 'Dashboard Pagu, Analisis Usulan Tambah Pagu, Cek Perubahan RKAT & Sinkronisasi Finance.',
-        icon: PieChart, 
-        color: 'from-indigo-600 to-blue-700',
-        textColor: 'text-indigo-600',
-        bgColor: 'bg-indigo-50 text-indigo-700',
-        groups: ['Anggaran & RKAT', 'Anggaran'] 
-      },
-      { 
-        id: 'DIPA', 
-        label: 'DIPA & RKA', 
-        desc: 'RKA Pengeluaran & Penerimaan, Aturan Indikator Kementerian, dan Review Alokasi.',
-        icon: Landmark, 
-        color: 'from-emerald-600 to-teal-700',
-        textColor: 'text-emerald-600',
-        bgColor: 'bg-emerald-50 text-emerald-700',
-        groups: ['DIPA Rupiah Murni', 'Review Anggaran', 'RKA', 'Penerimaan', 'Dana Pemerintah'] 
-      },
-      { 
-        id: 'PERSURATAN', 
-        label: 'Persuratan & Dokumen', 
-        desc: 'Arsip Surat Keputusan, Naskah Dinas, Dokumen Kerjasama & Surat Masuk/Keluar.',
-        icon: Mail, 
-        color: 'from-amber-600 to-orange-700',
-        textColor: 'text-amber-600',
-        bgColor: 'bg-amber-50 text-amber-700',
-        groups: ['Persuratan', 'Manajemen Kegiatan'] 
-      },
-      { 
-        id: 'MASJID', 
-        label: 'Masjid Kampus', 
-        desc: 'Verifikasi Kas, Input Transaksi, Revisi Pembukuan & Laporan Keuangan Masjid.',
-        icon: Building2, 
-        color: 'from-teal-600 to-emerald-800',
-        textColor: 'text-teal-600',
-        bgColor: 'bg-teal-50 text-teal-700',
-        groups: ['Masjid'] 
-      },
-      { 
-        id: 'MASTER', 
-        label: 'Master & Referensi', 
-        desc: 'Master Unit Kerja, PIC Keuangan, Standar UI/UX, Panduan SBU & Pengaturan Sistem.',
-        icon: Database, 
-        color: 'from-purple-600 to-indigo-800',
-        textColor: 'text-purple-600',
-        bgColor: 'bg-purple-50 text-purple-700',
-        groups: ['Master'] 
-      },
-    ];
+  // Workspace tabs yang disesuaikan dengan hak akses user
+  const workspaceTabs = useMemo(() => {
+    return WORKSPACE_CATEGORIES.map((ws) => {
+      const count =
+        ws.id === 'ALL'
+          ? accessibleMenus.length
+          : ws.groups.reduce((sum, g) => sum + (groupedAccessible[g]?.length || 0), 0);
+      return { ...ws, count };
+    }).filter((ws) => ws.id === 'ALL' || ws.count > 0);
+  }, [accessibleMenus, groupedAccessible]);
 
-    const isAdmin = userRole.toLowerCase() === 'admin' || userRole.toLowerCase() === 'administrator';
-    
-    // Saring: hanya tampilkan tombol workspace jika pengguna memiliki akses ke minimal 1 menu di dalamnya!
-    return list.filter(ws => {
-      if (ws.id === 'ALL') return true;
-      if (isAdmin) return true;
-      return ws.groups.some(g => groupedAccessible[g] && groupedAccessible[g].length > 0);
-    });
-  }, [userRole, groupedAccessible]);
-
-  // Filtered by Search Query
-  const filteredGroups = useMemo(() => {
-    if (!searchQuery.trim()) return groupedAccessible;
-    const q = searchQuery.toLowerCase();
+  // Saring berdasarkan pencarian & tab workspace aktif
+  const displayedGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const activeWs = WORKSPACE_CATEGORIES.find((w) => w.id === activeWorkspace);
 
     const result: Record<string, typeof menuList> = {};
     Object.entries(groupedAccessible).forEach(([groupName, items]) => {
-      const matchedItems = items.filter(it => 
-        it.title.toLowerCase().includes(q) || 
-        it.path.toLowerCase().includes(q) ||
-        groupName.toLowerCase().includes(q)
-      );
-      if (matchedItems.length > 0) {
-        result[groupName] = matchedItems;
+      // Jika sedang tidak mengetik pencarian, patuhi filter tab workspace
+      if (!q && activeWs && activeWs.id !== 'ALL' && !activeWs.groups.includes(groupName)) {
+        return;
+      }
+
+      const matched = !q
+        ? items
+        : items.filter(
+            (it) =>
+              it.title.toLowerCase().includes(q) ||
+              it.path.toLowerCase().includes(q) ||
+              groupName.toLowerCase().includes(q)
+          );
+
+      if (matched.length > 0) {
+        result[groupName] = matched;
       }
     });
     return result;
-  }, [groupedAccessible, searchQuery]);
+  }, [groupedAccessible, searchQuery, activeWorkspace]);
 
-  // Saring grup berdasarkan workspace aktif (default 'ALL')
-  const displayedGroups = useMemo(() => {
-    if (activeWorkspace === 'ALL') return filteredGroups;
-    const ws = workspaceOptions.find(w => w.id === activeWorkspace);
-    if (!ws) return filteredGroups;
+  // Pintasan Operasional Utama (Role-Aware & Seragam)
+  const quickActions = useMemo(() => {
+    const candidates = [
+      {
+        title: 'Analisis Tambah Pagu',
+        desc: 'Evaluasi usulan unit, posisi pagu, ringkasan AI & draft surat balasan.',
+        path: '/analisis',
+        cta: 'Buka Analisis',
+        icon: FileSpreadsheet,
+        accent: 'indigo',
+        badge: !analisisStats.loading && analisisStats.menunggu > 0 ? `${analisisStats.menunggu} Antrean` : undefined,
+      },
+      {
+        title: 'Katalog & Pemetaan IKU',
+        desc: 'Distribusi kegiatan RKAT per IKU, pagu, realisasi & rincian per unit.',
+        path: '/anggaran/iku',
+        cta: 'Buka Peta IKU',
+        icon: Target,
+        accent: 'blue',
+        badge: 'TA 2026',
+      },
+      {
+        title: 'RKA Pengeluaran',
+        desc: 'Perencanaan RKA pengeluaran, penyesuaian anggaran & komparasi versi.',
+        path: '/rka/pengeluaran',
+        cta: 'Kelola RKA',
+        icon: FolderTree,
+        accent: 'amber',
+      },
+      {
+        title: 'Cek Perubahan RKAT',
+        desc: 'Deteksi otomatis selisih volume, satuan, dan nominal dari Excel RKAT.',
+        path: '/perubahan-rkat',
+        cta: 'Cek Selisih',
+        icon: TrendingUp,
+        accent: 'emerald',
+      },
+      {
+        title: 'Sinkronisasi Pagu Finance',
+        desc: 'Zona copas cepat tabel pagu Finance dengan pemetaan kolom otomatis.',
+        path: '/copas-pagu',
+        cta: 'Impor Pagu',
+        icon: Database,
+        accent: 'purple',
+      },
+      // Fallback shortcuts untuk pengguna modul Masjid
+      {
+        title: 'Dashboard Masjid',
+        desc: 'Ringkasan saldo kas, mutasi penerimaan & pengeluaran Masjid Kampus.',
+        path: '/dashboard',
+        cta: 'Buka Dashboard',
+        icon: Wallet,
+        accent: 'emerald',
+      },
+      {
+        title: 'Verifikasi Kas Masjid',
+        desc: 'Pemeriksaan bukti transaksi kas dan persetujuan pembukuan.',
+        path: '/verifikasi',
+        cta: 'Verifikasi',
+        icon: CheckCircle,
+        accent: 'blue',
+      },
+      {
+        title: 'Input Pengajuan Revisi MAK',
+        desc: 'Formulir pengajuan revisi MAK dan tolakan verifikasi beserta lampiran.',
+        path: '/input-mak',
+        cta: 'Buat Pengajuan',
+        icon: FileEdit,
+        accent: 'purple',
+      },
+    ];
 
-    const result: Record<string, typeof menuList> = {};
-    Object.entries(filteredGroups).forEach(([groupName, items]) => {
-      if (ws.groups.includes(groupName)) {
-        result[groupName] = items;
-      }
-    });
-    return result;
-  }, [filteredGroups, activeWorkspace, workspaceOptions]);
+    return candidates.filter((item) => canAccessPath(item.path)).slice(0, 5);
+  }, [isAdmin, allowedPaths, analisisStats]);
 
-
-  // Filter menu favorit dari daftar menu yang bisa diakses user
   const favoriteMenuItems = useMemo(() => {
-    return accessibleMenus.filter(m => favoritePaths.includes(m.path));
+    return accessibleMenus.filter((m) => favoritePaths.includes(m.path));
   }, [accessibleMenus, favoritePaths]);
 
   const totalGroupsCount = Object.keys(groupedAccessible).length;
   const totalFeaturesCount = accessibleMenus.length;
 
+  const accentClasses: Record<
+    string,
+    { iconBox: string; hoverBorder: string; ctaText: string; badge: string }
+  > = {
+    indigo: {
+      iconBox:
+        'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 group-hover:bg-indigo-600 group-hover:text-white',
+      hoverBorder: 'hover:border-indigo-300 dark:hover:border-indigo-700',
+      ctaText: 'text-indigo-600 dark:text-indigo-400',
+      badge: 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    },
+    blue: {
+      iconBox:
+        'bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 group-hover:bg-blue-600 group-hover:text-white',
+      hoverBorder: 'hover:border-blue-300 dark:hover:border-blue-700',
+      ctaText: 'text-blue-600 dark:text-blue-400',
+      badge: 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+    },
+    amber: {
+      iconBox:
+        'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300 group-hover:bg-amber-500 group-hover:text-white',
+      hoverBorder: 'hover:border-amber-300 dark:hover:border-amber-700',
+      ctaText: 'text-amber-600 dark:text-amber-400',
+      badge: 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+    },
+    emerald: {
+      iconBox:
+        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 group-hover:bg-emerald-600 group-hover:text-white',
+      hoverBorder: 'hover:border-emerald-300 dark:hover:border-emerald-700',
+      ctaText: 'text-emerald-600 dark:text-emerald-400',
+      badge: 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+    },
+    purple: {
+      iconBox:
+        'bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 group-hover:bg-purple-600 group-hover:text-white',
+      hoverBorder: 'hover:border-purple-300 dark:hover:border-purple-700',
+      ctaText: 'text-purple-600 dark:text-purple-400',
+      badge: 'bg-purple-50 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+    },
+  };
+
   return (
-    <div className="min-h-screen pb-24 space-y-8 max-w-7xl mx-auto">
-      
-      {/* TOP HEADER: SYSTEM TIME & REAL-TIME BADGE */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 px-6 rounded-2xl shadow-xs border border-gray-200/80">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 p-2 rounded-xl text-white shadow-xs">
-            <LayoutDashboard size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-black text-gray-900 uppercase tracking-widest leading-none">Command Center Portal</h2>
-              <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Online
-              </span>
-            </div>
-            <p className="text-[11px] text-gray-500 font-medium mt-0.5">Sistem Pengendalian Administrasi & Informasi Terpadu</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs">
-          <div className="text-right">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Waktu Sistem (WIB)</p>
-            <p className="font-mono font-bold text-gray-800 text-sm">
-              {currentTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-            </p>
-          </div>
-          <div className="h-8 w-[1px] bg-gray-200 hidden sm:block" />
-          <div className="hidden sm:block text-right">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Hari & Tanggal</p>
-            <p className="font-bold text-gray-700 text-xs">
-              {currentTime.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* HERO WELCOME BANNER */}
-      <div className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 rounded-[2.5rem] p-8 md:p-12 overflow-hidden shadow-2xl text-white border border-slate-800/80">
-        {/* Decorative ambient lighting */}
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-600/20 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[350px] h-[350px] bg-purple-600/15 rounded-full blur-[100px] pointer-events-none" />
-
-        <div className="relative z-10 space-y-6 max-w-3xl">
-          
-          {/* Badge Role */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/10 border border-white/20 rounded-xl text-indigo-300 text-xs font-black uppercase tracking-wider backdrop-blur-md shadow-xs">
-              <Sparkles size={14} className="text-amber-400" />
-              <span>{getGreeting()}, {userName || 'Pengguna'}</span>
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-500/20 border border-indigo-400/30 rounded-xl text-indigo-200 text-xs font-bold">
-              <ShieldCheck size={14} className="text-indigo-400" />
-              <span>Role: <strong className="text-white uppercase">{userRole}</strong></span>
-            </div>
-          </div>
-
-          {/* Heading */}
-          <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight">
-              Aplikasi <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-sky-300 to-emerald-400">Verifikasi & Pengendalian</span>
-            </h1>
-            <p className="text-slate-300 text-xs sm:text-sm font-medium leading-relaxed max-w-2xl">
-              Selamat datang di portal kendali terpadu. Seluruh menu dan modul yang ditampilkan di bawah ini telah disesuaikan dengan hak akses resmi Anda.
-            </p>
-          </div>
-
-          {/* KPI Access Counter Badges */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <div className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl backdrop-blur-sm flex items-center gap-2.5 transition-colors">
-              <div className="w-8 h-8 rounded-xl bg-indigo-500/30 flex items-center justify-center text-indigo-300 font-black text-sm">
-                {totalGroupsCount}
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Modul Grup</p>
-                <p className="text-xs font-black text-white">Dapat Diakses</p>
-              </div>
-            </div>
-
-            <div className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl backdrop-blur-sm flex items-center gap-2.5 transition-colors">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/30 flex items-center justify-center text-emerald-300 font-black text-sm">
-                {totalFeaturesCount}
-              </div>
-              <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Fitur & Menu</p>
-                <p className="text-xs font-black text-white">Siap Digunakan</p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
+    <div className="min-h-screen pb-20 space-y-6 max-w-7xl mx-auto">
       {/* ========================================================== */}
-      {/* 🧭 PILIHAN MODUL & RUANG KERJA UTAMA                      */}
+      {/* 1. COMPACT EXECUTIVE HERO & LIVE OPERATIONAL KPI STRIP      */}
       {/* ========================================================== */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-          <div>
-            <h2 className="text-base font-black text-gray-900 tracking-tight flex items-center gap-2">
-              <Layers size={18} className="text-indigo-600" />
-              <span>Pilihan Modul &amp; Ruang Kerja Portal</span>
-            </h2>
-            <p className="text-xs text-gray-500 font-medium">
-              Pilih kartu modul di bawah untuk memfilter menu atau klik 'Semua Menu Portal' untuk melihat seluruh akses Anda
-            </p>
-          </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="text-[11px] font-bold text-gray-500">Modul Terpilih:</span>
-            <span className="text-[11px] font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full shadow-2xs">
-              {workspaceOptions.find(w => w.id === activeWorkspace)?.label || 'Semua Menu Portal'}
-            </span>
-          </div>
-        </div>
+      <section className="relative bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 rounded-3xl p-6 md:p-8 overflow-hidden shadow-xl text-white border border-slate-800/90">
+        {/* Ambient Glow */}
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-16 w-72 h-72 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        {/* 6 Kartu Pilihan Modul Bergaya Card Aksi Cepat */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {workspaceOptions.map((ws) => {
-            const Icon = ws.icon;
-            const isActive = activeWorkspace === ws.id;
-            const featureCount = ws.id === 'ALL' 
-              ? accessibleMenus.length 
-              : ws.groups.reduce((sum, g) => sum + (groupedAccessible[g]?.length || 0), 0);
-
-            return (
-              <div
-                key={ws.id}
-                onClick={() => {
-                  setActiveWorkspace(ws.id);
-                  setSearchQuery('');
-                  const el = document.getElementById('katalog-menu-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={cn(
-                  "group relative p-5 rounded-2xl border transition-all duration-200 flex flex-col justify-between cursor-pointer select-none",
-                  isActive
-                    ? "bg-gradient-to-br from-indigo-50/80 via-white to-blue-50/40 border-indigo-500 shadow-md ring-2 ring-indigo-500/20"
-                    : "bg-white hover:bg-gradient-to-br hover:from-white hover:to-indigo-50/40 border-gray-200/90 hover:border-indigo-300 shadow-2xs hover:shadow-md"
-                )}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className={cn(
-                      "w-10 h-10 rounded-xl flex items-center justify-center transition-all shadow-2xs",
-                      isActive 
-                        ? "bg-indigo-600 text-white shadow-indigo-200" 
-                        : "bg-indigo-50 text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white"
-                    )}>
-                      <Icon size={20} />
-                    </div>
-                    <span className={cn(
-                      "text-[10px] font-bold px-2.5 py-0.5 rounded-full border transition-colors",
-                      isActive 
-                        ? "bg-indigo-600 text-white border-indigo-600" 
-                        : "bg-gray-100 text-gray-600 border-gray-200/80 group-hover:border-indigo-200"
-                    )}>
-                      {featureCount} Menu
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className={cn(
-                      "text-sm font-black transition-colors flex items-center gap-1.5",
-                      isActive ? "text-indigo-700" : "text-gray-900 group-hover:text-indigo-700"
-                    )}>
-                      <span>{ws.label}</span>
-                      {isActive && <CheckCircle2 size={14} className="text-indigo-600 shrink-0" />}
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed line-clamp-2">
-                      {ws.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold">
-                  <span className={isActive ? "text-indigo-700 font-black" : "text-gray-400 group-hover:text-indigo-600"}>
-                    {isActive ? "✓ Sedang Ditampilkan" : "Pilih Modul Ini"}
+        <div className="relative z-10 space-y-6">
+          {/* Top Row: Greeting + Title on Left, Live WIB Clock on Right */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 border border-white/15 rounded-full text-indigo-200 text-xs font-bold backdrop-blur-md">
+                  <Sparkles size={13} className="text-amber-400" />
+                  <span>
+                    {getGreeting()}, <strong className="text-white">{userName || 'Pengguna'}</strong>
                   </span>
-                  <ArrowRight size={14} className={cn(
-                    "transition-transform",
-                    isActive ? "text-indigo-700 translate-x-1" : "text-gray-400 group-hover:text-indigo-600 group-hover:translate-x-1"
-                  )} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+                </span>
 
-      {/* ========================================================== */}
-      {/* ⚡ PUSAT AKSI CEPAT & RINGKASAN ANGGARAN OPERASIONAL        */}
-      {/* ========================================================== */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-          <div>
-            <h2 className="text-base font-black text-gray-900 tracking-tight flex items-center gap-2">
-              <Zap size={18} className="text-amber-500 fill-amber-500" />
-              <span>Aksi Cepat Alur Anggaran &amp; RKAT</span>
-            </h2>
-            <p className="text-xs text-gray-500 font-medium">Akses langsung fitur utama yang paling sering digunakan verifikator dan pimpinan</p>
-          </div>
-          <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full self-start sm:self-auto">
-            Sistem Anggaran UGM 2026
-          </span>
-        </div>
-
-        {/* 4 Kartu Aksi Cepat Utama */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Link
-            href="/analisis"
-            className="group relative bg-white hover:bg-gradient-to-br hover:from-white hover:to-indigo-50/50 p-5 rounded-2xl border border-gray-200/90 hover:border-indigo-300 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                <FileSpreadsheet size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-gray-900 group-hover:text-indigo-700 transition-colors">
-                  Analisis Tambah Pagu
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  Formulir 5 tahap usulan, analisis posisi pagu, ringkasan AI &amp; draft surat balasan.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-indigo-600">
-              <span>Buka Analisis</span>
-              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          <Link
-            href="/perubahan-rkat"
-            className="group relative bg-white hover:bg-gradient-to-br hover:from-white hover:to-emerald-50/50 p-5 rounded-2xl border border-gray-200/90 hover:border-emerald-300 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                <TrendingUp size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-gray-900 group-hover:text-emerald-700 transition-colors">
-                  Cek Perubahan RKAT
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  Upload file Excel RKAT untuk mendeteksi selisih volume, satuan, dan kolom N &amp; R.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-emerald-600">
-              <span>Cek Selisih RKAT</span>
-              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          <Link
-            href="/copas-pagu"
-            className="group relative bg-white hover:bg-gradient-to-br hover:from-white hover:to-amber-50/50 p-5 rounded-2xl border border-gray-200/90 hover:border-amber-300 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 group-hover:bg-amber-600 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                <Database size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-gray-900 group-hover:text-amber-700 transition-colors">
-                  Copas Pagu dr Finance
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  Zona copas data tabel pagu Finance secara instan dengan auto-mapping kolom database.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-amber-600">
-              <span>Import Copas Zone</span>
-              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-
-          <Link
-            href="/input-mak"
-            className="group relative bg-white hover:bg-gradient-to-br hover:from-white hover:to-purple-50/50 p-5 rounded-2xl border border-gray-200/90 hover:border-purple-300 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between cursor-pointer"
-          >
-            <div className="space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition-colors shadow-2xs">
-                <FileEdit size={20} />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-gray-900 group-hover:text-purple-700 transition-colors">
-                  Form Tolakan Verif
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                  Pengajuan revisi MAK dan tolakan verifikasi unit lengkap dengan lampiran berkas.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-bold text-purple-600">
-              <span>Buat Pengajuan</span>
-              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* ========================================================== */}
-      {/* ⭐ EXECUTIVE FAVORITE MENU LAUNCHER (PERSONAL PER USER)     */}
-      {/* ========================================================== */}
-      <div className="bg-white rounded-2xl md:rounded-3xl border border-gray-200/80 p-6 md:p-8 shadow-xs space-y-6">
-        {/* Header Favorit (Baku & Seragam) */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-5">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
-              <Star size={22} className="fill-amber-300 text-amber-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h3 className="text-lg font-black text-gray-900 tracking-tight">Menu Favorit Saya</h3>
-                <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
-                  {favoriteMenuItems.length} Menu
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-500/20 border border-indigo-400/30 rounded-full text-indigo-200 text-[11px] font-bold">
+                  <ShieldCheck size={13} className="text-indigo-300" />
+                  <span className="uppercase tracking-wider">{userRole}</span>
                 </span>
               </div>
-              <p className="text-xs text-gray-500 font-medium mt-0.5">
-                Akses cepat personal ke menu-menu yang paling sering Anda butuhkan. Tersimpan otomatis untuk akun Anda.
+
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight leading-tight">
+                Portal Kendali &amp;{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-sky-300 to-emerald-300">
+                  Verifikasi Keuangan
+                </span>
+              </h1>
+              <p className="text-slate-300/90 text-xs sm:text-sm font-medium leading-relaxed">
+                Pusat kerja terpadu pengelolaan anggaran, RKA, pemetaan IKU, persuratan, dan verifikasi keuangan sesuai hak akses resmi akun Anda.
+              </p>
+            </div>
+
+            {/* Live WIB Clock & Date Widget */}
+            <div className="self-start lg:self-center bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3 backdrop-blur-md flex items-center gap-4 shrink-0">
+              <div>
+                <p className="text-[10px] font-bold text-indigo-300 uppercase tracking-widest">
+                  Waktu Sistem (WIB)
+                </p>
+                <p className="font-mono font-black text-white text-lg sm:text-xl tracking-tight leading-snug">
+                  {currentTime
+                    ? currentTime.toLocaleTimeString('id-ID', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })
+                    : '--:--:--'}
+                </p>
+              </div>
+              <div className="h-8 w-[1px] bg-white/15" />
+              <div>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  Hari &amp; Tanggal
+                </p>
+                <p className="font-bold text-slate-100 text-xs leading-snug mt-0.5">
+                  {currentTime
+                    ? currentTime.toLocaleDateString('id-ID', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : 'Memuat...'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Strip: 4 Uniform Cross-Module Live KPI Summary Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-white/10">
+            {canAccessPath('/analisis') ? (
+              <Link
+                href="/analisis"
+                className="bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 rounded-2xl p-3.5 transition-colors flex items-center gap-3 group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
+                  <Clock size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Usulan Tambah Pagu
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                    {analisisStats.loading ? '...' : `${analisisStats.menunggu} Menunggu`}
+                  </p>
+                  <p className="text-[10.5px] text-amber-300 font-semibold truncate">
+                    {analisisStats.total} total • Rp {formatShortRp(analisisStats.nominalDisetujui)} disetujui
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <div className="bg-white/[0.06] border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center shrink-0">
+                  <Layers size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Akses Portal
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight">
+                    {totalFeaturesCount} <span className="text-xs font-bold text-slate-300">Menu</span>
+                  </p>
+                  <p className="text-[10.5px] text-indigo-300 font-semibold truncate">
+                    dalam {totalGroupsCount} grup modul
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {canAccessPath('/anggaran/mak') ? (
+              <Link
+                href="/anggaran/mak"
+                className="bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 rounded-2xl p-3.5 transition-colors flex items-center gap-3 group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-rose-500/25 text-rose-300 flex items-center justify-center shrink-0">
+                  <FileEdit size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Revisi MAK &amp; RKAT
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                    {makStats.loading ? '...' : `${makStats.pending} Antrean`}
+                  </p>
+                  <p className="text-[10.5px] text-rose-300 font-semibold truncate">
+                    {makStats.selesai} selesai dari {makStats.total} pengajuan
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <div className="bg-white/[0.06] border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
+                  <Star size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Menu Favorit
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight">
+                    {favoriteMenuItems.length} <span className="text-xs font-bold text-slate-300">Disematkan</span>
+                  </p>
+                  <p className="text-[10.5px] text-amber-300 font-semibold truncate">
+                    Pintasan personal aktif
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {canAccessPath('/anggaran/iku') ? (
+              <Link
+                href="/anggaran/iku"
+                className="bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 rounded-2xl p-3.5 transition-colors flex items-center gap-3 group"
+              >
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Target size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Serapan IKU 2026
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight truncate">
+                    {ikuStats.loading ? '...' : `${ikuStats.persenRealisasi.toFixed(1)}%`}
+                    {!ikuStats.loading && (
+                      <span className="text-xs font-bold text-slate-300 ml-1.5">
+                        ({ikuStats.totalKegiatan.toLocaleString('id-ID')} keg)
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[10.5px] text-emerald-300 font-semibold truncate">
+                    {ikuStats.loading ? 'Memuat...' : `Rp ${formatShortRp(ikuStats.totalRealisasi)} / ${formatShortRp(ikuStats.totalAnggaran)}`}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <div className="bg-white/[0.06] border border-white/10 rounded-2xl p-3.5 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
+                  <CheckCircle2 size={19} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                    Status Sistem
+                  </p>
+                  <p className="text-sm sm:text-base font-black text-white leading-tight">
+                    Optimal
+                  </p>
+                  <p className="text-[10.5px] text-emerald-300 font-semibold truncate">
+                    Koneksi database aktif
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-2xl p-3.5 transition-colors flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center shrink-0">
+                <Layers size={19} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">
+                  Akses Modul Anda
+                </p>
+                <p className="text-sm sm:text-base font-black text-white leading-tight">
+                  {totalFeaturesCount} <span className="text-xs font-bold text-slate-300">Menu</span>
+                </p>
+                <p className="text-[10.5px] text-indigo-300 font-semibold truncate">
+                  dalam {totalGroupsCount} grup • {favoriteMenuItems.length} favorit
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================== */}
+      {/* 2. PINTASAN OPERASIONAL UTAMA (SERAGAM & ROLE-AWARE)       */}
+      {/* ========================================================== */}
+      {quickActions.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+                <Zap size={16} className="text-amber-500 fill-amber-500" />
+                <span>Pintasan Kerja Utama</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Akses 1-klik ke alur kerja operasional yang paling sering digunakan
+              </p>
+            </div>
+            <span className="hidden sm:inline-flex text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/70 px-2.5 py-0.5 rounded-full">
+              Tahun Anggaran 2026
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            {quickActions.map((qa) => {
+              const Icon = qa.icon;
+              const st = accentClasses[qa.accent] || accentClasses.indigo;
+
+              return (
+                <Link
+                  key={qa.path}
+                  href={qa.path}
+                  className={cn(
+                    'group bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between',
+                    st.hoverBorder
+                  )}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        className={cn(
+                          'w-9 h-9 rounded-xl flex items-center justify-center transition-colors shadow-2xs',
+                          st.iconBox
+                        )}
+                      >
+                        <Icon size={18} />
+                      </div>
+                      {qa.badge && (
+                        <span
+                          className={cn(
+                            'text-[10px] font-bold px-2 py-0.5 rounded-full border',
+                            st.badge
+                          )}
+                        >
+                          {qa.badge}
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors leading-snug">
+                        {qa.title}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed line-clamp-2">
+                        {qa.desc}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(
+                      'mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold',
+                      st.ctaText
+                    )}
+                  >
+                    <span>{qa.cta}</span>
+                    <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ========================================================== */}
+      {/* 2.5. AKTIVITAS TERAKHIR SAYA (LANJUTKAN PEKERJAAN CEPAT)   */}
+      {/* ========================================================== */}
+      {recentMenus.length > 0 && (
+        <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 px-4 py-3.5 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock size={14} className="text-indigo-600 dark:text-indigo-400" />
+              <h2 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Terakhir Dibuka
+              </h2>
+              <span className="text-[10px] font-bold text-slate-400">
+                ({recentMenus.length} menu)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearRecentMenus(userKey);
+                setRecentMenus([]);
+              }}
+              className="text-[11px] font-bold text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+            >
+              Bersihkan Riwayat
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
+            {recentMenus
+              .filter((r) => canAccessPath(r.path))
+              .map((rec) => {
+                const RecIcon = getMenuIcon(rec.icon);
+                const meta = getGroupMeta(rec.group);
+                return (
+                  <Link
+                    key={`recent-${rec.path}`}
+                    href={rec.path}
+                    className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-50/90 hover:bg-indigo-50/80 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all shrink-0 group"
+                  >
+                    <div
+                      className={`w-7 h-7 rounded-lg bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center shrink-0`}
+                    >
+                      <RecIcon size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-300 whitespace-nowrap leading-tight">
+                        {rec.title}
+                      </p>
+                      <p className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                        {rec.group} • {formatRelativeTimeId(rec.visitedAt)}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+          </div>
+        </section>
+      )}
+
+      {/* ========================================================== */}
+      {/* 3. MENU FAVORIT SAYA (COMPACT & SERAGAM DENGAN SIDEBAR)    */}
+      {/* ========================================================== */}
+      <section className="bg-white dark:bg-slate-900 rounded-2xl md:rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0">
+              <Star size={18} className="fill-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                  Menu Favorit Saya
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 text-[10.5px] font-bold">
+                  {favoriteMenuItems.length} Disematkan
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Tersinkron otomatis dengan bagian Favorit di Sidebar kiri Anda
               </p>
             </div>
           </div>
 
           <button
             onClick={openFavoriteModal}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-gray-50 text-gray-700 hover:text-indigo-600 hover:border-indigo-200 border border-gray-200 rounded-xl text-xs font-bold transition-all shadow-xs group cursor-pointer active:scale-95"
-            title="Pilih dan kelola menu favorit Anda"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-50 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-200 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95"
           >
-            <SlidersHorizontal size={14} className="text-indigo-600 transition-colors" />
-            <span>Atur Menu Favorit</span>
+            <SlidersHorizontal size={13.5} className="text-indigo-600 dark:text-indigo-400" />
+            <span>Atur Favorit</span>
           </button>
         </div>
 
-        {/* Favorite Cards Grid (Baku & Seragam) */}
         {favoriteMenuItems.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {favoriteMenuItems.map(favItem => {
-              const FavIcon = iconMap[favItem.icon] || LayoutDashboard;
-              const meta = groupMeta[favItem.group || 'Utama'] || {
-                icon: Layers,
-                gradient: 'from-gray-700 to-slate-800',
-                text: 'text-indigo-600',
-                bg: 'bg-indigo-50',
-                border: 'border-indigo-200'
-              };
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-1 border-t border-slate-100 dark:border-slate-800">
+            {favoriteMenuItems.map((favItem) => {
+              const FavIcon = getMenuIcon(favItem.icon);
+              const meta = getGroupMeta(favItem.group);
 
               return (
-                <div 
+                <Link
                   key={`card-fav-${favItem.path}`}
-                  className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between group relative"
+                  href={favItem.path}
+                  className="group bg-slate-50/70 hover:bg-white dark:bg-slate-800/50 dark:hover:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 hover:border-indigo-300 dark:hover:border-indigo-600 p-3.5 shadow-2xs hover:shadow-md transition-all flex items-center justify-between gap-3"
                 >
-                  {/* Top Row: Icon + Unpin Button */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}>
-                      <FavIcon size={19} />
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform`}
+                    >
+                      <FavIcon size={17} />
                     </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-gray-100 text-gray-600 border border-gray-200 truncate max-w-[110px]">
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-black text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate transition-colors">
+                        {favItem.title}
+                      </h3>
+                      <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                         {favItem.group || 'Umum'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleQuickToggleFavorite(favItem.path);
-                        }}
-                        title="Hapus dari Menu Favorit"
-                        className="p-1.5 text-amber-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      >
-                        <Star size={15} className="fill-current" />
-                      </button>
+                      </p>
                     </div>
                   </div>
 
-                  {/* Title & Path */}
-                  <div className="mb-4">
-                    <h4 className="text-sm font-black text-gray-900 group-hover:text-indigo-600 transition-colors line-clamp-1">
-                      {favItem.title}
-                    </h4>
-                    <p className="text-[11px] font-mono text-gray-400 truncate mt-0.5">
-                      {favItem.path}
-                    </p>
-                  </div>
-
-                  {/* Action Link (Seragam dengan tombol buka menu modul) */}
-                  <Link
-                    href={favItem.path}
-                    className="w-full py-2 px-3 bg-gray-50 hover:bg-indigo-600 hover:text-white text-gray-700 rounded-xl text-xs font-bold transition-all flex items-center justify-between group/link border border-gray-200/80 hover:border-indigo-600"
+                  <button
+                    type="button"
+                    onClick={(e) => handleQuickToggleFavorite(e, favItem.path)}
+                    title="Lepas dari Favorit"
+                    className="p-1.5 text-amber-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors shrink-0 cursor-pointer"
                   >
-                    <span>Buka Menu</span>
-                    <ArrowRight size={13} className="group-hover/link:translate-x-1 transition-transform" />
-                  </Link>
+                    <Star size={14} className="fill-current" />
+                  </button>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-800/40 rounded-2xl px-4 py-3 border border-dashed border-slate-200 dark:border-slate-700">
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center sm:text-left">
+              Belum ada menu favorit yang disematkan. Klik ikon bintang <Star size={12} className="inline text-amber-500 fill-amber-400 mx-0.5" /> pada daftar menu di bawah atau di Sidebar untuk menyematkan pintasan.
+            </p>
+            <button
+              onClick={openFavoriteModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all shrink-0 cursor-pointer"
+            >
+              <Star size={12.5} className="fill-amber-300 text-amber-300" />
+              <span>Pilih Menu Favorit</span>
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* ========================================================== */}
+      {/* 4. KATALOG MODUL & MENU (INTEGRATED TABS + SEARCH + GRID)  */}
+      {/* ========================================================== */}
+      <section id="katalog-menu-section" className="space-y-4">
+        {/* Sticky-friendly Filter & Workspace Toolbar */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl md:rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+                <Layers size={17} className="text-indigo-600 dark:text-indigo-400" />
+                <span>Katalog Modul &amp; Ruang Kerja Portal</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Saring berdasarkan kategori ruang kerja atau ketik nama fitur untuk membuka halaman
+              </p>
+            </div>
+
+            {/* Search Input & View Toggle */}
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 md:w-68">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Cari fitur, modul, atau path..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-9 pl-9 pr-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-800 transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    title="Hapus pencarian"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* View Mode Switcher (Grid Modul vs Daftar Kompak) */}
+              <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCatalogView('grid')}
+                  className={cn(
+                    'p-1.5 rounded-lg transition-all cursor-pointer',
+                    catalogView === 'grid'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-2xs'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  )}
+                  title="Tampilan Kartu Grup Modul"
+                >
+                  <LayoutGrid size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCatalogView('compact')}
+                  className={cn(
+                    'p-1.5 rounded-lg transition-all cursor-pointer',
+                    catalogView === 'compact'
+                      ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-2xs'
+                      : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                  )}
+                  title="Tampilan Daftar Menu Kompak"
+                >
+                  <List size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Workspace Filter Pill Bar */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
+            {workspaceTabs.map((ws) => {
+              const WsIcon = ws.icon;
+              const isActive = activeWorkspace === ws.id && !searchQuery.trim();
+              return (
+                <button
+                  key={ws.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveWorkspace(ws.id);
+                    setSearchQuery('');
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all shrink-0 cursor-pointer',
+                    isActive
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-200 dark:shadow-none'
+                      : 'bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50/70 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/90 dark:border-slate-700 hover:border-indigo-200'
+                  )}
+                >
+                  <WsIcon size={13.5} className={isActive ? 'text-white' : 'text-indigo-500 dark:text-indigo-400'} />
+                  <span>{ws.label}</span>
+                  <span
+                    className={cn(
+                      'px-1.5 py-0.2 rounded-full text-[10px] font-black',
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    )}
+                  >
+                    {ws.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Catalog Content */}
+        {loading ? (
+          <div className="py-16 flex flex-col items-center justify-center text-slate-400 gap-3 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+            <div className="w-9 h-9 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              Memuat katalog modul akses Anda...
+            </span>
+          </div>
+        ) : Object.keys(displayedGroups).length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-12 border border-slate-200/80 dark:border-slate-800 text-center space-y-3 shadow-2xs">
+            <div className="w-14 h-14 bg-slate-100 dark:bg-slate-800 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
+              <Search size={26} />
+            </div>
+            <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">
+              Menu Tidak Ditemukan
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Tidak ditemukan menu atau modul yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveWorkspace('ALL');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800 cursor-pointer"
+            >
+              Tampilkan Semua Modul
+            </button>
+          </div>
+        ) : catalogView === 'grid' ? (
+          /* VIEW 1: UNIFORM MODULE GROUP CARDS WITH CLEAN SCANNABLE MENU ROWS */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {Object.entries(displayedGroups).map(([groupName, items]) => {
+              const meta = getGroupMeta(groupName);
+              const GroupIcon = meta.icon;
+
+              return (
+                <div
+                  key={groupName}
+                  className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden hover:border-indigo-300/80 dark:hover:border-indigo-700/80"
+                >
+                  <div className="p-5 space-y-4">
+                    {/* Group Header */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center shadow-sm shrink-0`}
+                        >
+                          <GroupIcon size={21} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                            {groupName}
+                          </h3>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium line-clamp-1">
+                            {meta.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${meta.softBg} ${meta.softText} ${meta.softBorder}`}
+                      >
+                        {items.length} Menu
+                      </span>
+                    </div>
+
+                    {/* Scannable Menu List inside Card */}
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1 max-h-72 overflow-y-auto pr-0.5 custom-scrollbar">
+                      {items.map((subItem) => {
+                        const SubIcon = getMenuIcon(subItem.icon);
+                        const isFav = favoritePaths.includes(subItem.path);
+
+                        return (
+                          <Link
+                            key={subItem.path}
+                            href={subItem.path}
+                            className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-indigo-50/70 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors group/row"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <SubIcon
+                                size={15}
+                                className="text-slate-400 dark:text-slate-500 group-hover/row:text-indigo-600 dark:group-hover/row:text-indigo-400 shrink-0 transition-colors"
+                              />
+                              <span className="text-xs font-bold truncate">{subItem.title}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => handleQuickToggleFavorite(e, subItem.path)}
+                                title={isFav ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}
+                                className={cn(
+                                  'p-1 rounded-md transition-all cursor-pointer',
+                                  isFav
+                                    ? 'text-amber-500 fill-amber-400'
+                                    : 'text-slate-300 dark:text-slate-600 hover:text-amber-500 opacity-0 group-hover/row:opacity-100'
+                                )}
+                              >
+                                <Star size={12.5} className={isFav ? 'fill-current' : ''} />
+                              </button>
+                              <ArrowUpRight
+                                size={13}
+                                className="text-slate-300 dark:text-slate-600 group-hover/row:text-indigo-600 dark:group-hover/row:text-indigo-400 transition-colors"
+                              />
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
         ) : (
-          /* Empty State (Seragam) */
-          <div className="bg-gray-50/60 rounded-2xl p-8 border border-dashed border-gray-200 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center mx-auto shadow-xs">
-              <Star size={24} className="fill-amber-400 text-amber-500" />
-            </div>
-            <div className="max-w-md mx-auto space-y-1">
-              <h4 className="text-sm font-black text-gray-900">Belum Ada Menu Favorit</h4>
-              <p className="text-xs text-gray-500">
-                Pilih menu-menu yang paling sering Anda gunakan agar langsung tampil di barisan depan halaman utama ini.
-              </p>
-            </div>
-            <button
-              onClick={openFavoriteModal}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-200 transition-all cursor-pointer active:scale-95"
-            >
-              <Star size={14} className="fill-amber-300 text-amber-300" />
-              <span>Pilih Menu Favorit Sekarang</span>
-            </button>
+          /* VIEW 2: COMPACT FLAT DIRECTORY GRID FOR POWER USERS */
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-2xs space-y-5">
+            {Object.entries(displayedGroups).map(([groupName, items]) => {
+              const meta = getGroupMeta(groupName);
+              return (
+                <div key={`compact-${groupName}`} className="space-y-2.5">
+                  <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                    <span className={cn('w-2 h-2 rounded-full', meta.dotColor)} />
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      {groupName}
+                    </h3>
+                    <span className="text-[10.5px] font-bold text-slate-400">({items.length})</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                    {items.map((item) => {
+                      const ItemIcon = getMenuIcon(item.icon);
+                      const isFav = favoritePaths.includes(item.path);
+                      return (
+                        <Link
+                          key={`compact-item-${item.path}`}
+                          href={item.path}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 hover:bg-indigo-50/80 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-300 transition-all group/c"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ItemIcon
+                              size={15.5}
+                              className="text-indigo-600 dark:text-indigo-400 shrink-0"
+                            />
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover/c:text-indigo-700 dark:group-hover/c:text-indigo-300 truncate">
+                              {item.title}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickToggleFavorite(e, item.path)}
+                            className={cn(
+                              'p-1 rounded-md shrink-0 cursor-pointer',
+                              isFav
+                                ? 'text-amber-500 fill-amber-400'
+                                : 'text-slate-300 dark:text-slate-600 hover:text-amber-500 opacity-0 group-hover/c:opacity-100'
+                            )}
+                          >
+                            <Star size={12.5} className={isFav ? 'fill-current' : ''} />
+                          </button>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </div>
-
-      {/* QUICK SEARCH & SECTION HEADER */}
-      <div id="katalog-menu-section" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-2 scroll-mt-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-black text-gray-900 tracking-tight flex items-center gap-2">
-              <Layers size={18} className="text-indigo-600" />
-              <span>Katalog Modul & Menu Akses Anda</span>
-            </h3>
-            {activeWorkspace !== 'ALL' && (
-              <button
-                onClick={() => setActiveWorkspace('ALL')}
-                className="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-full flex items-center gap-1 cursor-pointer transition-colors"
-                title="Klik untuk tampilkan semua menu"
-              >
-                <span>Filter: {workspaceOptions.find(w => w.id === activeWorkspace)?.label}</span>
-                <span className="font-black text-indigo-500">×</span>
-              </button>
-            )}
-          </div>
-          <p className="text-xs text-gray-500 font-medium">
-            Pilih modul atau klik langsung pada salah satu fitur untuk membuka halaman kerja.
-          </p>
-        </div>
-
-        {/* Search Filter */}
-        <div className="relative w-full sm:w-72">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Cari fitur / modul cepat..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full h-10 pl-9 pr-8 bg-white hover:bg-gray-50/50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              ×
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* DYNAMIC MODULE GROUP GRID (ACCORDING TO USER ACCESS) */}
-      {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center text-gray-400 gap-3 bg-white rounded-3xl border border-gray-200 shadow-xs">
-          <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-bold text-gray-500">Memuat modul akses Anda...</span>
-        </div>
-      ) : Object.keys(displayedGroups).length === 0 ? (
-        <div className="bg-white rounded-3xl p-16 border border-gray-200/80 text-center space-y-3 shadow-xs">
-          <div className="w-16 h-16 bg-gray-100 text-gray-400 rounded-3xl flex items-center justify-center mx-auto">
-            <Search size={32} />
-          </div>
-          <h4 className="text-base font-black text-gray-800">Tidak Ada Modul Ditemukan</h4>
-          <p className="text-xs text-gray-500 max-w-md mx-auto">
-            Tidak ditemukan menu atau modul yang sesuai dengan kata kunci "{searchQuery}". Hapus kata kunci untuk melihat semua menu yang Anda miliki.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Object.entries(displayedGroups).map(([groupName, items]) => {
-            const meta = groupMeta[groupName] || {
-              icon: Layers,
-              gradient: 'from-gray-700 to-slate-800',
-              text: 'text-indigo-600',
-              bg: 'bg-indigo-50/40',
-              border: 'border-indigo-200'
-            };
-            const GroupIcon = meta.icon;
-            const primaryLink = items[0]?.path || '#';
-
-            return (
-              <div
-                key={groupName}
-                className="bg-white rounded-3xl border border-gray-200/80 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between overflow-hidden group hover:border-indigo-300/80"
-              >
-                {/* Card Top / Header */}
-                <div className="p-6 space-y-4">
-                  
-                  {/* Icon & Count Badge Row */}
-                  <div className="flex items-center justify-between">
-                    <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}>
-                      <GroupIcon size={24} />
-                    </div>
-
-                    <span className="px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 text-[10px] font-bold border border-gray-200/80 flex items-center gap-1">
-                      <CheckCircle size={11} className="text-emerald-500" />
-                      <span>{items.length} Fitur</span>
-                    </span>
-                  </div>
-
-                  {/* Group Title */}
-                  <div>
-                    <h4 className="text-base font-black text-gray-900 group-hover:text-indigo-600 transition-colors tracking-tight">
-                      {groupName}
-                    </h4>
-                    <p className="text-[11px] text-gray-500 font-medium line-clamp-1 mt-0.5">
-                      Grup administrasi dan pengelolaan data {groupName.toLowerCase()}.
-                    </p>
-                  </div>
-
-                  {/* Interactive Sub-Menu Feature Chips */}
-                  <div className="pt-2 space-y-1.5 border-t border-gray-100">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-2">Fitur Tersedia:</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {items.map(subItem => (
-                        <Link
-                          key={subItem.path}
-                          href={subItem.path}
-                          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-700 bg-gray-50 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 border border-gray-200/70 px-2.5 py-1 rounded-xl transition-all shadow-2xs group/chip max-w-full"
-                          title={subItem.title}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-                          <span className="truncate max-w-[200px]">{subItem.title}</span>
-                          <ArrowUpRight size={10} className="text-gray-400 group-hover/chip:text-indigo-600 shrink-0" />
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Card Footer: Quick Launch Button */}
-                <div className="p-4 px-6 bg-gray-50/70 border-t border-gray-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-gray-400">Modul Utama</span>
-                  <Link
-                    href={primaryLink}
-                    className="inline-flex items-center gap-1 text-xs font-black text-indigo-600 hover:text-indigo-800 transition-colors group/btn"
-                  >
-                    <span>Buka Modul</span>
-                    <ArrowRight size={13} className="group-hover/btn:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
-
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </section>
 
       {/* ========================================================== */}
-      {/* ⚙️ MODAL PENGATURAN MENU FAVORIT PERSONAL                   */}
+      {/* 5. MODAL PENGATURAN MENU FAVORIT PERSONAL (DARK-MODE READY) */}
       {/* ========================================================== */}
       {isFavModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div 
-            className="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden"
-            onClick={e => e.stopPropagation()}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => setIsFavModalOpen(false)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full max-h-[86vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header (Baku & Seragam) */}
-            <div className="p-6 border-b border-gray-100 flex items-start justify-between gap-4 bg-white">
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-700 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
-                  <Star size={20} className="fill-amber-300 text-amber-300" />
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <Star size={19} className="fill-white" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-gray-900 tracking-tight">Atur Menu Favorit Personal</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Pilih menu yang ingin disematkan ke daftar favorit khusus untuk akun <strong className="text-gray-800">{userName || 'Anda'}</strong>.
+                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                    Atur Menu Favorit Personal
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Pilih menu pintasan untuk akun <strong className="text-slate-800 dark:text-slate-200">{userName || 'Anda'}</strong>
                   </p>
                 </div>
               </div>
 
               <button
                 onClick={() => setIsFavModalOpen(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-all cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
                 title="Tutup"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {/* Search & Bulk Selection Controls (Baku & Seragam) */}
-            <div className="p-4 border-b border-gray-100 bg-gray-50/60 space-y-3">
+            {/* Search & Bulk Selection Controls */}
+            <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
               <div className="relative">
-                <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Cari menu untuk difavoritkan..."
+                  placeholder="Cari nama menu atau grup modul..."
                   value={favModalSearch}
-                  onChange={e => setFavModalSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all shadow-2xs"
+                  onChange={(e) => setFavModalSearch(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">
-                    {tempFavs.length} Menu Dipilih
+                  <span className="px-2.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold">
+                    {tempFavs.length} Dipilih
                   </span>
-                  <span className="text-xs text-gray-400">
-                    dari total {accessibleMenus.length} menu akses
+                  <span className="text-xs text-slate-400">
+                    dari {accessibleMenus.length} menu
                   </span>
                 </div>
 
@@ -1106,116 +1306,136 @@ export default function PremiumDashboard() {
                     type="button"
                     onClick={() => {
                       const filtered = accessibleMenus
-                        .filter(m => 
-                          !favModalSearch || 
-                          m.title.toLowerCase().includes(favModalSearch.toLowerCase()) || 
-                          (m.group && m.group.toLowerCase().includes(favModalSearch.toLowerCase()))
+                        .filter(
+                          (m) =>
+                            !favModalSearch ||
+                            m.title.toLowerCase().includes(favModalSearch.toLowerCase()) ||
+                            (m.group && m.group.toLowerCase().includes(favModalSearch.toLowerCase()))
                         )
-                        .map(m => m.path);
+                        .map((m) => m.path);
                       selectAllFilteredTempFavs(filtered);
                     }}
-                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                   >
-                    Pilih Semua Sesuai Pencarian
+                    Pilih Hasil Pencarian
                   </button>
 
                   <button
                     type="button"
                     onClick={clearAllTempFavs}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                    className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 px-2 py-1 rounded-lg transition-colors cursor-pointer"
                   >
-                    Kosongkan Semua
+                    Kosongkan
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Scrollable List of Menus Grouped by Category */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 custom-scrollbar max-h-[50vh]">
-              {Object.entries(
-                accessibleMenus
-                  .filter(m => 
-                    !favModalSearch || 
-                    m.title.toLowerCase().includes(favModalSearch.toLowerCase()) || 
-                    (m.group && m.group.toLowerCase().includes(favModalSearch.toLowerCase())) ||
-                    m.path.toLowerCase().includes(favModalSearch.toLowerCase())
-                  )
-                  .reduce((acc, item) => {
-                    const g = item.group || 'Lainnya';
-                    if (!acc[g]) acc[g] = [];
-                    acc[g].push(item);
-                    return acc;
-                  }, {} as Record<string, typeof menuList>)
-              ).map(([groupName, items]) => (
-                <div key={groupName} className="space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    <h4 className="text-xs font-black text-gray-700 uppercase tracking-wider">{groupName}</h4>
-                    <span className="text-[10px] text-gray-400 font-bold">({items.length})</span>
-                  </div>
+            {/* Scrollable List of Menus */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 custom-scrollbar max-h-[48vh]">
+              {Object.entries(groupedAccessible)
+                .map(([groupName, items]) => {
+                  const filtered = items.filter(
+                    (m) =>
+                      !favModalSearch ||
+                      m.title.toLowerCase().includes(favModalSearch.toLowerCase()) ||
+                      groupName.toLowerCase().includes(favModalSearch.toLowerCase()) ||
+                      m.path.toLowerCase().includes(favModalSearch.toLowerCase())
+                  );
+                  return [groupName, filtered] as const;
+                })
+                .filter(([, items]) => items.length > 0)
+                .map(([groupName, items]) => {
+                  const meta = getGroupMeta(groupName);
+                  return (
+                    <div key={groupName} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className={cn('w-2 h-2 rounded-full', meta.dotColor)} />
+                        <h4 className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          {groupName}
+                        </h4>
+                        <span className="text-[10px] text-slate-400 font-bold">({items.length})</span>
+                      </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {items.map(item => {
-                      const isSelected = tempFavs.includes(item.path);
-                      const ItemIcon = iconMap[item.icon] || LayoutDashboard;
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {items.map((item) => {
+                          const isSelected = tempFavs.includes(item.path);
+                          const ItemIcon = getMenuIcon(item.icon);
 
-                      return (
-                        <div
-                          key={item.path}
-                          onClick={() => toggleTempFav(item.path)}
-                          className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer select-none ${
-                            isSelected 
-                              ? 'bg-indigo-50/70 border-indigo-200 shadow-2xs' 
-                              : 'bg-white hover:bg-gray-50/80 border-gray-200'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 overflow-hidden">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              isSelected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-500'
-                            }`}>
-                              <ItemIcon size={16} />
+                          return (
+                            <div
+                              key={item.path}
+                              onClick={() => toggleTempFav(item.path)}
+                              className={cn(
+                                'p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2.5 cursor-pointer select-none',
+                                isSelected
+                                  ? 'bg-indigo-50/80 dark:bg-indigo-950/50 border-indigo-300 dark:border-indigo-700'
+                                  : 'bg-white dark:bg-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700'
+                              )}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div
+                                  className={cn(
+                                    'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                                    isSelected
+                                      ? 'bg-indigo-600 text-white'
+                                      : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
+                                  )}
+                                >
+                                  <ItemIcon size={15} />
+                                </div>
+                                <div className="min-w-0">
+                                  <p
+                                    className={cn(
+                                      'text-xs truncate',
+                                      isSelected
+                                        ? 'text-indigo-950 dark:text-indigo-200 font-black'
+                                        : 'text-slate-800 dark:text-slate-200 font-bold'
+                                    )}
+                                  >
+                                    {item.title}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-slate-400 truncate">
+                                    {item.path}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div
+                                className={cn(
+                                  'w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors',
+                                  isSelected
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'border border-slate-300 dark:border-slate-600 text-transparent'
+                                )}
+                              >
+                                <Check size={12.5} />
+                              </div>
                             </div>
-                            <div className="overflow-hidden">
-                              <p className={`text-xs font-bold truncate ${isSelected ? 'text-indigo-950 font-black' : 'text-gray-800'}`}>
-                                {item.title}
-                              </p>
-                              <p className="text-[10px] font-mono text-gray-400 truncate">
-                                {item.path}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected 
-                              ? 'bg-indigo-600 text-white shadow-xs' 
-                              : 'border border-gray-300 text-transparent hover:border-gray-400'
-                          }`}>
-                            <Check size={14} className={isSelected ? 'opacity-100' : 'opacity-0'} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 md:p-5 border-t border-gray-100 bg-gray-50/80 flex items-center justify-between gap-3">
+            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 flex items-center justify-between gap-3">
               <div>
                 {favSuccessMsg && (
-                  <p className="text-xs font-bold text-emerald-600 flex items-center gap-1.5 animate-in fade-in">
+                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                     <CheckCircle size={14} />
                     <span>{favSuccessMsg}</span>
                   </p>
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsFavModalOpen(false)}
-                  className="px-4 py-2.5 text-xs font-bold text-gray-600 hover:text-gray-800 hover:bg-gray-200/60 rounded-xl transition-all cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-700 rounded-xl transition-all cursor-pointer"
                 >
                   Batal
                 </button>
@@ -1224,7 +1444,7 @@ export default function PremiumDashboard() {
                   type="button"
                   onClick={handleSaveFavorites}
                   disabled={isSavingFavs}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white rounded-xl text-xs font-black shadow-md shadow-amber-200 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {isSavingFavs ? (
                     <>
@@ -1234,17 +1454,15 @@ export default function PremiumDashboard() {
                   ) : (
                     <>
                       <Check size={14} />
-                      <span>Simpan Menu Favorit</span>
+                      <span>Simpan Favorit</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }
