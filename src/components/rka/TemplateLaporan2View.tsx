@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Building2, FileSpreadsheet, Eye, EyeOff, Filter, 
   Search, ArrowUpDown, Layers, CheckCircle2, ChevronDown, ChevronRight,
@@ -23,6 +23,8 @@ import {
   Template2Sheet6Row,
   computeTemplateLaporan2Data 
 } from '@/lib/rka/templateLaporan2Data';
+import { exportTemplate2ExcelJS } from '@/lib/rka/exportTemplate2Excel';
+import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
 
 interface TemplateLaporan2ViewProps {
   dataList: any[];
@@ -34,6 +36,8 @@ interface TemplateLaporan2ViewProps {
   controlledSheet?: 'pengesahan' | 'ringkasan_biaya' | 'ringkasan_sumber' | 'rincian_biaya' | 'rincian_sumber';
   onSheetChange?: (sheet: 'pengesahan' | 'ringkasan_biaya' | 'ringkasan_sumber' | 'rincian_biaya' | 'rincian_sumber') => void;
   hideSubTabs?: boolean;
+  autoExportSignal?: number;
+  autoExportWordSignal?: number;
 }
 
 const SQL_MIGRATION_TEXT = `-- SQL MIGRATION SUPABASE: rkat_realisasi_tahunan
@@ -204,7 +208,9 @@ export default function TemplateLaporan2View({
   lampiranRkaData,
   controlledSheet,
   onSheetChange,
-  hideSubTabs
+  hideSubTabs,
+  autoExportSignal,
+  autoExportWordSignal
 }: TemplateLaporan2ViewProps) {
   // Parsing tahun N, N-1, N-2
   const tahunN = parseInt(tahunFilter) || 2026;
@@ -426,92 +432,68 @@ export default function TemplateLaporan2View({
     setTimeout(() => setCopiedSql(false), 2000);
   };
 
-  // Handle Export Excel 5 Sheet Lengkap
-  const handleExportExcelTemplate2 = () => {
+  const lastHandledExcelSignalRef = useRef(0);
+  const lastHandledWordSignalRef = useRef(0);
+  const isExportingExcelRef = useRef(false);
+  const isExportingWordRef = useRef(false);
+
+  // Handle Export Excel 9 Sheet Lengkap (Rapi & Terformat dengan ExcelJS: Sheet 1, 2, 3, 4, 5, 6, 7, 8, 10)
+  const handleExportExcelTemplate2 = async () => {
+    if (isExportingExcelRef.current) return;
+    isExportingExcelRef.current = true;
+    const toastId = toast.loading('Menyusun Excel 9 Sheet RKA Kementerian...');
     try {
-      const wb = XLSX.utils.book_new();
-
-      // 1. Sheet Pengesahan
-      const s1Rows: any[] = [
-        ['Tabel Pengesahan Evaluasi Anggaran PTN-BH'],
-        [],
-        ['No', 'Sumber Pembiayaan', `Anggaran ${tahunN1}`, `Anggaran ${tahunN}`]
-      ];
-      template2Data.sheet1.forEach(r => {
-        s1Rows.push([r.no, r.sumber, r.anggaranN1, r.anggaranN]);
+      await exportTemplate2ExcelJS({
+        template2Data,
+        tahunFilter,
+        versiFilter,
+        dataList,
+        lampiranRkaData,
       });
-      const ws1 = XLSX.utils.aoa_to_sheet(s1Rows);
-      XLSX.utils.book_append_sheet(wb, ws1, '1. Pengesahan');
-
-      // 2. Sheet 3. Ringkasan Biaya
-      const s3Rows: any[] = [
-        ['Ringkasan 8 Komponen Biaya PTN-BH'],
-        [],
-        ['No', 'Komponen Biaya', `Realisasi ${tahunN2}`, `Anggaran ${tahunN1}`, `Anggaran ${tahunN}`, `Proporsi ${tahunN} (%)`]
-      ];
-      template2Data.sheet3.forEach(r => {
-        s3Rows.push([r.no, r.komponen, r.realisasiN2, r.anggaranN1, r.anggaranN, `${r.proporsiN.toFixed(2)}%`]);
-      });
-      const ws3 = XLSX.utils.aoa_to_sheet(s3Rows);
-      XLSX.utils.book_append_sheet(wb, ws3, '3. Ringkasan Biaya');
-
-      // 3. Sheet 4. Ringkasan Sumber Pembiayaan
-      const s4Rows: any[] = [
-        ['Ringkasan Sumber Pembiayaan (APBN vs Selain APBN)'],
-        [],
-        ['No', 'Sumber Pembiayaan', `Realisasi ${tahunN2}`, `Anggaran ${tahunN1}`, `Anggaran ${tahunN}`, `Proporsi ${tahunN} (%)`]
-      ];
-      template2Data.sheet4.forEach(r => {
-        s4Rows.push([r.no, r.sumber, r.realisasiN2, r.anggaranN1, r.anggaranN, r.proporsiN ? `${r.proporsiN.toFixed(2)}%` : '']);
-      });
-      const ws4 = XLSX.utils.aoa_to_sheet(s4Rows);
-      XLSX.utils.book_append_sheet(wb, ws4, '4. Ringkasan Sumber Pembiayaan');
-
-      // 4. Sheet 6. Rincian Biaya (3 Tabel: Realisasi N-2, Anggaran N-1, Anggaran N)
-      const s6Rows: any[] = [
-        [`TABEL 1: REALISASI TAHUN ${tahunN2}`],
-        [],
-        ['No', 'Komponen Biaya', '(7734) Dukungan Manajemen', 'Alokasi BPPTNBH', 'PUAPT/PRPTNBH', 'PLN/HLN/RMP/SBSN/KPBU', 'Ditjen Dikti Lainnya', 'Unit Eselon I Lain', 'K/L Lain', 'Selain APBN', 'Total', 'Proporsi (%)']
-      ];
-      (template2Data.sheet6_N2 || []).forEach(r => {
-        s6Rows.push([r.no, r.komponen, r.dukManajemen, r.bpptnbh, r.puapt, r.plnHln, r.diktiLain, r.eselonLain, r.klLain, r.selainApbn, r.total, `${r.proporsi.toFixed(2)}%`]);
-      });
-      s6Rows.push([]);
-      s6Rows.push([`TABEL 2: ANGGARAN TAHUN ${tahunN1}`]);
-      s6Rows.push([]);
-      s6Rows.push(['No', 'Komponen Biaya', '(7734) Dukungan Manajemen', 'Alokasi BPPTNBH', 'PUAPT/PRPTNBH', 'PLN/HLN/RMP/SBSN/KPBU', 'Ditjen Dikti Lainnya', 'Unit Eselon I Lain', 'K/L Lain', 'Selain APBN', 'Total', 'Proporsi (%)']);
-      (template2Data.sheet6_N1 || []).forEach(r => {
-        s6Rows.push([r.no, r.komponen, r.dukManajemen, r.bpptnbh, r.puapt, r.plnHln, r.diktiLain, r.eselonLain, r.klLain, r.selainApbn, r.total, `${r.proporsi.toFixed(2)}%`]);
-      });
-      s6Rows.push([]);
-      s6Rows.push([`TABEL 3: ANGGARAN TAHUN ${tahunN}`]);
-      s6Rows.push([]);
-      s6Rows.push(['No', 'Komponen Biaya', '(7734) Dukungan Manajemen', 'Alokasi BPPTNBH', 'PUAPT/PRPTNBH', 'PLN/HLN/RMP/SBSN/KPBU', 'Ditjen Dikti Lainnya', 'Unit Eselon I Lain', 'K/L Lain', 'Selain APBN', 'Total', 'Proporsi (%)']);
-      (template2Data.sheet6_N || template2Data.sheet6 || []).forEach(r => {
-        s6Rows.push([r.no, r.komponen, r.dukManajemen, r.bpptnbh, r.puapt, r.plnHln, r.diktiLain, r.eselonLain, r.klLain, r.selainApbn, r.total, `${r.proporsi.toFixed(2)}%`]);
-      });
-      const ws6 = XLSX.utils.aoa_to_sheet(s6Rows);
-      XLSX.utils.book_append_sheet(wb, ws6, '6. Rincian Biaya');
-
-      // 5. Sheet 7. Rincian Sumber Pembiayaan
-      const s7Rows: any[] = [
-        ['Rincian Sumber Pembiayaan'],
-        [],
-        ['No', 'Sumber Pembiayaan', `Realisasi ${tahunN2}`, `Anggaran ${tahunN1}`, `Anggaran ${tahunN}`, `Proporsi ${tahunN} (%)`]
-      ];
-      template2Data.sheet7.forEach(r => {
-        s7Rows.push([r.no, r.sumber, r.realisasiN2, r.anggaranN1, r.anggaranN, r.proporsiN ? `${r.proporsiN.toFixed(2)}%` : '']);
-      });
-      const ws7 = XLSX.utils.aoa_to_sheet(s7Rows);
-      XLSX.utils.book_append_sheet(wb, ws7, '7. Rincian Sumber Pembiayaan');
-
-      XLSX.writeFile(wb, `Format_Pelaporan_PTNBH_Template_2_TA${tahunFilter}.xlsx`);
-      toast.success('File Excel Format Evaluasi & Pelaporan PTN-BH (Template 2) berhasil diexport!');
+      toast.success('File Excel 9 Sheet RKA Kementerian berhasil diexport!', { id: toastId });
     } catch (err: any) {
       console.error('Export Excel Template 2 error:', err);
-      toast.error('Gagal export file Excel: ' + err.message);
+      toast.error('Gagal export file Excel: ' + (err?.message || 'Terjadi kesalahan'), { id: toastId });
+    } finally {
+      isExportingExcelRef.current = false;
     }
   };
+
+  // Handle Export Word (.docx) Lengkap RKA Kementerian
+  const handleExportWordTemplate2 = async () => {
+    if (isExportingWordRef.current) return;
+    isExportingWordRef.current = true;
+    const toastId = toast.loading('Menyusun Dokumen Word RKA Kementerian...');
+    try {
+      await exportTemplate2Word({
+        template2Data,
+        tahunFilter,
+        versiFilter,
+        dataList,
+        lampiranRkaData,
+      });
+      toast.success('Dokumen Word RKA Kementerian berhasil diexport!', { id: toastId });
+    } catch (err: any) {
+      console.error('Export Word Template 2 error:', err);
+      toast.error('Gagal export file Word: ' + (err?.message || 'Terjadi kesalahan'), { id: toastId });
+    } finally {
+      isExportingWordRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (autoExportSignal && autoExportSignal > lastHandledExcelSignalRef.current) {
+      lastHandledExcelSignalRef.current = autoExportSignal;
+      handleExportExcelTemplate2();
+    }
+  }, [autoExportSignal]);
+
+  useEffect(() => {
+    if (autoExportWordSignal && autoExportWordSignal > lastHandledWordSignalRef.current) {
+      lastHandledWordSignalRef.current = autoExportWordSignal;
+      handleExportWordTemplate2();
+    }
+  }, [autoExportWordSignal]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -605,15 +587,6 @@ export default function TemplateLaporan2View({
             >
               <Edit3 size={14} className="text-indigo-600" />
               <span>Input &amp; Kelola Realisasi</span>
-            </Button>
-
-            <Button
-              type="button"
-              onClick={handleExportExcelTemplate2}
-              className="h-9 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Download size={15} />
-              <span>Export Excel 5 Sheet (Template 2)</span>
             </Button>
           </div>
         </CardHeader>

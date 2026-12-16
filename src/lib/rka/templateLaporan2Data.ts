@@ -242,36 +242,30 @@ export function computeTemplateLaporan2Data(
     },
     {
       no: '3.',
-      sumber: 'PUAPT/PRPTNBH',
-      anggaranN1: 0,
-      anggaranN: totalPuapt
-    },
-    {
-      no: '4.',
       sumber: 'PLN/HLN/RMP/SBSN/KPBU',
       anggaranN1: 48070000000,
       anggaranN: totalPlnHln
     },
     {
-      no: '5.',
-      sumber: 'Pendanaan Lainnya dari Ditjen Dikti (IKU, PKKM, dsb)',
+      no: '4.',
+      sumber: 'Pendanaan Lainnya dari Ditjen Dikti',
       anggaranN1: 56044621880,
       anggaranN: totalDiktiLain
     },
     {
-      no: '6.',
+      no: '5.',
       sumber: 'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti',
       anggaranN1: 0,
       anggaranN: totalEselonLain
     },
     {
-      no: '7.',
+      no: '6.',
       sumber: 'Pendanaan dari K/L lain',
       anggaranN1: 198939285850,
       anggaranN: totalKlLain
     },
     {
-      no: '8.',
+      no: '7.',
       sumber: 'Selain APBN',
       anggaranN1: 3254878269598,
       anggaranN: totalSelainApbn
@@ -330,22 +324,20 @@ export function computeTemplateLaporan2Data(
   const s4Items = [
     { no: 1, key: 'dukman', sumber: '(7734) Dukungan Manajemen dan Pelaksanaan tugas Teknis Lainnya Ditjen Pendidikan Tinggi', kategori: 'APBN' as const, defN2: 483000000000, defN1: 494508254000, valN: totalRM },
     { no: 2, key: 'bpptnbh', sumber: 'Alokasi BPPTNBH', kategori: 'APBN' as const, defN2: 165000000000, defN1: 172942300000, valN: totalBpptnbh },
-    { no: 3, key: 'iku', sumber: 'Bantuan Pendanaan Berbasis IKU', kategori: 'APBN' as const, defN2: 22000000000, defN1: 25000000000, valN: 0 },
-    { no: 4, key: 'puapt', sumber: 'PUAPT/PRPTNBH', kategori: 'APBN' as const, defN2: 0, defN1: 0, valN: totalPuapt },
-    { no: 5, key: 'pln_hln', sumber: 'PLN/HLN/RMP/SBSN/KPBU', kategori: 'APBN' as const, defN2: 45000000000, defN1: 48070000000, valN: totalPlnHln },
-    { no: 6, key: 'dikti_lain', sumber: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN' as const, defN2: 115000000000, defN1: 129713907730, valN: totalDiktiLain },
-    { no: 7, key: 'eselon_lain', sumber: 'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti', kategori: 'APBN' as const, defN2: 0, defN1: 0, valN: totalEselonLain },
-    { no: 8, key: 'kl_lain', sumber: 'Pendanaan dari K/L lain (termasuk Dana Abadi Pendidikan Tinggi dari LPDP)', kategori: 'APBN' as const, defN2: 72000000000, defN1: 77200000000, valN: totalKlLain },
+    { no: 3, key: 'pln_hln', sumber: 'PLN/HLN/RMP/SBSN/KPBU (Pendanaan non RM dari Ditjen Dikti)', kategori: 'APBN' as const, defN2: 45000000000, defN1: 48070000000, valN: totalPlnHln },
+    { no: 4, key: 'dikti_lain', sumber: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN' as const, defN2: 115000000000, defN1: 129713907730, valN: totalDiktiLain },
+    { no: 5, key: 'eselon_lain', sumber: 'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti (Ditjen Risbang, Ditjen Saintek, dan/atau Sekjen)', kategori: 'APBN' as const, defN2: 0, defN1: 0, valN: totalEselonLain },
+    { no: 6, key: 'kl_lain', sumber: 'Pendanaan dari K/L lain (termasuk Dana Abadi Pendidikan Tinggi dari LPDP)', kategori: 'APBN' as const, defN2: 72000000000, defN1: 77200000000, valN: totalKlLain },
 
-    { no: 9, key: 'dana_masyarakat', sumber: 'Dana Masyarakat', kategori: 'SELAIN APBN' as const, defN2: 2150000000000, defN1: 2280000000000, valN: totalSelainApbn * 0.1 },
-    { no: 10, key: 'biaya_pendidikan', sumber: 'Biaya Pendidikan (UKT, IPI, dan Pendapatan Jasa Pelayanan Pendidikan Lainnya)', kategori: 'SELAIN APBN' as const, defN2: 1620000000000, defN1: 1710000000000, valN: totalSelainApbn * 0.6 },
-    { no: 11, key: 'dana_abadi', sumber: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN' as const, defN2: 28000000000, defN1: 32000000000, valN: totalSelainApbn * 0.05 },
-    { no: 12, key: 'usaha_ptnbh', sumber: 'Usaha PTN Badan Hukum', kategori: 'SELAIN APBN' as const, defN2: 85000000000, defN1: 95000000000, valN: totalSelainApbn * 0.15 },
-    { no: 13, key: 'kerjasama', sumber: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN' as const, defN2: 380000000000, defN1: 410000000000, valN: totalSelainApbn * 0.08 },
-    { no: 14, key: 'kekayaan_ptnbh', sumber: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN' as const, defN2: 22000000000, defN1: 25000000000, valN: totalSelainApbn * 0.02 },
-    { no: 15, key: 'apbd', sumber: 'APBD', kategori: 'SELAIN APBN' as const, defN2: 0, defN1: 0, valN: 0 },
-    { no: 16, key: 'pinjaman', sumber: 'Pinjaman', kategori: 'SELAIN APBN' as const, defN2: 0, defN1: 0, valN: 0 },
-    { no: 17, key: 'saldo_kas', sumber: 'Saldo Kas', kategori: 'SELAIN APBN' as const, defN2: 120000000000, defN1: 150000000000, valN: 0 }
+    { no: 7, key: 'dana_masyarakat', sumber: 'Dana Masyarakat', kategori: 'SELAIN APBN' as const, defN2: 2150000000000, defN1: 2280000000000, valN: totalSelainApbn * 0.1 },
+    { no: 8, key: 'biaya_pendidikan', sumber: 'Biaya Pendidikan (UKT, IPI, dan Pendapatan Jasa Pelayanan Pendidikan Lainnya dari Seluruh Jalur Penerimaan)', kategori: 'SELAIN APBN' as const, defN2: 1620000000000, defN1: 1710000000000, valN: totalSelainApbn * 0.6 },
+    { no: 9, key: 'dana_abadi', sumber: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN' as const, defN2: 28000000000, defN1: 32000000000, valN: totalSelainApbn * 0.05 },
+    { no: 10, key: 'usaha_ptnbh', sumber: 'Usaha PTN Badan Hukum', kategori: 'SELAIN APBN' as const, defN2: 85000000000, defN1: 95000000000, valN: totalSelainApbn * 0.15 },
+    { no: 11, key: 'kerjasama', sumber: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN' as const, defN2: 380000000000, defN1: 410000000000, valN: totalSelainApbn * 0.08 },
+    { no: 12, key: 'kekayaan_ptnbh', sumber: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN' as const, defN2: 22000000000, defN1: 25000000000, valN: totalSelainApbn * 0.02 },
+    { no: 13, key: 'apbd', sumber: 'APBD', kategori: 'SELAIN APBN' as const, defN2: 0, defN1: 0, valN: 0 },
+    { no: 14, key: 'pinjaman', sumber: 'Pinjaman', kategori: 'SELAIN APBN' as const, defN2: 0, defN1: 0, valN: 0 },
+    { no: 15, key: 'saldo_kas', sumber: 'Saldo Kas', kategori: 'SELAIN APBN' as const, defN2: 120000000000, defN1: 150000000000, valN: 0 }
   ];
 
   const apbnRows = s4Items.filter(i => i.kategori === 'APBN');

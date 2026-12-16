@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronUp, FolderTree, BookOpen, Sparkles,
   PieChart, ArrowRight, Wand2, X, FileSpreadsheet, FileText, Check, RotateCcw,
   ChevronLeft, ChevronRight, Eye, EyeOff, Filter, Wallet, TrendingUp, TrendingDown,
-  Settings2, Plus, Minus, Trash2, ArrowUp, ArrowDown, Tag, Hash, Edit3, Landmark, DollarSign, Target, Lock
+  Settings2, Plus, Minus, Trash2, ArrowUp, ArrowDown, Tag, Hash, Edit3, Landmark, DollarSign, Target, Lock, ShieldAlert
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,7 @@ import LampiranRkaView from '@/components/rka/LampiranRkaView';
 import SarprasRkaView from '@/components/rka/SarprasRkaView';
 import TemplateLaporan2View from '@/components/rka/TemplateLaporan2View';
 import KinerjaRkaView from '@/components/rka/KinerjaRkaView';
+import KajianRisikoRkaView from '@/components/rka/KajianRisikoRkaView';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 import { computeLampiranRka, LampiranRkaResult } from '@/lib/rka/lampiranRkaTemplate';
 
@@ -1357,7 +1358,7 @@ export default function RkaLaporanPage() {
   // Tampilan Tabel Seragam (Summary vs Template 2 Sheets vs Rekap Unit / Sarpras vs Detail)
   const [activeViewTab, setActiveViewTab] = useState<
     'summary' | 'template2' | 'rekap_unit' | 'detail' |
-    't2_pengesahan' | 't2_kinerja' | 't2_ringkasan_biaya' | 't2_ringkasan_sumber' | 't2_rincian_biaya' | 't2_rincian_sumber' | 'sarpras'
+    't2_pengesahan' | 't2_kinerja' | 't2_ringkasan_biaya' | 't2_ringkasan_sumber' | 't2_rincian_biaya' | 't2_rincian_sumber' | 'sarpras' | 't2_kajian_risiko'
   >('summary');
   const [activeDetailSubtab, setActiveDetailSubtab] = useState<'belanja' | 'penerimaan'>('belanja');
   const [currentPage, setCurrentPage] = useState(1);
@@ -5905,6 +5906,33 @@ export default function RkaLaporanPage() {
     return computeLampiranRka(dataList, getRowClassification, penyesuaianBelanja);
   }, [isKemen, dataList, sertakanPenyesuaian, penyesuaianData]);
 
+  const [t2ExportSignal, setT2ExportSignal] = useState(0);
+  const [t2ExportWordSignal, setT2ExportWordSignal] = useState(0);
+
+  const ensureTemplate2Tab = () => {
+    const t2Tabs = [
+      't2_pengesahan',
+      't2_ringkasan_biaya',
+      't2_ringkasan_sumber',
+      't2_rincian_biaya',
+      't2_rincian_sumber',
+      'template2',
+    ];
+    if (!t2Tabs.includes(activeViewTab)) {
+      setActiveViewTab('t2_pengesahan');
+    }
+  };
+
+  const handleTriggerTemplate2Export = () => {
+    ensureTemplate2Tab();
+    setT2ExportSignal((prev) => prev + 1);
+  };
+
+  const handleTriggerTemplate2WordExport = () => {
+    ensureTemplate2Tab();
+    setT2ExportWordSignal((prev) => prev + 1);
+  };
+
   // Handle Export Excel Baku Lampiran RKA Kementerian
   const handleExportLampiranRka = () => {
     if (!lampiranRkaData) return;
@@ -6285,7 +6313,7 @@ export default function RkaLaporanPage() {
                     }`}
                   >
                     <DollarSign size={14} className="text-indigo-600" />
-                    <span>6. Rincian Biaya</span>
+                    <span>5. Rincian Biaya</span>
                   </button>
 
                   <button
@@ -6298,7 +6326,7 @@ export default function RkaLaporanPage() {
                     }`}
                   >
                     <Landmark size={14} className="text-indigo-600" />
-                    <span>7. Rincian Sumber Pembiayaan</span>
+                    <span>6. Rincian Sumber Pembiayaan</span>
                   </button>
 
                   <button
@@ -6311,7 +6339,20 @@ export default function RkaLaporanPage() {
                     }`}
                   >
                     <Building2 size={14} className="text-indigo-600" />
-                    <span>8. Sarana &amp; Prasarana</span>
+                    <span>7. Sarpras</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveViewTab('t2_kajian_risiko')}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                      activeViewTab === 't2_kajian_risiko'
+                        ? 'bg-white text-gray-900 shadow-xs font-black'
+                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                    }`}
+                  >
+                    <ShieldAlert size={14} className="text-indigo-600" />
+                    <span>8. Kajian Risiko</span>
                   </button>
 
                   <button
@@ -6339,6 +6380,27 @@ export default function RkaLaporanPage() {
                     <BookOpen size={14} className="text-indigo-600" />
                     <span>Tabel Rincian Data ({allDetailRows.length.toLocaleString('id-ID')})</span>
                   </button>
+
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleTriggerTemplate2Export}
+                      className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                      title="Export Excel 9 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA)"
+                    >
+                      <Download size={14} />
+                      <span>Export Excel 9 Sheet</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTriggerTemplate2WordExport}
+                      className="px-3 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                      title="Export Word (.docx) RKA Kementerian Lengkap (7 Bagian)"
+                    >
+                      <FileText size={14} />
+                      <span>Export Word</span>
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -6378,6 +6440,27 @@ export default function RkaLaporanPage() {
                     <BookOpen size={14} className="text-indigo-600" />
                     <span>Tabel Rincian Data ({allDetailRows.length.toLocaleString('id-ID')})</span>
                   </button>
+
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleTriggerTemplate2Export}
+                      className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                      title="Export Excel 9 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA)"
+                    >
+                      <Download size={14} />
+                      <span>Export Excel 9 Sheet</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTriggerTemplate2WordExport}
+                      className="px-3 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                      title="Export Word (.docx) RKA Kementerian Lengkap (7 Bagian)"
+                    >
+                      <FileText size={14} />
+                      <span>Export Word</span>
+                    </button>
+                  </div>
                 </>
               )}
             </div>
@@ -7611,6 +7694,14 @@ export default function RkaLaporanPage() {
             tahunFilter={tahunFilter}
             versiFilter={versiFilter}
           />
+        ) : activeViewTab === 't2_kajian_risiko' && isKemen ? (
+          /* ======================================================== */
+          /* TAB VIEW: 8. KAJIAN RISIKO (PERMENDIKBUD 66/2015)        */
+          /* ======================================================== */
+          <KajianRisikoRkaView
+            tahunFilter={tahunFilter}
+            versiFilter={versiFilter}
+          />
         ) : (activeViewTab === 'template2' || activeViewTab.startsWith('t2_')) && isKemen ? (
           /* ======================================================== */
           /* TAB VIEW: PELAPORAN PTN-BH KEMENTERIAN (TEMPLATE 2)      */
@@ -7623,6 +7714,8 @@ export default function RkaLaporanPage() {
             formatRp={formatRp}
             lampiranRkaData={lampiranRkaData}
             hideSubTabs={true}
+            autoExportSignal={t2ExportSignal}
+            autoExportWordSignal={t2ExportWordSignal}
             controlledSheet={
               activeViewTab === 't2_ringkasan_biaya' ? 'ringkasan_biaya' :
               activeViewTab === 't2_ringkasan_sumber' ? 'ringkasan_sumber' :

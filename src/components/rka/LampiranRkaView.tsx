@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Building2, FileSpreadsheet, Eye, EyeOff, Filter, Plus, Minus,
   ChevronDown, ChevronRight, Layers, AlertCircle, CheckCircle2,
@@ -80,8 +80,27 @@ export default function LampiranRkaView({
     return { parentMap, childrenMap, ancestorMap, levelItemsMap };
   }, [data?.items]);
 
-  // State baris yang ditutup (collapsed)
+  // State baris yang ditutup (collapsed) — default collapse sub I.A. pada group SELAIN APBN
   const [collapsedRowIds, setCollapsedRowIds] = useState<Set<string>>(new Set());
+  const hasInitializedDefaultCollapse = useRef(false);
+
+  useEffect(() => {
+    if (!hasInitializedDefaultCollapse.current && data?.items && data.items.length > 0) {
+      const defaultCollapsed = new Set<string>();
+      data.items.forEach((item) => {
+        if (
+          (item.block || '').toUpperCase() === 'SELAIN APBN' &&
+          (item.no || '').trim().toUpperCase() === 'I.A.'
+        ) {
+          defaultCollapsed.add(item.id);
+        }
+      });
+      if (defaultCollapsed.size > 0) {
+        setCollapsedRowIds(defaultCollapsed);
+      }
+      hasInitializedDefaultCollapse.current = true;
+    }
+  }, [data?.items]);
   // Active level preset: null jika kustom, 0-4 jika sedang di preset
   const [activeLevel, setActiveLevel] = useState<number | null>(null);
 

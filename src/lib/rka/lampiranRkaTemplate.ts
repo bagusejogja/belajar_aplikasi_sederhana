@@ -2602,6 +2602,48 @@ export function computeLampiranRka(
     }
   });
 
+  // 1.c. Jurnal Reklasifikasi Tercatat Khusus RKA Kementerian (Net 0, tidak mempengaruhi Proposal RKAT / DB)
+  // Koreksi "1. Gaji dan tunjangan tendik" (lrka_90) menjadi tepat 100.909.450.832,
+  // dan selisihnya (+20.353.482.288) dipindahkan ke SELAIN APBN -> III. BIAYA TENAGA KEPENDIDIKAN NON PNS (lrka_119).
+  const TARGET_GAJI_TENDIK_BPPTNBH = 100909450832;
+  const entryTendikBpptnbh = directMap.get('lrka_90');
+  const entryTendikSelainApbn = directMap.get('lrka_119');
+  if (
+    entryTendikBpptnbh &&
+    entryTendikSelainApbn &&
+    entryTendikBpptnbh.directPagu > TARGET_GAJI_TENDIK_BPPTNBH
+  ) {
+    const selisihReklas = entryTendikBpptnbh.directPagu - TARGET_GAJI_TENDIK_BPPTNBH;
+
+    entryTendikBpptnbh.directPagu -= selisihReklas;
+    entryTendikBpptnbh.directCount += 1;
+    entryTendikBpptnbh.directRows.push({
+      id: 'reklas_kemen_tendik_minus',
+      unit: 'Universitas Gadjah Mada',
+      kegiatan: 'Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      uraian_belanja: '[REKLASIFIKASI (-)] Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      anggaran: -selisihReklas,
+      sumber_dana_nama: 'BPPTNBH',
+      akun_detail: 'Reklasifikasi Khusus RKA Kementerian',
+      is_penyesuaian: true,
+      keterangan: 'Pengurang tercatat khusus RKA Kementerian agar pos 1. Gaji dan tunjangan tendik menjadi Rp 100.909.450.832',
+    });
+
+    entryTendikSelainApbn.directPagu += selisihReklas;
+    entryTendikSelainApbn.directCount += 1;
+    entryTendikSelainApbn.directRows.push({
+      id: 'reklas_kemen_tendik_plus',
+      unit: 'Universitas Gadjah Mada',
+      kegiatan: 'Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      uraian_belanja: '[REKLASIFIKASI (+)] Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      anggaran: selisihReklas,
+      sumber_dana_nama: 'Selain APBN',
+      akun_detail: 'Reklasifikasi Khusus RKA Kementerian',
+      is_penyesuaian: true,
+      keterangan: 'Penambah tercatat khusus RKA Kementerian dari selisih pos 1. Gaji dan tunjangan tendik (Net 0)',
+    });
+  }
+
   const items = Array.from(directMap.values());
 
   // Inisialisasi totalPagu awal dengan directPagu
