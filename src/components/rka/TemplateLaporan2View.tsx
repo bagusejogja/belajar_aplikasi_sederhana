@@ -29,6 +29,7 @@ import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
 interface TemplateLaporan2ViewProps {
   dataList: any[];
   penyesuaianList: any[];
+  penerimaanList?: any[];
   tahunFilter: string;
   versiFilter: string;
   formatRp: (val: number) => string;
@@ -83,22 +84,32 @@ const INITIAL_SHEET3_ITEMS = [
 const INITIAL_SHEET4_ITEMS = [
   { no: 1, key: 'dukman', label: '(7734) Dukungan Manajemen Ditjen Dikti', kategori: 'APBN', defN2: 483000000000, defN1: 494508254000 },
   { no: 2, key: 'bpptnbh', label: 'Alokasi BPPTNBH', kategori: 'APBN', defN2: 165000000000, defN1: 172942300000 },
-  { no: 3, key: 'iku', label: 'Bantuan Pendanaan Berbasis IKU', kategori: 'APBN', defN2: 22000000000, defN1: 25000000000 },
-  { no: 4, key: 'puapt', label: 'PUAPT / PRPTNBH', kategori: 'APBN', defN2: 0, defN1: 0 },
-  { no: 5, key: 'pln_hln', label: 'PLN / HLN / RMP / SBSN / KPBU', kategori: 'APBN', defN2: 45000000000, defN1: 48070000000 },
-  { no: 6, key: 'dikti_lain', label: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN', defN2: 115000000000, defN1: 129713907730 },
-  { no: 7, key: 'eselon_lain', label: 'Pendanaan Unit Eselon I Kemendikbudristek selain Ditjen Dikti', kategori: 'APBN', defN2: 0, defN1: 0 },
-  { no: 8, key: 'kl_lain', label: 'Pendanaan dari K/L Lain (termasuk LPDP)', kategori: 'APBN', defN2: 72000000000, defN1: 77200000000 },
+  { no: 3, key: 'pln_hln', label: 'PLN / HLN / RMP / SBSN / KPBU', kategori: 'APBN', defN2: 45000000000, defN1: 48070000000 },
+  { no: 4, key: 'dikti_lain', label: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN', defN2: 115000000000, defN1: 129713907730 },
+  { no: 5, key: 'eselon_lain', label: 'Pendanaan Unit Eselon I Kemendiktisaintek selain Ditjen Dikti', kategori: 'APBN', defN2: 0, defN1: 0 },
+  { no: 6, key: 'kl_lain', label: 'Pendanaan dari K/L Lain (termasuk LPDP)', kategori: 'APBN', defN2: 72000000000, defN1: 77200000000 },
 
-  { no: 9, key: 'dana_masyarakat', label: 'Dana Masyarakat', kategori: 'SELAIN APBN', defN2: 2150000000000, defN1: 2280000000000 },
-  { no: 10, key: 'biaya_pendidikan', label: 'Biaya Pendidikan (UKT, IPI)', kategori: 'SELAIN APBN', defN2: 1620000000000, defN1: 1710000000000 },
-  { no: 11, key: 'dana_abadi', label: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN', defN2: 28000000000, defN1: 32000000000 },
-  { no: 12, key: 'usaha_ptnbh', label: 'Usaha PTN Badan Hukum', kategori: 'SELAIN APBN', defN2: 85000000000, defN1: 95000000000 },
-  { no: 13, key: 'kerjasama', label: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN', defN2: 380000000000, defN1: 410000000000 },
-  { no: 14, key: 'kekayaan_ptnbh', label: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN', defN2: 22000000000, defN1: 25000000000 },
-  { no: 15, key: 'apbd', label: 'APBD', kategori: 'SELAIN APBN', defN2: 0, defN1: 0 },
-  { no: 16, key: 'pinjaman', label: 'Pinjaman', kategori: 'SELAIN APBN', defN2: 0, defN1: 0 },
-  { no: 17, key: 'saldo_kas', label: 'Saldo Kas', kategori: 'SELAIN APBN', defN2: 120000000000, defN1: 150000000000 }
+  { no: 7, key: 'dana_masyarakat', label: 'Dana Masyarakat', kategori: 'SELAIN APBN', defN2: 215000000000, defN1: 228000000000 },
+  { no: 8, key: 'biaya_pendidikan', label: 'Biaya Pendidikan (UKT, IPI, Jasa Pelayanan Pendidikan)', kategori: 'SELAIN APBN', defN2: 1620000000000, defN1: 1710000000000 },
+  { no: 9, key: 'dana_abadi', label: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN', defN2: 28000000000, defN1: 32000000000 },
+  { no: 10, key: 'usaha_ptnbh', label: 'Usaha PTN Badan Hukum', kategori: 'SELAIN APBN', defN2: 85000000000, defN1: 95000000000 },
+  { no: 11, key: 'kerjasama', label: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN', defN2: 380000000000, defN1: 410000000000 },
+  { no: 12, key: 'kekayaan_ptnbh', label: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN', defN2: 22000000000, defN1: 25000000000 },
+  { no: 13, key: 'apbd', label: 'APBD', kategori: 'SELAIN APBN', defN2: 0, defN1: 0 },
+  { no: 14, key: 'pinjaman', label: 'Pinjaman', kategori: 'SELAIN APBN', defN2: 0, defN1: 0 },
+  { no: 15, key: 'saldo_kas', label: 'Saldo Kas', kategori: 'SELAIN APBN', defN2: 120000000000, defN1: 150000000000 }
+];
+
+const INITIAL_SHEET7_SUB_ITEMS = [
+  { no: '3.a', key: 'pln_prime_step', label: 'PLN/HLN — a. Prime Step ADB', kategori: 'APBN', defN2: 45000000000, defN1: 48070000000 },
+  { no: '3.b', key: 'pln_rsa', label: 'PLN/HLN — b. PLN RSA UGM', kategori: 'APBN', defN2: 0, defN1: 0 },
+  { no: '4.a', key: 'dikti_iku', label: 'Ditjen Dikti Lainnya — a. Penghargaan Capaian IKU', kategori: 'APBN', defN2: 0, defN1: 0 },
+  { no: '4.b', key: 'dikti_penelitian', label: 'Ditjen Dikti Lainnya — b. Penelitian dan Beasiswa', kategori: 'APBN', defN2: 115000000000, defN1: 129713907730 },
+  { no: '6.a', key: 'kl_equity', label: 'K/L Lain — a. Penelitian / EQUITY', kategori: 'APBN', defN2: 72000000000, defN1: 77200000000 },
+  { no: '6.b', key: 'kl_beasiswa', label: 'K/L Lain — b. Beasiswa & Kontrak Kerjasama Pemerintah', kategori: 'APBN', defN2: 0, defN1: 0 },
+  { no: '8.a', key: 'pend_s1', label: 'Biaya Pendidikan — a. Program Sarjana (S1)', kategori: 'SELAIN APBN', defN2: 939600000000, defN1: 991800000000 },
+  { no: '8.b', key: 'pend_s2s3', label: 'Biaya Pendidikan — b. Program Pascasarjana (S2 & S3)', kategori: 'SELAIN APBN', defN2: 534600000000, defN1: 564300000000 },
+  { no: '8.c', key: 'pend_diploma', label: 'Biaya Pendidikan — c. Program Diploma & Profesi', kategori: 'SELAIN APBN', defN2: 145800000000, defN1: 153900000000 }
 ];
 
 // Sub-komponen Tabel Matriks 8 Komponen Biaya per Sumber Pembiayaan (Sheet 6)
@@ -202,6 +213,7 @@ function MatrixRincianBiayaTable({
 export default function TemplateLaporan2View({
   dataList,
   penyesuaianList,
+  penerimaanList = [],
   tahunFilter,
   versiFilter,
   formatRp,
@@ -247,8 +259,10 @@ export default function TemplateLaporan2View({
 
   // Tab di dalam Modal: 'input_editor' | 'db_info'
   const [modalTab, setModalTab] = useState<'input_editor' | 'db_info'>('input_editor');
-  // Sub-sheet di dalam editor: 'sheet3' | 'sheet4'
-  const [editorSubSheet, setEditorSubSheet] = useState<'sheet3' | 'sheet4'>('sheet3');
+  // Sub-sheet di dalam editor: 'sheet3' | 'sheet4' | 'sheet7'
+  const [editorSubSheet, setEditorSubSheet] = useState<'sheet3' | 'sheet4' | 'sheet7'>('sheet3');
+  const [showPasteBox, setShowPasteBox] = useState<boolean>(false);
+  const [pasteText, setPasteText] = useState<string>('');
 
   // State sinkronisasi database rkat_realisasi_tahunan
   const [realisasiTahunanList, setRealisasiTahunanList] = useState<any[]>([]);
@@ -259,6 +273,7 @@ export default function TemplateLaporan2View({
   // State nilai input di editor
   const [formSheet3, setFormSheet3] = useState<{ [key: string]: { n2: number; n1: number } }>({});
   const [formSheet4, setFormSheet4] = useState<{ [key: string]: { n2: number; n1: number } }>({});
+  const [formSheet7, setFormSheet7] = useState<{ [key: string]: { n2: number; n1: number } }>({});
 
   // Fetch data realisasi tahunan dari database Supabase melalui API Route
   const fetchRealisasiData = async () => {
@@ -278,12 +293,12 @@ export default function TemplateLaporan2View({
     }
   };
 
-  // Inisialisasi nilai form dari data DB (atau fallback ke default)
+  // Inisialisasi nilai form dari data DB (dinamis sesuai tahunN2 & tahunN1)
   const initFormValues = (dbData: any[]) => {
     const s3State: { [key: string]: { n2: number; n1: number } } = {};
     INITIAL_SHEET3_ITEMS.forEach(it => {
-      const rowN2 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === 2024);
-      const rowN1 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === 2025);
+      const rowN2 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
       s3State[it.key] = {
         n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
         n1: rowN1 ? Number(rowN1.nilai) : it.defN1
@@ -293,14 +308,25 @@ export default function TemplateLaporan2View({
 
     const s4State: { [key: string]: { n2: number; n1: number } } = {};
     INITIAL_SHEET4_ITEMS.forEach(it => {
-      const rowN2 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === 2024);
-      const rowN1 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === 2025);
+      const rowN2 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
       s4State[it.key] = {
         n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
         n1: rowN1 ? Number(rowN1.nilai) : it.defN1
       };
     });
     setFormSheet4(s4State);
+
+    const s7State: { [key: string]: { n2: number; n1: number } } = {};
+    INITIAL_SHEET7_SUB_ITEMS.forEach(it => {
+      const rowN2 = dbData.find(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = dbData.find(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
+      s7State[it.key] = {
+        n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
+        n1: rowN1 ? Number(rowN1.nilai) : it.defN1
+      };
+    });
+    setFormSheet7(s7State);
   };
 
   useEffect(() => {
@@ -309,30 +335,79 @@ export default function TemplateLaporan2View({
 
   // Handle perubahan input pada form editor
   const handleInputChange = (
-    sheet: 'sheet3' | 'sheet4',
+    sheet: 'sheet3' | 'sheet4' | 'sheet7',
     key: string,
     field: 'n2' | 'n1',
     val: string
   ) => {
-    // Bersihkan karakter non-digit kecuali tanda minus
     const cleanNum = Number(val.replace(/[^0-9.-]+/g, '')) || 0;
     if (sheet === 'sheet3') {
-      setFormSheet3(prev => ({
-        ...prev,
-        [key]: {
-          ...prev[key],
-          [field]: cleanNum
-        }
-      }));
+      setFormSheet3(prev => ({ ...prev, [key]: { ...prev[key], [field]: cleanNum } }));
+    } else if (sheet === 'sheet4') {
+      setFormSheet4(prev => ({ ...prev, [key]: { ...prev[key], [field]: cleanNum } }));
     } else {
-      setFormSheet4(prev => ({
-        ...prev,
-        [key]: {
-          ...prev[key],
-          [field]: cleanNum
-        }
-      }));
+      setFormSheet7(prev => ({ ...prev, [key]: { ...prev[key], [field]: cleanNum } }));
     }
+  };
+
+  // Parser angka format Indonesia / Excel (contoh: "1.234.567,89" atau "1,234,567" atau "Rp 500.000")
+  const parseExcelNum = (raw: string): number => {
+    let s = String(raw || '').replace(/rp\.?/gi, '').replace(/\s+/g, '').trim();
+    if (!s || s === '-') return 0;
+    // Jika ada titik & koma: titik pemisah ribuan, koma desimal
+    if (s.includes('.') && s.includes(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if ((s.match(/\./g) || []).length > 1) {
+      s = s.replace(/\./g, '');
+    } else if ((s.match(/,/g) || []).length > 1) {
+      s = s.replace(/,/g, '');
+    } else if (s.includes('.') && s.split('.')[1]?.length === 3) {
+      s = s.replace(/\./g, '');
+    } else if (s.includes(',')) {
+      s = s.replace(',', '.');
+    }
+    const n = Number(s.replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) ? Math.round(n) : 0;
+  };
+
+  // Terapkan hasil Paste 2 kolom dari Excel ke tab editor yang sedang aktif
+  const handleApplyExcelPaste = () => {
+    const lines = pasteText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length === 0) {
+      toast.error('Tempelkan minimal 1 baris angka dari Excel terlebih dahulu.');
+      return;
+    }
+    const items =
+      editorSubSheet === 'sheet3' ? INITIAL_SHEET3_ITEMS :
+      editorSubSheet === 'sheet4' ? INITIAL_SHEET4_ITEMS :
+      INITIAL_SHEET7_SUB_ITEMS;
+
+    let applied = 0;
+    const updates: { [key: string]: { n2: number; n1: number } } = {};
+    lines.forEach((line, idx) => {
+      if (idx >= items.length) return;
+      const cols = line.split('\t').map(c => c.trim());
+      const item = items[idx];
+      if (cols.length >= 2) {
+        updates[item.key] = { n2: parseExcelNum(cols[0]), n1: parseExcelNum(cols[1]) };
+        applied++;
+      } else if (cols.length === 1) {
+        const prev =
+          editorSubSheet === 'sheet3' ? formSheet3[item.key] :
+          editorSubSheet === 'sheet4' ? formSheet4[item.key] :
+          formSheet7[item.key];
+        updates[item.key] = { n2: parseExcelNum(cols[0]), n1: prev?.n1 ?? item.defN1 };
+        applied++;
+      }
+    });
+
+    if (editorSubSheet === 'sheet3') setFormSheet3(prev => ({ ...prev, ...updates }));
+    else if (editorSubSheet === 'sheet4') setFormSheet4(prev => ({ ...prev, ...updates }));
+    else setFormSheet7(prev => ({ ...prev, ...updates }));
+
+    toast.success(`${applied} baris berhasil ditempel dari Excel! Klik "Simpan ke Supabase" untuk menyimpan permanen.`);
+    setPasteText('');
+    setShowPasteBox(false);
   };
 
   // Simpan data input form ke database Supabase via POST /api/rka/realisasi-tahunan
@@ -399,6 +474,35 @@ export default function TemplateLaporan2View({
         });
       });
 
+      // Susun rows Sheet 7 (Sub-Rincian Tab 6)
+      INITIAL_SHEET7_SUB_ITEMS.forEach(it => {
+        const valObj = formSheet7[it.key] || { n2: it.defN2, n1: it.defN1 };
+        rowsToSave.push({
+          tahun: tahunN2,
+          jenis: 'realisasi',
+          kategori: 'rincian_sumber_pembiayaan',
+          sheet_no: '7',
+          kode_pos: it.key,
+          nama_pos: it.label,
+          sub_pos: '',
+          sumber_dana: it.kategori,
+          nilai: valObj.n2,
+          keterangan: `Realisasi TA ${tahunN2} - ${it.label}`
+        });
+        rowsToSave.push({
+          tahun: tahunN1,
+          jenis: 'anggaran',
+          kategori: 'rincian_sumber_pembiayaan',
+          sheet_no: '7',
+          kode_pos: it.key,
+          nama_pos: it.label,
+          sub_pos: '',
+          sumber_dana: it.kategori,
+          nilai: valObj.n1,
+          keterangan: `Anggaran TA ${tahunN1} - ${it.label}`
+        });
+      });
+
       const res = await fetch('/api/rka/realisasi-tahunan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -420,10 +524,10 @@ export default function TemplateLaporan2View({
     }
   };
 
-  // Komputasi data untuk seluruh 5 sheet dengan memasukkan realisasiTahunanList dari database & data Tab 10 Lampiran RKA
+  // Komputasi data untuk seluruh 5 sheet dengan memasukkan realisasiTahunanList, data Tab 10 Lampiran RKA, tahunN, dan penerimaanList
   const template2Data: TemplateLaporan2Data = useMemo(() => {
-    return computeTemplateLaporan2Data(dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData);
-  }, [dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData]);
+    return computeTemplateLaporan2Data(dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList);
+  }, [dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList]);
 
   const handleCopySql = () => {
     navigator.clipboard.writeText(SQL_MIGRATION_TEXT);
@@ -592,6 +696,41 @@ export default function TemplateLaporan2View({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-5 space-y-4">
+          {/* BANNER SUMBER DATA & CEK KLOP OTOMATIS */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl border bg-slate-50/80 border-slate-200/80 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200 text-[10px] font-bold gap-1">
+                <Layers size={11} />
+                <span>Belanja {tahunFilter}: {template2Data.totals.sumberDataMode === 'lampiran_rka' ? 'Sinkron 100% dari Tab 10 (Lampiran RKA)' : 'Fallback DataList'}</span>
+              </Badge>
+              <Badge variant="outline" className={`text-[10px] font-bold gap-1 ${
+                template2Data.totals.sumberSelainApbnMode === 'penerimaan_db'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+              }`}>
+                <Database size={11} />
+                <span>Selain APBN {tahunFilter}: {template2Data.totals.sumberSelainApbnMode === 'penerimaan_db' ? 'Data Aktual rkat_penerimaan' : 'Estimasi Proporsi (rkat_penerimaan non-APBN kosong)'}</span>
+              </Badge>
+              <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-300 text-[10px] font-bold gap-1">
+                <Info size={11} />
+                <span>Historis {tahunN2}/{tahunN1}: DB rkat_realisasi_tahunan</span>
+              </Badge>
+            </div>
+            {Math.abs(template2Data.totals.selisihBalance) < 1 ? (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/80 text-emerald-800 border border-emerald-300 font-bold text-[11px]">
+                <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                <span>Klop 100% (Total Sumber = Total Belanja)</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/80 text-amber-900 border border-amber-300 font-bold text-[11px]">
+                <AlertCircle size={13} className="text-amber-600 shrink-0" />
+                <span>
+                  Selisih Sumber vs Belanja: {template2Data.totals.selisihBalance > 0 ? '+' : ''}Rp {formatRp(template2Data.totals.selisihBalance)}
+                </span>
+              </div>
+            )}
+          </div>
+
           {/* SHEET TAB BUTTONS (Hanya jika tidak dikontrol oleh navigasi atas atau jika hideSubTabs bernilai false) */}
           {showSubTabs && (
             <div className="flex flex-wrap items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 text-xs font-bold overflow-x-auto">
@@ -1055,7 +1194,7 @@ export default function TemplateLaporan2View({
           {modalTab === 'input_editor' && (
             <div className="space-y-4 pt-1">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl text-xs font-bold">
+                <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl text-xs font-bold flex-wrap">
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('sheet3')}
@@ -1063,7 +1202,7 @@ export default function TemplateLaporan2View({
                       editorSubSheet === 'sheet3' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
                     }`}
                   >
-                    Sheet 3: 8 Komponen Biaya
+                    Tab 3 &amp; 5: 8 Komponen Biaya
                   </button>
                   <button
                     type="button"
@@ -1072,11 +1211,32 @@ export default function TemplateLaporan2View({
                       editorSubSheet === 'sheet4' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
                     }`}
                   >
-                    Sheet 4: Sumber Pembiayaan
+                    Tab 1, 4 &amp; 6: Sumber Pembiayaan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorSubSheet('sheet7')}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      editorSubSheet === 'sheet7' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
+                    }`}
+                  >
+                    Tab 6: Sub-Rincian
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPasteBox(prev => !prev)}
+                    className={`h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer ${
+                      showPasteBox ? 'bg-indigo-50 text-indigo-700 border-indigo-300' : 'text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                    }`}
+                  >
+                    <FileSpreadsheet size={12} />
+                    <span>Paste dari Excel</span>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
@@ -1099,6 +1259,41 @@ export default function TemplateLaporan2View({
                   </Button>
                 </div>
               </div>
+
+              {/* PANEL PASTE DARI EXCEL */}
+              {showPasteBox && (
+                <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-indigo-900">
+                      Tempel 2 kolom dari Excel (Kolom 1: Realisasi {tahunN2}, Kolom 2: Anggaran {tahunN1}) sesuai urutan baris tabel di bawah:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowPasteBox(false)}
+                      className="text-xs text-indigo-500 hover:text-indigo-800 font-bold cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder={`Contoh paste 2 kolom dari Excel:\n483.000.000.000\t494.508.254.000\n165.000.000.000\t172.942.300.000`}
+                    className="w-full p-2.5 text-xs font-mono rounded-lg border border-indigo-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleApplyExcelPaste}
+                      className="h-7.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Terapkan ke Form
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {/* TABEL INPUT SHEET 3 */}
               {editorSubSheet === 'sheet3' && (
@@ -1198,6 +1393,65 @@ export default function TemplateLaporan2View({
                                 type="number"
                                 value={curVal.n1}
                                 onChange={(e) => handleInputChange('sheet4', item.key, 'n1', e.target.value)}
+                                className="h-8 text-right font-mono font-bold text-xs"
+                              />
+                              <div className="text-[10px] text-gray-500 font-mono text-right mt-0.5">
+                                Rp {formatRp(curVal.n1)}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {/* TABEL INPUT SHEET 7 (SUB-RINCIAN TAB 6) */}
+              {editorSubSheet === 'sheet7' && (
+                <div className="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
+                  <div className="bg-slate-800 text-white px-3 py-2 text-xs font-bold flex items-center justify-between">
+                    <span>EDIT REALISASI &amp; ANGGARAN: SUB-RINCIAN SUMBER PEMBIAYAAN (TAB 6)</span>
+                    <span className="text-[11px] text-slate-300 font-mono">Sub-Pos APBN &amp; Biaya Pendidikan</span>
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-100 text-[11px] font-black text-slate-800">
+                        <TableHead className="w-12 text-center">Kode</TableHead>
+                        <TableHead className="w-64">Sub-Pos Rincian</TableHead>
+                        <TableHead className="w-24 text-center">Kategori</TableHead>
+                        <TableHead className="w-52 text-right">Realisasi {tahunN2} (Rp)</TableHead>
+                        <TableHead className="w-52 text-right">Anggaran {tahunN1} (Rp)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="text-xs divide-y divide-gray-100">
+                      {INITIAL_SHEET7_SUB_ITEMS.map((item) => {
+                        const curVal = formSheet7[item.key] || { n2: item.defN2, n1: item.defN1 };
+                        return (
+                          <TableRow key={item.key} className="hover:bg-gray-50/60">
+                            <TableCell className="text-center font-bold text-gray-500">{item.no}</TableCell>
+                            <TableCell className="font-semibold text-gray-900">{item.label}</TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant="outline" className={`text-[9px] font-bold ${item.kategori === 'APBN' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                                {item.kategori}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Input
+                                type="number"
+                                value={curVal.n2}
+                                onChange={(e) => handleInputChange('sheet7', item.key, 'n2', e.target.value)}
+                                className="h-8 text-right font-mono font-bold text-xs"
+                              />
+                              <div className="text-[10px] text-gray-500 font-mono text-right mt-0.5">
+                                Rp {formatRp(curVal.n2)}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Input
+                                type="number"
+                                value={curVal.n1}
+                                onChange={(e) => handleInputChange('sheet7', item.key, 'n1', e.target.value)}
                                 className="h-8 text-right font-mono font-bold text-xs"
                               />
                               <div className="text-[10px] text-gray-500 font-mono text-right mt-0.5">

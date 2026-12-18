@@ -84,85 +84,168 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, data: data || [], hasDbIdColumn, hasVersiColumn, currentVersi: versiParam });
     }
 
-    // 2. Fetch seluruh baris data menggunakan batch range pagination yang stabil dan anti-timeout
-    let countQuery = supabaseAdmin.from('rkat_pengeluaran').select('*', { count: 'exact', head: true });
-    if (tahun && tahun !== 'ALL') {
-      countQuery = countQuery.eq('tahun_anggaran', parseInt(tahun));
-    }
-    if (unit && unit !== 'ALL' && unit !== '*') {
-      countQuery = countQuery.ilike('unit', `%${unit}%`);
-    }
-    countQuery = applyVersiFilter(countQuery);
-    if (onlyClassified === 'true') {
+    // 2. Fetch seluruh baris data dengan Composite-Index Keyset Pagination (Parallel Partition) + Fallback anti statement-timeout
+    const applyBaseFilters = (q: any) => {
+      if (tahun && tahun !== 'ALL') {
+        q = q.eq('tahun_anggaran', parseInt(tahun));
+      }
+      if (unit && unit !== 'ALL' && unit !== '*') {
+        q = q.ilike('unit', `%${unit}%`);
+      }
+      q = applyVersiFilter(q);
+      return q;
+    };
+
+    // Filter onlyClassified dilakukan di memory Node.js agar query DB 100% murni memakai composite index (versi_anggaran, tahun_anggaran, id)
+    const filterOnlyClassifiedInMemory = (rows: any[]) => {
+      if (onlyClassified !== 'true') return rows;
       const tfLower = (targetFormat || '').toLowerCase().trim();
       if (targetFormat === 'laporan_kementerian' || tfLower === 'rka kementrian' || tfLower.includes('kementr') || tfLower.includes('kementer')) {
-        countQuery = countQuery.not('laporan_kementerian', 'is', null).neq('laporan_kementerian', '');
+        return rows.filter(r => r.laporan_kementerian !== null && r.laporan_kementerian !== undefined && String(r.laporan_kementerian).trim() !== '');
       } else if (targetFormat === 'laporan_webometrics' || tfLower.includes('webo')) {
-        countQuery = countQuery.not('laporan_webometrics', 'is', null).neq('laporan_webometrics', '');
+        return rows.filter(r => r.laporan_webometrics !== null && r.laporan_webometrics !== undefined && String(r.laporan_webometrics).trim() !== '');
       } else if (targetFormat && targetFormat !== 'ALL') {
-        countQuery = countQuery.not('identifikasi_lain', 'is', null).neq('identifikasi_lain', '');
-      } else {
-        countQuery = countQuery.or('not.laporan_kementerian.is.null,not.laporan_webometrics.is.null,not.identifikasi_lain.is.null');
+        return rows.filter(r => r.identifikasi_lain !== null && r.identifikasi_lain !== undefined && String(r.identifikasi_lain).trim() !== '');
       }
-    }
+      return rows.filter(r =>
+        (r.laporan_kementerian !== null && r.laporan_kementerian !== undefined) ||
+        (r.laporan_webometrics !== null && r.laporan_webometrics !== undefined) ||
+        (r.identifikasi_lain !== null && r.identifikasi_lain !== undefined)
+      );
+    };
 
-    const { count: totalRowCount, error: countErr } = await countQuery;
-    if (countErr) throw countErr;
+    const useCompositeOrder = Boolean(
+      hasVersiColumn && versiParam && versiParam !== 'ALL' && versiParam !== 'v1' && tahun && tahun !== 'ALL'
+    );
 
-    const totalCount = totalRowCount || 0;
-    const pageSize = 1000;
-    const totalPages = Math.ceil(totalCount / pageSize);
-    let allData: any[] = [];
+    const applyIndexOrder = (q: any, ascending = true) => {
+      if (useCompositeOrder) {
+        return q
+          .order('versi_anggaran', { ascending })
+          .order('tahun_anggaran', { ascending })
+          .order('id', { ascending });
+      }
+      return q.order('id', { ascending });
+    };
 
-    const concurrency = 3;
-    for (let i = 0; i < totalPages; i += concurrency) {
-      const pagePromises = [];
-      for (let c = 0; c < concurrency && (i + c) < totalPages; c++) {
-        const pageIdx = i + c;
-        pagePromises.push((async () => {
-          let retries = 3;
-          while (retries >= 0) {
-            try {
-              let q = supabaseAdmin.from('rkat_pengeluaran').select(selectFields);
-              if (tahun && tahun !== 'ALL') {
-                q = q.eq('tahun_anggaran', parseInt(tahun));
-              }
-              if (unit && unit !== 'ALL' && unit !== '*') {
-                q = q.ilike('unit', `%${unit}%`);
-              }
-              q = applyVersiFilter(q);
-              if (onlyClassified === 'true') {
-                const tfLower = (targetFormat || '').toLowerCase().trim();
-                if (targetFormat === 'laporan_kementerian' || tfLower === 'rka kementrian' || tfLower.includes('kementr') || tfLower.includes('kementer')) {
-                  q = q.not('laporan_kementerian', 'is', null).neq('laporan_kementerian', '');
-                } else if (targetFormat === 'laporan_webometrics' || tfLower.includes('webo')) {
-                  q = q.not('laporan_webometrics', 'is', null).neq('laporan_webometrics', '');
-                } else if (targetFormat && targetFormat !== 'ALL') {
-                  q = q.not('identifikasi_lain', 'is', null).neq('identifikasi_lain', '');
-                } else {
-                  q = q.or('not.laporan_kementerian.is.null,not.laporan_webometrics.is.null,not.identifikasi_lain.is.null');
-                }
-              }
-              const res = await q.range(pageIdx * pageSize, pageIdx * pageSize + pageSize - 1);
-              if (res.error) throw res.error;
-              return res.data || [];
-            } catch (err: any) {
-              if (retries === 0) {
-                console.error(`Gagal fetch page ${pageIdx} rkat_pengeluaran setelah 4x percobaan:`, err?.message || err);
-                return [];
-              }
-              retries--;
-              await new Promise(r => setTimeout(r, (3 - retries) * 600));
-            }
+    const fetchKeysetRange = async (startExclusive: number, endInclusive: number | null) => {
+      let localPageSize = 1000;
+      let curLastId = startExclusive;
+      const collected: any[] = [];
+
+      for (let pageIdx = 0; pageIdx < 400; pageIdx++) {
+        let rows: any[] | null = null;
+        let lastErr: any = null;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          let q = applyBaseFilters(
+            supabaseAdmin
+              .from('rkat_pengeluaran')
+              .select(selectFields)
+              .gt('id', curLastId)
+          );
+          if (endInclusive !== null) {
+            q = q.lte('id', endInclusive);
           }
-          return [];
-        })());
+          q = applyIndexOrder(q, true).limit(localPageSize);
+
+          const res = await q;
+          if (!res.error) {
+            rows = res.data || [];
+            lastErr = null;
+            break;
+          }
+
+          lastErr = res.error;
+          const msg = String(res.error.message || '').toLowerCase();
+          const isTimeout = msg.includes('timeout') || res.error.code === '57014';
+          if (!isTimeout) break;
+
+          if (localPageSize > 250) {
+            localPageSize = Math.max(250, Math.floor(localPageSize / 2));
+          }
+          await new Promise(r => setTimeout(r, 350 * (attempt + 1)));
+        }
+
+        if (lastErr) throw lastErr;
+        if (!rows || rows.length === 0) break;
+        collected.push(...rows);
+        curLastId = rows[rows.length - 1].id;
+        if (rows.length < localPageSize) break;
       }
-      const chunkResults = await Promise.all(pagePromises);
-      chunkResults.forEach(rows => allData.push(...rows));
+      return collected;
+    };
+
+    let allData: any[] = [];
+    let useOffsetFallback = false;
+
+    try {
+      // Jika composite index aktif & tanpa filter unit, pecah menjadi 4 partisi paralel berdasarkan [minId..maxId]
+      if (useCompositeOrder && (!unit || unit === 'ALL' || unit === '*')) {
+        const [minRes, maxRes] = await Promise.all([
+          applyIndexOrder(applyBaseFilters(supabaseAdmin.from('rkat_pengeluaran').select('id')), true).limit(1),
+          applyIndexOrder(applyBaseFilters(supabaseAdmin.from('rkat_pengeluaran').select('id')), false).limit(1),
+        ]);
+
+        if (!minRes.error && !maxRes.error && minRes.data?.length && maxRes.data?.length) {
+          const minId = Number(minRes.data[0].id);
+          const maxId = Number(maxRes.data[0].id);
+          const span = maxId - minId + 1;
+          const partitions = span > 4000 ? 4 : 1;
+          const step = Math.ceil(span / partitions);
+
+          const tasks: Promise<any[]>[] = [];
+          for (let p = 0; p < partitions; p++) {
+            const pStartExclusive = p === 0 ? minId - 1 : minId + p * step - 1;
+            const pEndInclusive = p === partitions - 1 ? maxId : minId + (p + 1) * step - 1;
+            tasks.push(fetchKeysetRange(pStartExclusive, pEndInclusive));
+          }
+          const parts = await Promise.all(tasks);
+          allData = parts.flat();
+        } else {
+          allData = await fetchKeysetRange(0, null);
+        }
+      } else {
+        allData = await fetchKeysetRange(0, null);
+      }
+    } catch (keysetErr: any) {
+      const msg = String(keysetErr?.message || '').toLowerCase();
+      if (msg.includes('timeout') || keysetErr?.code === '57014') {
+        useOffsetFallback = true;
+        allData = [];
+      } else {
+        throw keysetErr;
+      }
     }
 
-    return NextResponse.json({ success: true, data: allData, hasDbIdColumn, hasVersiColumn, currentVersi: versiParam });
+    // Fallback tanpa ORDER BY jika statement timeout
+    if (useOffsetFallback) {
+      const fallbackPageSize = 500;
+      for (let pageIdx = 0; pageIdx < 200; pageIdx++) {
+        const from = pageIdx * fallbackPageSize;
+        const to = from + fallbackPageSize - 1;
+        let rows: any[] = [];
+        let retries = 2;
+        while (retries >= 0) {
+          const res = await applyBaseFilters(
+            supabaseAdmin.from('rkat_pengeluaran').select(selectFields)
+          ).range(from, to);
+          if (!res.error) {
+            rows = res.data || [];
+            break;
+          }
+          if (retries === 0) throw res.error;
+          retries--;
+          await new Promise(r => setTimeout(r, 400));
+        }
+        if (rows.length === 0) break;
+        allData.push(...rows);
+        if (rows.length < fallbackPageSize) break;
+      }
+    }
+
+    const finalData = filterOnlyClassifiedInMemory(allData);
+    return NextResponse.json({ success: true, data: finalData, hasDbIdColumn, hasVersiColumn, currentVersi: versiParam });
   } catch (error: any) {
     console.error('Error fetching rkat_pengeluaran:', error);
     const errMsg = error?.message || error?.error_description || (typeof error === 'object' ? JSON.stringify(error) : String(error));

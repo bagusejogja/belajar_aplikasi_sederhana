@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from '@/lib/supabase';
 import { 
   S3Client, 
   PutObjectCommand, 
@@ -13,9 +13,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // allow up to 5 mins for large DB backups
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder';
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const supabase = supabaseAdmin;
 
 const r2 = new S3Client({
   region: 'auto',
@@ -54,6 +52,7 @@ const BASELINE_TABLES = [
   'app_arsip_kegiatan',
   'app_timeline',
   'app_activity_logs',
+  'user_activity_logs',
   'tambah_pagu',
   'surat_revisi',
   'form_submissions',
@@ -74,16 +73,18 @@ const BASELINE_TABLES = [
   'jenis_penerimaan',
   'receipts',
   'kode_sistem_masjid',
+  'rekening_koran_masjid',
   'integrasi_bank_transfer',
   'budgets',
   'rules',
-  'rka_versi',
-  'rka_pagu',
-  'rka_pengeluaran',
-  'rka_penerimaan',
-  'rka_penyesuaian',
-  'rka_realisasi_tahunan',
+  // RKA & RKAT (lengkap nama aktual tabel di Supabase)
+  'rka_versi_anggaran',
   'rka_rules',
+  'rkat_pengeluaran',
+  'rkat_penerimaan',
+  'rkat_penyesuaian',
+  'rkat_realisasi_tahunan',
+  'rkat_laporan_snapshot',
   // IKU & Pemetaan
   'pemetaan_iku',
   'ref_iku_master',
@@ -96,11 +97,11 @@ const BASELINE_TABLES = [
   'catatan_penelitian',
   'catatan_penelitian_nota',
   // Dokumen & Tugas
-  'documents',
+  'app_documents',
+  'app_document_categories',
   'app_tasks',
   'app_user_favorites',
   // Snapshot & Analisis
-  'rkat_laporan_snapshots',
   'app_komparasi_versi',
   'app_review_anggaran',
   'rka_kegiatan_db'
@@ -169,6 +170,53 @@ function formatSqlValue(val: any): string {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
+// Helper fetch seluruh baris tabel memakai Keyset Pagination (gt id) untuk tabel besar + fallback range()
+async function fetchAllTableRows(table: string): Promise<any[]> {
+  const limit = 1000;
+  // Coba Keyset Pagination lewat kolom id dulu (anti-timeout untuk tabel puluhan ribu baris seperti rkat_pengeluaran)
+  const firstKeyset = await supabase
+    .from(table)
+    .select('*')
+    .order('id', { ascending: true })
+    .limit(limit);
+
+  if (!firstKeyset.error) {
+    const firstRows = firstKeyset.data || [];
+    if (firstRows.length < limit) return firstRows;
+    const allData: any[] = [...firstRows];
+    let lastId = firstRows[firstRows.length - 1]?.id;
+
+    // Pastikan kolom id bertipe terurut (number/string)
+    if (lastId !== undefined && lastId !== null) {
+      for (let page = 0; page < 500; page++) {
+        const res = await supabase
+          .from(table)
+          .select('*')
+          .gt('id', lastId)
+          .order('id', { ascending: true })
+          .limit(limit);
+        if (res.error || !res.data || res.data.length === 0) break;
+        allData.push(...res.data);
+        if (res.data.length < limit) break;
+        lastId = res.data[res.data.length - 1]?.id;
+      }
+      return allData;
+    }
+  }
+
+  // Fallback range() untuk tabel yang tidak memiliki kolom 'id'
+  let allData: any[] = [];
+  let start = 0;
+  for (let page = 0; page < 500; page++) {
+    const { data, error } = await supabase.from(table).select('*').range(start, start + limit - 1);
+    if (error || !data || data.length === 0) break;
+    allData = allData.concat(data);
+    if (data.length < limit) break;
+    start += limit;
+  }
+  return allData;
+}
+
 // Generate the complete SQL or JSON dump
 async function generateBackupContent(format: 'sql' | 'json' = 'sql') {
   const timestamp = new Date().toISOString();
@@ -180,21 +228,7 @@ async function generateBackupContent(format: 'sql' | 'json' = 'sql') {
     let totalExportedRows = 0;
 
     for (const table of targetTables) {
-      let allData: any[] = [];
-      let start = 0;
-      const limit = 1000;
-      let hasMore = true;
-
-      while (hasMore) {
-        const { data, error } = await supabase.from(table).select('*').range(start, start + limit - 1);
-        if (error || !data || data.length === 0) {
-          hasMore = false;
-        } else {
-          allData = allData.concat(data);
-          if (data.length < limit) hasMore = false;
-          else start += limit;
-        }
-      }
+      const allData = await fetchAllTableRows(table);
       backupData[table] = allData;
       totalExportedRows += allData.length;
     }
@@ -252,21 +286,7 @@ async function generateBackupContent(format: 'sql' | 'json' = 'sql') {
   let populatedTablesCount = 0;
 
   for (const table of targetTables) {
-    let allData: any[] = [];
-    let start = 0;
-    const limit = 1000;
-    let hasMore = true;
-
-    while (hasMore) {
-      const { data, error } = await supabase.from(table).select('*').range(start, start + limit - 1);
-      if (error || !data || data.length === 0) {
-        hasMore = false;
-      } else {
-        allData = allData.concat(data);
-        if (data.length < limit) hasMore = false;
-        else start += limit;
-      }
-    }
+    const allData = await fetchAllTableRows(table);
 
     if (allData.length === 0) continue;
 

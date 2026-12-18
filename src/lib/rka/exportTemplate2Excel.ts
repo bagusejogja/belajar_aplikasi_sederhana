@@ -568,12 +568,20 @@ export async function exportTemplate2ExcelJS({
   lampiranItems.forEach((it: any) => {
     const hasCount = (Number(it.totalCount) || 0) > 0;
     const jumlah = Number(it.totalPagu) || 0;
+    const volNum =
+      hasCount && it.volume !== null && it.volume !== undefined && it.volume !== ''
+        ? Number(it.volume) || 0
+        : 0;
+    const hargaSatuan =
+      hasCount && jumlah > 0 && volNum > 0
+        ? Math.round(jumlah / volNum)
+        : '';
     const row = ws10.addRow([
       it.no || '',
       it.uraian || '',
-      hasCount && it.volume !== null && it.volume !== undefined && it.volume !== '' ? Number(it.volume) || it.volume : '',
+      volNum > 0 ? volNum : '',
       hasCount ? it.satuan || '' : '',
-      hasCount && it.tarif !== null && it.tarif !== undefined && it.tarif !== '' ? Number(it.tarif) || it.tarif : '',
+      hargaSatuan,
       jumlah,
     ]);
     styleDataRow(row, rowCounter10++, [3, 5, 6], [], it.uraian, it.no, w10);

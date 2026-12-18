@@ -458,37 +458,68 @@ export default function LampiranRkaView({
                   // Styling Level 0: Blok Utama
                   if (item.isBlock || item.level === 0) {
                     return (
-                      <TableRow 
-                        key={item.id}
-                        onClick={() => toggleCollapse(item.id)}
-                        className="bg-slate-800 hover:bg-slate-850 text-white font-black cursor-pointer transition-colors border-y border-slate-700 select-none"
-                      >
-                        <TableCell className="text-center font-mono text-xs py-2.5">
-                          <button
-                            type="button"
-                            onClick={(e) => toggleCollapse(item.id, e)}
-                            className="w-5 h-5 rounded flex items-center justify-center bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold mx-auto transition-all cursor-pointer"
-                            title={isRowCollapsed ? 'Buka blok' : 'Tutup blok'}
-                          >
-                            {isRowCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-white text-xs uppercase font-black tracking-wide">
-                          <div className="flex items-center gap-2">
-                            <span>{item.uraian}</span>
-                            <Badge className="bg-slate-700 text-slate-200 border-none text-[9px] font-mono">
-                              {item.totalCount} baris
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-center text-slate-300 text-xs">-</TableCell>
-                        <TableCell className="text-center text-slate-300 text-xs">-</TableCell>
-                        <TableCell className="text-right text-slate-300 text-xs">-</TableCell>
-                        <TableCell className="text-right pr-4 font-mono font-black text-sm text-emerald-400">
-                          {item.totalPagu > 0 ? `Rp ${formatRp(item.totalPagu)}` : 'Rp 0'}
-                        </TableCell>
-                        <TableCell className="text-center text-slate-400 text-xs">-</TableCell>
-                      </TableRow>
+                      <React.Fragment key={item.id}>
+                        <TableRow 
+                          onClick={() => toggleCollapse(item.id)}
+                          className="bg-slate-800 hover:bg-slate-850 text-white font-black cursor-pointer transition-colors border-y border-slate-700 select-none"
+                        >
+                          <TableCell className="text-center font-mono text-xs py-2.5">
+                            <button
+                              type="button"
+                              onClick={(e) => toggleCollapse(item.id, e)}
+                              className="w-5 h-5 rounded flex items-center justify-center bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold mx-auto transition-all cursor-pointer"
+                              title={isRowCollapsed ? 'Buka blok' : 'Tutup blok'}
+                            >
+                              {isRowCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-white text-xs uppercase font-black tracking-wide">
+                            <div className="flex items-center gap-2">
+                              <span>{item.uraian}</span>
+                              <Badge className="bg-slate-700 text-slate-200 border-none text-[9px] font-mono">
+                                {item.totalCount} baris
+                              </Badge>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-center text-slate-300 text-xs">-</TableCell>
+                          <TableCell className="text-center text-slate-300 text-xs">-</TableCell>
+                          <TableCell className="text-right text-slate-300 text-xs">-</TableCell>
+                          <TableCell className="text-right pr-4 font-mono font-black text-sm text-emerald-400">
+                            {item.totalPagu > 0 ? `Rp ${formatRp(item.totalPagu)}` : 'Rp 0'}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {item.totalCount > 0 ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleRowDetail(item.id);
+                                }}
+                                className={`h-7 px-2 rounded-lg text-[10px] font-bold gap-1 cursor-pointer transition-all ${
+                                  isRowOpen
+                                    ? 'bg-emerald-500 text-white border-emerald-400 hover:bg-emerald-600'
+                                    : 'bg-slate-700/80 border-slate-500 text-slate-100 hover:bg-slate-600'
+                                }`}
+                                title="Lihat seluruh rincian transaksi pada blok ini"
+                              >
+                                {isRowOpen ? <EyeOff size={11} /> : <Eye size={11} />}
+                                <span>{item.totalCount}</span>
+                              </Button>
+                            ) : (
+                              <span className="text-slate-400 text-xs">-</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                        {isRowOpen && item.allRows.length > 0 && (
+                          <TableRow className="bg-indigo-50/30 border-b border-indigo-200 p-0">
+                            <TableCell colSpan={7} className="p-3">
+                              <LampiranItemTransactionList rows={item.allRows} formatRp={formatRp} />
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </React.Fragment>
                     );
                   }
 
@@ -541,8 +572,9 @@ export default function LampiranRkaView({
                             )}
                           </TableCell>
                           <TableCell className="text-center">
-                            {item.directCount > 0 && (
+                            {(item.directCount > 0 || item.totalCount > 0) && (
                               <Button
+                                type="button"
                                 variant="outline"
                                 size="sm"
                                 onClick={() => toggleRowDetail(item.id)}
@@ -554,15 +586,18 @@ export default function LampiranRkaView({
                                 title="Lihat rincian transaksi belanja"
                               >
                                 {isRowOpen ? <EyeOff size={11} /> : <Eye size={11} />}
-                                <span>{item.directCount}</span>
+                                <span>{item.directCount > 0 ? item.directCount : item.totalCount}</span>
                               </Button>
                             )}
                           </TableCell>
                         </TableRow>
-                        {isRowOpen && item.directRows.length > 0 && (
+                        {isRowOpen && (item.directRows.length > 0 ? item.directRows : item.allRows).length > 0 && (
                           <TableRow className="bg-indigo-50/20 border-b border-indigo-100 p-0">
                             <TableCell colSpan={7} className="p-3">
-                              <LampiranItemTransactionList rows={item.directRows} formatRp={formatRp} />
+                              <LampiranItemTransactionList
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                formatRp={formatRp}
+                              />
                             </TableCell>
                           </TableRow>
                         )}
@@ -619,8 +654,9 @@ export default function LampiranRkaView({
                             )}
                           </TableCell>
                           <TableCell className="text-center">
-                            {item.directCount > 0 && (
+                            {(item.directCount > 0 || item.totalCount > 0) && (
                               <Button
+                                type="button"
                                 variant="outline"
                                 size="sm"
                                 onClick={() => toggleRowDetail(item.id)}
@@ -629,17 +665,21 @@ export default function LampiranRkaView({
                                     ? 'bg-indigo-600 text-white border-indigo-600' 
                                     : 'border-slate-300 text-slate-700 hover:bg-slate-200'
                                 }`}
+                                title="Lihat rincian transaksi belanja"
                               >
                                 {isRowOpen ? <EyeOff size={11} /> : <Eye size={11} />}
-                                <span>{item.directCount}</span>
+                                <span>{item.directCount > 0 ? item.directCount : item.totalCount}</span>
                               </Button>
                             )}
                           </TableCell>
                         </TableRow>
-                        {isRowOpen && item.directRows.length > 0 && (
+                        {isRowOpen && (item.directRows.length > 0 ? item.directRows : item.allRows).length > 0 && (
                           <TableRow className="bg-indigo-50/20 border-b border-indigo-100 p-0">
                             <TableCell colSpan={7} className="p-3">
-                              <LampiranItemTransactionList rows={item.directRows} formatRp={formatRp} />
+                              <LampiranItemTransactionList
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                formatRp={formatRp}
+                              />
                             </TableCell>
                           </TableRow>
                         )}
@@ -689,8 +729,38 @@ export default function LampiranRkaView({
                               <span className="text-slate-300">-</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-center text-slate-300 text-xs">-</TableCell>
+                          <TableCell className="text-center">
+                            {(item.directCount > 0 || item.totalCount > 0) ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggleRowDetail(item.id)}
+                                className={`h-7 px-2 rounded-lg text-[10px] font-bold gap-1 cursor-pointer transition-all ${
+                                  isRowOpen
+                                    ? 'bg-indigo-600 text-white border-indigo-600'
+                                    : 'border-slate-300 text-slate-700 hover:bg-slate-200'
+                                }`}
+                                title="Lihat rincian transaksi belanja"
+                              >
+                                {isRowOpen ? <EyeOff size={11} /> : <Eye size={11} />}
+                                <span>{item.directCount > 0 ? item.directCount : item.totalCount}</span>
+                              </Button>
+                            ) : (
+                              <span className="text-slate-300 text-xs">-</span>
+                            )}
+                          </TableCell>
                         </TableRow>
+                        {isRowOpen && (item.directRows.length > 0 ? item.directRows : item.allRows).length > 0 && (
+                          <TableRow className="bg-indigo-50/20 border-b border-indigo-100 p-0">
+                            <TableCell colSpan={7} className="p-3">
+                              <LampiranItemTransactionList
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                formatRp={formatRp}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        )}
                       </React.Fragment>
                     );
                   }

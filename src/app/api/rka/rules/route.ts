@@ -526,6 +526,11 @@ export async function PUT(request: Request) {
             }
           }
 
+          // Khusus RKA Kementerian: rule prioritas lebih rendah (angka lebih besar) HANYA mengisi baris yang belum terpetakan
+          if (updatePayload.laporan_kementerian) {
+            chunkQ = chunkQ.is('laporan_kementerian', null);
+          }
+
           if (rule.unit && rule.unit !== '*' && rule.unit !== 'ALL') {
             const units = rule.unit.split(/[,|]/).map((u: string) => u.replace(/\*/g, '').trim()).filter(Boolean);
             if (units.length === 1) {
@@ -556,11 +561,18 @@ export async function PUT(request: Request) {
             const positiveKws = allKws.filter((k: string) => !k.startsWith('!'));
             const negativeKws = allKws.filter((k: string) => k.startsWith('!')).map((k: string) => k.slice(1).trim()).filter(Boolean);
 
+            const buildKwCondition = (kw: string) => {
+              if (kw.startsWith('^')) {
+                const prefix = kw.slice(1).trim();
+                return `kegiatan.ilike.${prefix}%`;
+              }
+              return `uraian_belanja.ilike.%${kw}%,kegiatan.ilike.%${kw}%,lingkup_kegiatan.ilike.%${kw}%,program.ilike.%${kw}%`;
+            };
+
             if (positiveKws.length === 1) {
-              const kw = positiveKws[0];
-              chunkQ = chunkQ.or(`uraian_belanja.ilike.%${kw}%,kegiatan.ilike.%${kw}%,lingkup_kegiatan.ilike.%${kw}%,program.ilike.%${kw}%`);
+              chunkQ = chunkQ.or(buildKwCondition(positiveKws[0]));
             } else if (positiveKws.length > 1) {
-              const orConds = positiveKws.map((kw: string) => `uraian_belanja.ilike.%${kw}%,kegiatan.ilike.%${kw}%,lingkup_kegiatan.ilike.%${kw}%,program.ilike.%${kw}%`).join(',');
+              const orConds = positiveKws.map(buildKwCondition).join(',');
               chunkQ = chunkQ.or(orConds);
             }
 

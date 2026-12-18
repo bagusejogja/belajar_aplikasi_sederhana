@@ -112,6 +112,8 @@ export async function POST(request: Request) {
     let clonedCountPengeluaran = 0;
     let clonedCountPenerimaan = 0;
     let clonedCountPenyesuaian = 0;
+    let clonedOkPengeluaran = 0;
+    const failedChunkMessages: string[] = [];
 
     // 2. Jika diminta salin data dari versi yang sudah ada (misal salin dari 'v1' ke 'v2')
     if (salin_dari && salin_dari.trim()) {
@@ -161,7 +163,13 @@ export async function POST(request: Request) {
                 versi_anggaran: cleanKode
               };
             });
-            await supabaseAdmin.from('rkat_pengeluaran').insert(chunk);
+            const { error: insChunkErr } = await supabaseAdmin.from('rkat_pengeluaran').insert(chunk);
+            if (insChunkErr) {
+              console.error('Gagal menyalin chunk pengeluaran ke versi', cleanKode, insChunkErr.message);
+              failedChunkMessages.push(insChunkErr.message || 'unknown error');
+            } else {
+              clonedOkPengeluaran += chunk.length;
+            }
           }
 
           clonedCountPengeluaran += sourcePeng.length;
@@ -255,6 +263,15 @@ export async function POST(request: Request) {
       }
     }
 
+    if (failedChunkMessages.length > 0) {
+      return NextResponse.json({
+        success: true,
+        message: `Versi '${cleanNama}' dibuat, TETAPI penyalinan belanja TIDAK LENGKAP: ${clonedOkPengeluaran} dari ${clonedCountPengeluaran} baris tersalin (${failedChunkMessages.length} batch gagal: ${failedChunkMessages[0]}). Hapus versi ini lalu salin ulang.`,
+        data: insertedVersi,
+        partial: true
+      });
+    }
+
     return NextResponse.json({
       success: true,
       message: `Versi '${cleanNama}' berhasil dibuat!${
@@ -307,5 +324,83 @@ export async function PUT(request: Request) {
   } catch (error: any) {
     console.error('Error in PUT /api/rka/versi:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+// DELETE: Hapus versi uji coba (terproteksi: v1, v3, default, dan versi terkunci tidak dapat dihapus)
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const kodeParam = (searchParams.get('kode_versi') || '').trim().toLowerCase();
+    const tahunParam = parseInt(searchParams.get('tahun_anggaran') || '0');
+
+    if (!kodeParam || !tahunParam) {
+      return NextResponse.json(
+        { success: false, error: 'Parameter kode_versi dan tahun_anggaran wajib diisi.' },
+        { status: 400 }
+      );
+    }
+
+    // Proteksi keras untuk versi utama (v1 Proposal RKAT & v3 RKA Kementerian dasar)
+    const PROTECTED_CODES = new Set(['v1', 'v3']);
+    if (PROTECTED_CODES.has(kodeParam)) {
+      return NextResponse.json(
+        { success: false, error: `Versi '${kodeParam}' adalah versi utama yang dilindungi dan tidak dapat dihapus.` },
+        { status: 400 }
+      );
+    }
+
+    const { data: existing } = await supabaseAdmin
+      .from('rka_versi_anggaran')
+      .select('*')
+      .eq('kode_versi', kodeParam)
+      .eq('tahun_anggaran', tahunParam)
+      .maybeSingle();
+
+    if (existing?.is_default || existing?.status === 'terkunci') {
+      return NextResponse.json(
+        { success: false, error: `Versi '${kodeParam}' berstatus default/terkunci dan tidak dapat dihapus.` },
+        { status: 400 }
+      );
+    }
+
+    // Hapus data anak per versi pada tahun terkait
+    const [delPeng, delPen, delAdj] = await Promise.all([
+      supabaseAdmin
+        .from('rkat_pengeluaran')
+        .delete()
+        .eq('tahun_anggaran', tahunParam)
+        .eq('versi_anggaran', kodeParam),
+      supabaseAdmin
+        .from('rkat_penerimaan')
+        .delete()
+        .eq('tahun', tahunParam)
+        .eq('versi_anggaran', kodeParam),
+      supabaseAdmin
+        .from('rkat_penyesuaian')
+        .delete()
+        .eq('tahun_anggaran', tahunParam)
+        .eq('versi_anggaran', kodeParam),
+    ]);
+
+    if (delPeng.error) throw delPeng.error;
+    if (delPen.error && !delPen.error.message.includes('does not exist')) throw delPen.error;
+    if (delAdj.error && !delAdj.error.message.includes('does not exist')) throw delAdj.error;
+
+    const { error: delMasterErr } = await supabaseAdmin
+      .from('rka_versi_anggaran')
+      .delete()
+      .eq('kode_versi', kodeParam)
+      .eq('tahun_anggaran', tahunParam);
+
+    if (delMasterErr) throw delMasterErr;
+
+    return NextResponse.json({
+      success: true,
+      message: `Versi uji coba '${kodeParam}' (TA ${tahunParam}) berhasil dihapus permanen.`,
+    });
+  } catch (error: any) {
+    console.error('Error in DELETE /api/rka/versi:', error);
+    return NextResponse.json({ success: false, error: error.message || 'Gagal menghapus versi' }, { status: 500 });
   }
 }

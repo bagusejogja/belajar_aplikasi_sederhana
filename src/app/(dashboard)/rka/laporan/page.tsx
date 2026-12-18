@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronUp, FolderTree, BookOpen, Sparkles,
   PieChart, ArrowRight, Wand2, X, FileSpreadsheet, FileText, Check, RotateCcw,
   ChevronLeft, ChevronRight, Eye, EyeOff, Filter, Wallet, TrendingUp, TrendingDown,
-  Settings2, Plus, Minus, Trash2, ArrowUp, ArrowDown, Tag, Hash, Edit3, Landmark, DollarSign, Target, Lock, ShieldAlert
+  Settings2, Plus, Minus, Trash2, ArrowUp, ArrowDown, Tag, Hash, Edit3, Landmark, DollarSign, Target, Lock, ShieldAlert, Scissors
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,7 @@ import TemplateLaporan2View from '@/components/rka/TemplateLaporan2View';
 import KinerjaRkaView from '@/components/rka/KinerjaRkaView';
 import KajianRisikoRkaView from '@/components/rka/KajianRisikoRkaView';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
+import EfisiensiSimulatorModal from '@/components/rka/EfisiensiSimulatorModal';
 import { computeLampiranRka, LampiranRkaResult } from '@/lib/rka/lampiranRkaTemplate';
 
 // Definisi Struktur Template Slide / PPT Proposal RKAT
@@ -1523,7 +1524,7 @@ export default function RkaLaporanPage() {
       return (row.tags && row.tags['proposal rkat']) || row.identifikasi_lain || row.kategori_belanja || null;
     }
     if (lowerKey === 'laporan_kementerian' || lowerKey === 'rka kementrian' || lowerKey.includes('kementr') || lowerKey.includes('kementer')) {
-      return (row.tags && (row.tags['RKA Kementrian'] || row.tags['rka kementrian'])) || row.laporan_kementerian || null;
+      return row.laporan_kementerian || (row.tags && (row.tags['RKA Kementrian'] || row.tags['rka kementrian'])) || null;
     }
     if (lowerKey === 'laporan_webometrics' || lowerKey.includes('webo')) {
       return (row.tags && row.tags['laporan_webometrics']) || row.laporan_webometrics || null;
@@ -5901,13 +5902,31 @@ export default function RkaLaporanPage() {
   const lampiranRkaData: LampiranRkaResult | null = useMemo(() => {
     if (!isKemen) return null;
     const penyesuaianBelanja = (sertakanPenyesuaian && penyesuaianData.list)
-      ? penyesuaianData.list.filter(p => p.modul === 'pengeluaran')
+      ? penyesuaianData.list.filter(p => {
+          if (p.modul !== 'pengeluaran') return false;
+          const tgt = (p.target_laporan || 'semua').toLowerCase();
+          return tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kement');
+        })
       : [];
     return computeLampiranRka(dataList, getRowClassification, penyesuaianBelanja);
   }, [isKemen, dataList, sertakanPenyesuaian, penyesuaianData]);
 
   const [t2ExportSignal, setT2ExportSignal] = useState(0);
   const [t2ExportWordSignal, setT2ExportWordSignal] = useState(0);
+  const [showEfisiensiModal, setShowEfisiensiModal] = useState(false);
+  const [versiSelectorKey, setVersiSelectorKey] = useState(0);
+  const [kemenVersions, setKemenVersions] = useState<{ kode_versi: string; nama_versi: string }[]>([]);
+
+  const handleOpenEfisiensiModal = async () => {
+    setShowEfisiensiModal(true);
+    try {
+      const res = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setKemenVersions(json.data);
+      }
+    } catch (e) {}
+  };
 
   const ensureTemplate2Tab = () => {
     const t2Tabs = [
@@ -5994,11 +6013,23 @@ export default function RkaLaporanPage() {
 
           {/* Selector Versi Anggaran Multi-Version */}
           <VersiAnggaranSelector
+            key={versiSelectorKey}
             selectedVersi={versiFilter}
             onSelectVersi={setVersiFilter}
             tahun={tahunFilter}
             modul="all"
           />
+
+          {/* Tombol Simulasi Efisiensi Per Akun & Kloning Versi Baru (Berlaku untuk RKA Kementerian & Proposal RKAT tanpa ubah versi sumber) */}
+          <button
+            type="button"
+            onClick={handleOpenEfisiensiModal}
+            className="h-9 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+            title="Simulasi Efisiensi Per Akun (%) & Kloning ke Versi Baru (misal v4)"
+          >
+            <Scissors size={14} />
+            <span>Simulasi Efisiensi</span>
+          </button>
 
           {/* Toggle Sertakan Penyesuaian Anggaran */}
           <button
@@ -7709,6 +7740,7 @@ export default function RkaLaporanPage() {
           <TemplateLaporan2View
             dataList={dataList}
             penyesuaianList={penyesuaianData.list || []}
+            penerimaanList={penerimaanList}
             tahunFilter={tahunFilter}
             versiFilter={versiFilter}
             formatRp={formatRp}
@@ -9710,6 +9742,22 @@ export default function RkaLaporanPage() {
           </div>
         </div>
       )}
+
+      {/* MODAL SIMULASI EFISIENSI PER AKUN & KLONING VERSI BARU */}
+      <EfisiensiSimulatorModal
+        open={showEfisiensiModal}
+        onOpenChange={setShowEfisiensiModal}
+        dataList={dataList}
+        tahunFilter={tahunFilter}
+        versiFilter={versiFilter}
+        modeLaporan={modeLaporan}
+        existingVersions={kemenVersions}
+        formatRp={formatRp}
+        onClonedSuccess={(newVersiKode) => {
+          setVersiSelectorKey(prev => prev + 1);
+          setVersiFilter(newVersiKode);
+        }}
+      />
     </div>
   );
 }

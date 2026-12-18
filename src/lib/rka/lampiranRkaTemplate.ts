@@ -2423,12 +2423,43 @@ export function computeLampiranRka(
       return null;
     };
 
+    // Penjagaan: baris yang sudah bertag eksplisit Dosen / Tendik / Gaji tidak boleh dibajak oleh aturan override lain
+    const isExplicitPegawaiTag =
+      qClean.includes('dosen') ||
+      qClean.includes('tendik') ||
+      qClean.includes('tenaga kependidikan') ||
+      qClean.includes('gaji dan tunjangan');
+
+    // Penjagaan: baris yang sudah bertag eksplisit OPERASIONAL (I.A. s/d I.E.) langsung ke lrka_113..lrka_117 tanpa dibajak override lain
+    const isExplicitOperasionalTag =
+      qClean === 'operasional' ||
+      qClean.startsWith('i.a.') ||
+      qClean.startsWith('i.b.') ||
+      qClean.startsWith('i.c.') ||
+      qClean.startsWith('i.d.') ||
+      qClean.startsWith('i.e.');
+    if (isExplicitOperasionalTag) {
+      if (qClean.startsWith('i.a.')) return templateWithInfo.find(t => t.id === 'lrka_113') || null;
+      if (qClean.startsWith('i.b.')) return templateWithInfo.find(t => t.id === 'lrka_114') || null;
+      if (qClean.startsWith('i.c.')) return templateWithInfo.find(t => t.id === 'lrka_115') || null;
+      if (qClean.startsWith('i.d.')) return templateWithInfo.find(t => t.id === 'lrka_116') || null;
+      if (qClean.startsWith('i.e.')) return templateWithInfo.find(t => t.id === 'lrka_117') || null;
+      const p = getTujuanPrefix();
+      if (p === '1') return templateWithInfo.find(t => t.id === 'lrka_113') || null;
+      if (p === '2') return templateWithInfo.find(t => t.id === 'lrka_114') || null;
+      if (p === '3') return templateWithInfo.find(t => t.id === 'lrka_115') || null;
+      if (p === '4') return templateWithInfo.find(t => t.id === 'lrka_116') || null;
+      if (p === '5') return templateWithInfo.find(t => t.id === 'lrka_117') || null;
+      return templateWithInfo.find(t => t.id === 'lrka_112') || null;
+    }
+
     // 1. Kasus Khusus: INVESTASI di SELAIN APBN (Kode MAK 55xxx / Belanja Modal / Tag INVESTASI)
-    const isInvestasiOr55 = akun.startsWith('55') || 
+    const isInvestasiOr55 = !isExplicitPegawaiTag && (
+                            akun.startsWith('55') || 
                             qClean === 'investasi' || 
                             qClean === 'modal' ||
                             akunLower.includes('modal') ||
-                            akunLower.includes('investasi');
+                            akunLower.includes('investasi'));
     if (isInvestasiOr55) {
       const p = getTujuanPrefix();
       if (p === '1') return templateWithInfo.find(t => t.id === 'lrka_121') || null;
@@ -2441,12 +2472,13 @@ export function computeLampiranRka(
       if (inv120) return inv120;
     }
 
-    // 2. Kasus Khusus: REMUNERASI di SELAIN APBN (Insentif, Tunjangan, atau Tag REMUNERASI)
-    const isRemunerasi = qClean === 'remunerasi' || 
+    // 2. Kasus Khusus: REMUNERASI di SELAIN APBN (Tag REMUNERASI / VI.* atau Akun Insentif / Tunjangan)
+    const isRemunerasi = !isExplicitPegawaiTag && (
+                         qClean === 'remunerasi' || 
                          qClean.includes('remunerasi') ||
+                         qClean.startsWith('vi.') ||
                          akunLower.includes('insentif') ||
-                         akunLower.includes('tunjangan') ||
-                         uraianLower.includes('insentif');
+                         akunLower.includes('tunjangan'));
     // Pastikan bukan belanja gaji PNS (yang masuk pos RM)
     const isGajiPns = akunLower.includes('gaji pokok') || uraianLower.includes('pns') || uraianLower.includes('pppk');
     if (isRemunerasi && !isGajiPns) {
@@ -2461,14 +2493,19 @@ export function computeLampiranRka(
       if (rem132) return rem132;
     }
 
-    // 3. Kasus Khusus: PENGEMBANGAN di SELAIN APBN (Kegiatan Pengembangan, Beasiswa, Bantuan Tridharma, atau Tag PENGEMBANGAN)
-    const isPengembangan = qClean === 'pengembangan' || 
+    // 3. Kasus Khusus: PENGEMBANGAN di SELAIN APBN (Tag V.* / PENGEMBANGAN, kegiatan %pengembangan%, atau akun %Beasiswa% / %Bantuan Tridharma%)
+    // Jangan bajak Belanja Pegawai (akun 51* / tag gaji, dosen, tendik) meski nama kegiatannya mengandung kata "pengembangan"
+    const isBelanjaPegawai =
+      isExplicitPegawaiTag ||
+      akunLower.startsWith('51') ||
+      qClean.includes('gaji');
+    const isPengembangan = !isBelanjaPegawai && (
+                           qClean === 'pengembangan' || 
                            qClean.includes('pengembangan') ||
+                           qClean.startsWith('v.') ||
                            kegLower.includes('pengembangan') ||
                            akunLower.includes('beasiswa') ||
-                           akunLower.includes('bantuan tridharma') ||
-                           uraianLower.includes('beasiswa') ||
-                           uraianLower.includes('bantuan tridharma');
+                           akunLower.includes('bantuan tridharma'));
     if (isPengembangan) {
       const p = getTujuanPrefix();
       if (p === '1') return templateWithInfo.find(t => t.id === 'lrka_127') || null;
@@ -2641,6 +2678,58 @@ export function computeLampiranRka(
       akun_detail: 'Reklasifikasi Khusus RKA Kementerian',
       is_penyesuaian: true,
       keterangan: 'Penambah tercatat khusus RKA Kementerian dari selisih pos 1. Gaji dan tunjangan tendik (Net 0)',
+    });
+  }
+
+  // 1.d. Fallback Alokasi Tercatat Khusus RKA Kementerian (hanya dipakai jika belum diinput lewat /rka/penyesuaian target RKA Kementerian)
+  // - ALOKASI DARI KEMENDIKTISAINTEK LAINNYA -> 2. Penelitian (lrka_98): 8 Kontrak Cair Tahun 2027
+  const entryPenelitianDikti = directMap.get('lrka_98');
+  if (entryPenelitianDikti && entryPenelitianDikti.directCount === 0) {
+    const kontrakPenelitian2027 = [
+      { no: '046/SPK/C4/DHK/VI/2026', nominal: 4284184395, ket: '30%' },
+      { no: '148/SPK/C4/DHK/XI/2026', nominal: 3463788754.8, ket: '30%' },
+      { no: '001/SPK/C4/DHK/VI/2026', nominal: 3448787760, ket: 'tahun ke 2' },
+      { no: '063.A/DST/D.D4/AL.04.03/2026', nominal: 156306122.4, ket: '30%' },
+      { no: '013.A/DST/D.D4/AL.04.03/2026', nominal: 158640520.8, ket: '30%' },
+      { no: '116.A/DST/D.D4/AL.04.03/2026', nominal: 146112244.8, ket: '30%' },
+      { no: '043.A/DST/D.D4/AL.04.03/2026', nominal: 146112244.8, ket: '30%' },
+      { no: '114.A/DST/D.D4/AL.04.03/2026', nominal: 146112244.8, ket: '30%' },
+    ];
+
+    kontrakPenelitian2027.forEach((k, idx) => {
+      entryPenelitianDikti.directPagu += k.nominal;
+      entryPenelitianDikti.directCount += 1;
+      entryPenelitianDikti.directRows.push({
+        id: `kemen_penelitian_2027_${idx + 1}`,
+        unit: 'Kementerian Pendidikan Tinggi, Sains, dan Teknologi',
+        kegiatan: `Kontrak Penelitian ${k.no} (${k.ket})`,
+        uraian_belanja: `Penelitian Kemendiktisaintek - No. Kontrak ${k.no} (${k.ket}, Cair TA 2027)`,
+        anggaran: k.nominal,
+        sumber_dana_nama: 'Alokasi dari Kemendiktisaintek Lainnya',
+        akun_detail: '2. Penelitian',
+        is_penyesuaian: true,
+        no_sk: k.no,
+        keterangan: `Cair Tahun 2027 (${k.ket})`,
+      });
+    });
+  }
+
+  // - ALOKASI DARI K/L LAINNYA -> 1. Equity (lrka_102): Rp 83.500.000.000
+  const entryEquityKl = directMap.get('lrka_102');
+  if (entryEquityKl && entryEquityKl.directCount === 0) {
+    const nominalEquity = 83500000000;
+    entryEquityKl.directPagu += nominalEquity;
+    entryEquityKl.directCount += 1;
+    entryEquityKl.directRows.push({
+      id: 'kemen_equity_2027',
+      unit: 'Universitas Gadjah Mada',
+      kegiatan: 'Program Equity (Alokasi K/L Lainnya)',
+      uraian_belanja: 'Alokasi Program Equity (K/L Lainnya / LPDP)',
+      anggaran: nominalEquity,
+      sumber_dana_nama: 'Alokasi dari K/L Lainnya',
+      akun_detail: '1. Equity',
+      is_penyesuaian: true,
+      keterangan: 'Alokasi tercatat khusus RKA Kementerian',
     });
   }
 

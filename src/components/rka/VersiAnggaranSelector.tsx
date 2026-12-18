@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   GitBranch, Plus, Lock, CheckCircle2, Copy, Sparkles, 
-  RefreshCw, AlertCircle, Layers, Check, X, ShieldAlert
+  RefreshCw, AlertCircle, Layers, Check, X, ShieldAlert, Trash2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -56,6 +56,7 @@ export default function VersiAnggaranSelector({
   const [salinMode, setSalinMode] = useState<'clone' | 'empty'>('clone');
   const [keterangan, setKeterangan] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showSqlDialog, setShowSqlDialog] = useState(false);
 
   const fetchVersi = async () => {
@@ -86,6 +87,45 @@ export default function VersiAnggaranSelector({
     kode_versi: 'v1',
     nama_versi: 'v1 - Murni (Penetapan Awal)',
     status: 'aktif'
+  };
+
+  const canDeleteActiveVersi = Boolean(
+    activeVersiObj &&
+    activeVersiObj.kode_versi &&
+    !['v1', 'v3'].includes(String(activeVersiObj.kode_versi).toLowerCase()) &&
+    !(activeVersiObj as any).is_default &&
+    activeVersiObj.status !== 'terkunci'
+  );
+
+  const handleDeleteActiveVersi = async () => {
+    if (!canDeleteActiveVersi) return;
+    const kode = activeVersiObj.kode_versi;
+    const yr = tahun && tahun !== 'ALL' ? parseInt(String(tahun)) : 2027;
+    const ok = window.confirm(
+      `Hapus versi uji coba "${activeVersiObj.nama_versi}" (TA ${yr}) beserta seluruh data salinannya?\n\nVersi utama (v1 & v3) tetap aman dan tidak berubah.`
+    );
+    if (!ok) return;
+
+    setIsDeleting(true);
+    const toastId = toast.loading(`Menghapus versi ${kode}...`);
+    try {
+      const res = await fetch(
+        `/api/rka/versi?kode_versi=${encodeURIComponent(kode)}&tahun_anggaran=${encodeURIComponent(yr)}`,
+        { method: 'DELETE' }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal menghapus versi');
+      }
+      toast.success(json.message, { id: toastId });
+      await fetchVersi();
+      const fallback = versiList.find(v => v.kode_versi === 'v3')?.kode_versi || 'v1';
+      onSelectVersi(fallback);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus versi', { id: toastId });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleOpenModal = () => {
@@ -230,6 +270,21 @@ NOTIFY pgrst, 'reload schema';`;
         <Plus size={13} className="text-indigo-600" />
         <span className="hidden sm:inline">Versi Baru</span>
       </Button>
+
+      {/* Tombol Hapus Versi Uji Coba (Hanya muncul untuk versi non-utama; v1 & v3 terlindungi) */}
+      {canDeleteActiveVersi && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isDeleting}
+          onClick={handleDeleteActiveVersi}
+          className="h-9 px-2.5 rounded-xl border-rose-200 text-rose-600 bg-rose-50/60 hover:bg-rose-100 hover:text-rose-800 text-xs font-bold gap-1 shadow-2xs shrink-0 cursor-pointer"
+          title={`Hapus versi uji coba "${activeVersiObj.nama_versi}"`}
+        >
+          {isDeleting ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
+        </Button>
+      )}
 
       {/* Banner Peringatan jika SQL belum dijalankan di Supabase */}
       {!hasMigrationRun && (

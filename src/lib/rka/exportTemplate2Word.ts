@@ -398,13 +398,19 @@ export async function exportTemplate2Word({
             lampiranItems.flatMap((it: any) => {
               const hasCount = (Number(it.totalCount) || 0) > 0;
               const jumlah = Number(it.totalPagu) || 0;
+              const volNum =
+                hasCount && it.volume !== null && it.volume !== undefined && it.volume !== ''
+                  ? Number(it.volume) || 0
+                  : 0;
+              const hargaSatuan =
+                hasCount && jumlah > 0 && volNum > 0 ? fmt(Math.round(jumlah / volNum)) : '';
               const mainRow = {
                 cells: [
                   String(it.no || ''),
                   String(it.uraian || ''),
-                  hasCount && it.volume !== null && it.volume !== undefined && it.volume !== '' ? String(it.volume) : '',
+                  volNum > 0 ? String(volNum) : '',
                   hasCount ? String(it.satuan || '') : '',
-                  hasCount && it.tarif !== null && it.tarif !== undefined && it.tarif !== '' ? fmt(it.tarif) : '',
+                  hargaSatuan,
                   fmt(jumlah),
                 ],
                 isTotal: isTotalLabel(it.uraian, it.no),
