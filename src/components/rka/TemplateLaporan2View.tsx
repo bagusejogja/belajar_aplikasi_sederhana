@@ -107,10 +107,27 @@ const INITIAL_SHEET7_SUB_ITEMS = [
   { no: '4.b', key: 'dikti_penelitian', label: 'Ditjen Dikti Lainnya — b. Penelitian dan Beasiswa', kategori: 'APBN', defN2: 115000000000, defN1: 129713907730 },
   { no: '6.a', key: 'kl_equity', label: 'K/L Lain — a. Penelitian / EQUITY', kategori: 'APBN', defN2: 72000000000, defN1: 77200000000 },
   { no: '6.b', key: 'kl_beasiswa', label: 'K/L Lain — b. Beasiswa & Kontrak Kerjasama Pemerintah', kategori: 'APBN', defN2: 0, defN1: 0 },
-  { no: '8.a', key: 'pend_s1', label: 'Biaya Pendidikan — a. Program Sarjana (S1)', kategori: 'SELAIN APBN', defN2: 939600000000, defN1: 991800000000 },
-  { no: '8.b', key: 'pend_s2s3', label: 'Biaya Pendidikan — b. Program Pascasarjana (S2 & S3)', kategori: 'SELAIN APBN', defN2: 534600000000, defN1: 564300000000 },
-  { no: '8.c', key: 'pend_diploma', label: 'Biaya Pendidikan — c. Program Diploma & Profesi', kategori: 'SELAIN APBN', defN2: 145800000000, defN1: 153900000000 }
+  { no: '8.a', key: 'pend_diploma', label: 'Biaya Pendidikan — a. Program Diploma', kategori: 'SELAIN APBN', defN2: 129600000000, defN1: 136800000000 },
+  { no: '8.b', key: 'pend_s1', label: 'Biaya Pendidikan — b. Program Sarjana (S1)', kategori: 'SELAIN APBN', defN2: 729000000000, defN1: 769500000000 },
+  { no: '8.c', key: 'pend_s2', label: 'Biaya Pendidikan — c. Program Magister (S2)', kategori: 'SELAIN APBN', defN2: 291600000000, defN1: 307800000000 },
+  { no: '8.d', key: 'pend_s3', label: 'Biaya Pendidikan — d. Program Doktoral (S3)', kategori: 'SELAIN APBN', defN2: 113400000000, defN1: 119700000000 },
+  { no: '8.e', key: 'pend_profesi', label: 'Biaya Pendidikan — e. Program Profesi', kategori: 'SELAIN APBN', defN2: 113400000000, defN1: 119700000000 },
+  { no: '8.f', key: 'pend_ipi', label: 'Biaya Pendidikan — f. Program Iuran Pengembangan Institusi (IPI)', kategori: 'SELAIN APBN', defN2: 162000000000, defN1: 171000000000 },
+  { no: '8.g', key: 'pend_lainnya', label: 'Biaya Pendidikan — Penerimaan Pendidikan Lainnya', kategori: 'SELAIN APBN', defN2: 81000000000, defN1: 85500000000 }
 ];
+
+const MATRIX_SUMBER_COLS = [
+  { key: 'dukman', label: '(7734) Dukman' },
+  { key: 'bpptnbh', label: 'BPPTNBH' },
+  { key: 'puapt', label: 'PUAPT' },
+  { key: 'pln_hln', label: 'PLN / HLN' },
+  { key: 'dikti_lain', label: 'Dikti Lainnya' },
+  { key: 'kl_lain', label: 'K/L Lainnya' },
+  { key: 'selain_apbn', label: 'Selain APBN' }
+] as const;
+
+type MatrixSumberKey = typeof MATRIX_SUMBER_COLS[number]['key'];
+type MatrixFormState = { [kompKey: string]: Record<MatrixSumberKey, number> };
 
 // Sub-komponen Tabel Matriks 8 Komponen Biaya per Sumber Pembiayaan (Sheet 6)
 function MatrixRincianBiayaTable({
@@ -259,8 +276,8 @@ export default function TemplateLaporan2View({
 
   // Tab di dalam Modal: 'input_editor' | 'db_info'
   const [modalTab, setModalTab] = useState<'input_editor' | 'db_info'>('input_editor');
-  // Sub-sheet di dalam editor: 'sheet3' | 'sheet4' | 'sheet7'
-  const [editorSubSheet, setEditorSubSheet] = useState<'sheet3' | 'sheet4' | 'sheet7'>('sheet3');
+  // Sub-sheet di dalam editor: 'sheet3' | 'sheet4' | 'sheet7' | 'matrix_n2' | 'matrix_n1'
+  const [editorSubSheet, setEditorSubSheet] = useState<'sheet3' | 'sheet4' | 'sheet7' | 'matrix_n2' | 'matrix_n1'>('sheet3');
   const [showPasteBox, setShowPasteBox] = useState<boolean>(false);
   const [pasteText, setPasteText] = useState<string>('');
 
@@ -274,6 +291,8 @@ export default function TemplateLaporan2View({
   const [formSheet3, setFormSheet3] = useState<{ [key: string]: { n2: number; n1: number } }>({});
   const [formSheet4, setFormSheet4] = useState<{ [key: string]: { n2: number; n1: number } }>({});
   const [formSheet7, setFormSheet7] = useState<{ [key: string]: { n2: number; n1: number } }>({});
+  const [formMatrixN2, setFormMatrixN2] = useState<MatrixFormState>({});
+  const [formMatrixN1, setFormMatrixN1] = useState<MatrixFormState>({});
 
   // Fetch data realisasi tahunan dari database Supabase melalui API Route
   const fetchRealisasiData = async () => {
@@ -327,6 +346,46 @@ export default function TemplateLaporan2View({
       };
     });
     setFormSheet7(s7State);
+
+    // Inisialisasi Matriks Tab 5 untuk tahunN2 & tahunN1
+    const buildMatInit = (targetYear: number): MatrixFormState => {
+      const m: MatrixFormState = {};
+      INITIAL_SHEET3_ITEMS.forEach(it => {
+        const rec: Record<MatrixSumberKey, number> = {
+          dukman: 0,
+          bpptnbh: 0,
+          puapt: 0,
+          pln_hln: 0,
+          dikti_lain: 0,
+          kl_lain: 0,
+          selain_apbn: 0,
+        };
+        let hasAnyDb = false;
+        MATRIX_SUMBER_COLS.forEach(col => {
+          const found = dbData.find(
+            r =>
+              String(r.sheet_no) === '6' &&
+              r.kode_pos === it.key &&
+              Number(r.tahun) === targetYear &&
+              String(r.sumber_dana || '').toLowerCase() === col.key
+          );
+          if (found) {
+            rec[col.key] = Number(found.nilai) || 0;
+            hasAnyDb = true;
+          }
+        });
+        if (!hasAnyDb) {
+          const baseVal = targetYear === tahunN2 ? (s3State[it.key]?.n2 ?? it.defN2) : (s3State[it.key]?.n1 ?? it.defN1);
+          if (it.key === 'dosen_pns' || it.key === 'tendik_pns') rec.dukman = baseVal;
+          else rec.selain_apbn = baseVal;
+        }
+        m[it.key] = rec;
+      });
+      return m;
+    };
+
+    setFormMatrixN2(buildMatInit(tahunN2));
+    setFormMatrixN1(buildMatInit(tahunN1));
   };
 
   useEffect(() => {
@@ -370,13 +429,58 @@ export default function TemplateLaporan2View({
     return Number.isFinite(n) ? Math.round(n) : 0;
   };
 
-  // Terapkan hasil Paste 2 kolom dari Excel ke tab editor yang sedang aktif
+  const handleMatrixChange = (
+    target: 'matrix_n2' | 'matrix_n1',
+    kompKey: string,
+    sumberKey: MatrixSumberKey,
+    val: string
+  ) => {
+    const cleanNum = Number(val.replace(/[^0-9.-]+/g, '')) || 0;
+    const setter = target === 'matrix_n2' ? setFormMatrixN2 : setFormMatrixN1;
+    setter(prev => ({
+      ...prev,
+      [kompKey]: {
+        ...(prev[kompKey] || { dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: 0 }),
+        [sumberKey]: cleanNum,
+      },
+    }));
+  };
+
+  // Terapkan hasil Paste dari Excel ke tab editor yang sedang aktif (2 kolom untuk Tab 3/4/6, atau 7 kolom untuk Matriks Tab 5)
   const handleApplyExcelPaste = () => {
     const lines = pasteText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length === 0) {
       toast.error('Tempelkan minimal 1 baris angka dari Excel terlebih dahulu.');
       return;
     }
+
+    if (editorSubSheet === 'matrix_n2' || editorSubSheet === 'matrix_n1') {
+      const setter = editorSubSheet === 'matrix_n2' ? setFormMatrixN2 : setFormMatrixN1;
+      let applied = 0;
+      const matUpdates: MatrixFormState = {};
+      lines.forEach((line, idx) => {
+        if (idx >= INITIAL_SHEET3_ITEMS.length) return;
+        const cols = line.split('\t').map(c => c.trim());
+        const komp = INITIAL_SHEET3_ITEMS[idx];
+        const rec: Record<MatrixSumberKey, number> = {
+          dukman: parseExcelNum(cols[0] || '0'),
+          bpptnbh: parseExcelNum(cols[1] || '0'),
+          puapt: parseExcelNum(cols[2] || '0'),
+          pln_hln: parseExcelNum(cols[3] || '0'),
+          dikti_lain: parseExcelNum(cols[4] || '0'),
+          kl_lain: parseExcelNum(cols[5] || '0'),
+          selain_apbn: parseExcelNum(cols[6] || '0'),
+        };
+        matUpdates[komp.key] = rec;
+        applied++;
+      });
+      setter(prev => ({ ...prev, ...matUpdates }));
+      toast.success(`${applied} baris matriks (7 kolom sumber) berhasil ditempel dari Excel! Klik "Simpan ke Supabase".`);
+      setPasteText('');
+      setShowPasteBox(false);
+      return;
+    }
+
     const items =
       editorSubSheet === 'sheet3' ? INITIAL_SHEET3_ITEMS :
       editorSubSheet === 'sheet4' ? INITIAL_SHEET4_ITEMS :
@@ -502,6 +606,30 @@ export default function TemplateLaporan2View({
           keterangan: `Anggaran TA ${tahunN1} - ${it.label}`
         });
       });
+
+      // Susun rows Matriks Tab 5 (sheet_no = '6') untuk tahunN2 & tahunN1
+      const pushMatrixRows = (matState: MatrixFormState, targetYear: number, jenis: 'realisasi' | 'anggaran') => {
+        INITIAL_SHEET3_ITEMS.forEach(it => {
+          const rec = matState[it.key];
+          if (!rec) return;
+          MATRIX_SUMBER_COLS.forEach(col => {
+            rowsToSave.push({
+              tahun: targetYear,
+              jenis,
+              kategori: 'matriks_rincian_biaya',
+              sheet_no: '6',
+              kode_pos: it.key,
+              nama_pos: it.label,
+              sub_pos: '',
+              sumber_dana: col.key,
+              nilai: Number(rec[col.key]) || 0,
+              keterangan: `Matriks Tab 5 TA ${targetYear} - ${it.label} (${col.label})`
+            });
+          });
+        });
+      };
+      pushMatrixRows(formMatrixN2, tahunN2, 'realisasi');
+      pushMatrixRows(formMatrixN1, tahunN1, 'anggaran');
 
       const res = await fetch('/api/rka/realisasi-tahunan', {
         method: 'POST',
@@ -1222,6 +1350,24 @@ export default function TemplateLaporan2View({
                   >
                     Tab 6: Sub-Rincian
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorSubSheet('matrix_n2')}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      editorSubSheet === 'matrix_n2' ? 'bg-white text-blue-700 shadow-xs font-black' : 'text-gray-600'
+                    }`}
+                  >
+                    Tab 5: Matriks {tahunN2}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditorSubSheet('matrix_n1')}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      editorSubSheet === 'matrix_n1' ? 'bg-white text-purple-700 shadow-xs font-black' : 'text-gray-600'
+                    }`}
+                  >
+                    Tab 5: Matriks {tahunN1}
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1265,7 +1411,9 @@ export default function TemplateLaporan2View({
                 <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-indigo-900">
-                      Tempel 2 kolom dari Excel (Kolom 1: Realisasi {tahunN2}, Kolom 2: Anggaran {tahunN1}) sesuai urutan baris tabel di bawah:
+                      {editorSubSheet === 'matrix_n2' || editorSubSheet === 'matrix_n1'
+                        ? `Tempel 7 kolom × 8 baris dari Excel (Dukman, BPPTNBH, PUAPT, PLN/HLN, Dikti Lain, K/L Lain, Selain APBN) untuk TA ${editorSubSheet === 'matrix_n2' ? tahunN2 : tahunN1}:`
+                        : `Tempel 2 kolom dari Excel (Kolom 1: Realisasi ${tahunN2}, Kolom 2: Anggaran ${tahunN1}) sesuai urutan baris tabel di bawah:`}
                     </span>
                     <button
                       type="button"
@@ -1465,6 +1613,62 @@ export default function TemplateLaporan2View({
                   </Table>
                 </div>
               )}
+
+              {/* TABEL INPUT MATRIKS TAB 5 (8 KOMPONEN x 7 SUMBER) UNTUK TAHUN N-2 / N-1 */}
+              {(editorSubSheet === 'matrix_n2' || editorSubSheet === 'matrix_n1') && (() => {
+                const isN2 = editorSubSheet === 'matrix_n2';
+                const targetYear = isN2 ? tahunN2 : tahunN1;
+                const matState = isN2 ? formMatrixN2 : formMatrixN1;
+                return (
+                  <div className="border border-gray-200 rounded-xl overflow-x-auto shadow-2xs">
+                    <div className="bg-slate-800 text-white px-3 py-2 text-xs font-bold flex items-center justify-between min-w-[980px]">
+                      <span>
+                        EDIT MATRIKS RINCIAN BIAYA TAB 5 — {isN2 ? `REALISASI ${targetYear}` : `ANGGARAN ${targetYear}`} (8 KOMPONEN × 7 SUMBER)
+                      </span>
+                      <span className="text-[11px] text-slate-300 font-mono">Bisa Paste langsung 8×7 sel dari Excel</span>
+                    </div>
+                    <Table className="min-w-[980px]">
+                      <TableHeader>
+                        <TableRow className="bg-slate-100 text-[10px] font-black text-slate-800">
+                          <TableHead className="w-8 text-center">No</TableHead>
+                          <TableHead className="w-48">Komponen Biaya</TableHead>
+                          {MATRIX_SUMBER_COLS.map(col => (
+                            <TableHead key={col.key} className="text-right w-28">{col.label}</TableHead>
+                          ))}
+                          <TableHead className="text-right w-32 bg-indigo-50">TOTAL</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="text-xs divide-y divide-gray-100">
+                        {INITIAL_SHEET3_ITEMS.map((item) => {
+                          const rec = matState[item.key] || {
+                            dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: 0
+                          };
+                          const rowSum = MATRIX_SUMBER_COLS.reduce((acc, c) => acc + (Number(rec[c.key]) || 0), 0);
+                          return (
+                            <TableRow key={item.key} className="hover:bg-gray-50/60">
+                              <TableCell className="text-center font-bold text-gray-500">{item.no}</TableCell>
+                              <TableCell className="font-semibold text-gray-900 text-[11px]">{item.label}</TableCell>
+                              {MATRIX_SUMBER_COLS.map(col => (
+                                <TableCell key={col.key} className="p-1.5">
+                                  <Input
+                                    type="number"
+                                    value={rec[col.key] ?? 0}
+                                    onChange={(e) => handleMatrixChange(editorSubSheet, item.key, col.key, e.target.value)}
+                                    className="h-7 text-right font-mono font-bold text-[11px] px-1.5"
+                                  />
+                                </TableCell>
+                              ))}
+                              <TableCell className="text-right font-mono font-black text-[11px] text-indigo-950 bg-indigo-50/50">
+                                {formatRp(rowSum)}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-between pt-3 border-t border-gray-100 flex-wrap gap-2">
                 <div className="flex items-center gap-2">

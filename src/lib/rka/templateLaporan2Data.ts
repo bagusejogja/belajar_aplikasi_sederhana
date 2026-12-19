@@ -96,12 +96,13 @@ export function computeTemplateLaporan2Data(
   const tahunN1 = tahunN - 1;
   const tahunN2 = tahunN - 2;
 
-  // Helper pencari nilai dari rkat_realisasi_tahunan secara dinamis (tahunN2 & tahunN1)
-  const getRealisasiVal = (sheetNo: string, kodePos: string, tahun: number, fallback: number = 0) => {
+  // Helper pencari nilai dari rkat_realisasi_tahunan secara dinamis (tahunN2 & tahunN1), opsional filter sumber_dana
+  const getRealisasiVal = (sheetNo: string, kodePos: string, tahun: number, fallback: number = 0, sumberDana?: string) => {
     const found = realisasiTahunanList.find(r =>
       String(r.sheet_no) === String(sheetNo) &&
       r.kode_pos === kodePos &&
-      Number(r.tahun) === Number(tahun)
+      Number(r.tahun) === Number(tahun) &&
+      (sumberDana ? String(r.sumber_dana || '').toLowerCase() === sumberDana.toLowerCase() : true)
     );
     return found ? Number(found.nilai) : fallback;
   };
@@ -260,9 +261,13 @@ export function computeTemplateLaporan2Data(
   let sumberSelainApbnMode: 'penerimaan_db' | 'estimasi_proporsi' = 'estimasi_proporsi';
   let sDanaMasyarakat = 0;
   let sBiayaPendidikan = 0;
-  let sPendidikanS1 = 0;
-  let sPendidikanS2S3 = 0;
   let sPendidikanDiploma = 0;
+  let sPendidikanS1 = 0;
+  let sPendidikanS2 = 0;
+  let sPendidikanS3 = 0;
+  let sPendidikanProfesi = 0;
+  let sPendidikanIpi = 0;
+  let sPendidikanLainnya = 0;
   let sDanaAbadi = 0;
   let sUsahaPtnbh = 0;
   let sKerjasama = 0;
@@ -299,15 +304,24 @@ export function computeTemplateLaporan2Data(
         text.includes('ukt') || text.includes('ipi') || text.includes('spp') ||
         text.includes('biaya pendidikan') || text.includes('pelayanan pendidikan') ||
         text.includes('uang kuliah') || text.includes('pendaftaran') || text.includes('seleksi') ||
-        text.includes('wisuda') || text.includes('praktikum') || text.includes('pendidikan')
+        text.includes('wisuda') || text.includes('praktikum') || text.includes('pendidikan') ||
+        text.includes('iuran pengembangan institusi')
       ) {
         sBiayaPendidikan += val;
-        if (text.includes('pascasarjana') || text.includes('magister') || text.includes('doktor') || text.includes('s2') || text.includes('s3')) {
-          sPendidikanS2S3 += val;
-        } else if (text.includes('diploma') || text.includes('vokasi') || text.includes('profesi') || text.includes('spesialis') || text.includes('d3') || text.includes('d4')) {
+        if (text.includes('ipi') || text.includes('iuran pengembangan institusi') || text.includes('uang pangkal') || text.includes('spu')) {
+          sPendidikanIpi += val;
+        } else if (text.includes('diploma') || text.includes('vokasi') || text.includes('d3') || text.includes('d4') || text.includes('sarjana terapan')) {
           sPendidikanDiploma += val;
-        } else {
+        } else if (text.includes('doktor') || text.includes('s3') || text.includes('s-3')) {
+          sPendidikanS3 += val;
+        } else if (text.includes('magister') || text.includes('pascasarjana') || text.includes('s2') || text.includes('s-2')) {
+          sPendidikanS2 += val;
+        } else if (text.includes('profesi') || text.includes('spesialis') || text.includes('ppds') || text.includes('koas') || text.includes('apoteker')) {
+          sPendidikanProfesi += val;
+        } else if (text.includes('sarjana') || text.includes('s1') || text.includes('s-1') || text.includes('ukt')) {
           sPendidikanS1 += val;
+        } else {
+          sPendidikanLainnya += val;
         }
       } else if (text.includes('kerjasama') || text.includes('kerja sama') || text.includes('tridharma') || text.includes('swasta') || text.includes('hibah')) {
         sKerjasama += val;
@@ -323,9 +337,13 @@ export function computeTemplateLaporan2Data(
     // Fallback proporsional jika rkat_penerimaan belum berisi data non-APBN untuk versi ini
     sDanaMasyarakat = Math.round(totalSelainApbn * 0.1);
     sBiayaPendidikan = Math.round(totalSelainApbn * 0.6);
-    sPendidikanS1 = Math.round(totalSelainApbn * 0.35);
-    sPendidikanS2S3 = Math.round(totalSelainApbn * 0.2);
-    sPendidikanDiploma = sBiayaPendidikan - sPendidikanS1 - sPendidikanS2S3;
+    sPendidikanDiploma = Math.round(sBiayaPendidikan * 0.08);
+    sPendidikanS1 = Math.round(sBiayaPendidikan * 0.45);
+    sPendidikanS2 = Math.round(sBiayaPendidikan * 0.18);
+    sPendidikanS3 = Math.round(sBiayaPendidikan * 0.07);
+    sPendidikanProfesi = Math.round(sBiayaPendidikan * 0.07);
+    sPendidikanIpi = Math.round(sBiayaPendidikan * 0.10);
+    sPendidikanLainnya = sBiayaPendidikan - (sPendidikanDiploma + sPendidikanS1 + sPendidikanS2 + sPendidikanS3 + sPendidikanProfesi + sPendidikanIpi);
     sDanaAbadi = Math.round(totalSelainApbn * 0.05);
     sUsahaPtnbh = Math.round(totalSelainApbn * 0.15);
     sKerjasama = Math.round(totalSelainApbn * 0.08);
@@ -555,7 +573,7 @@ export function computeTemplateLaporan2Data(
     return rows;
   };
 
-  // Builder Matriks historis (N-2 & N-1) yang sinkron dengan input DB rkat_realisasi_tahunan
+  // Builder Matriks historis (N-2 & N-1): prioritas baca sel eksak (sheet_no = '6') dari DB rkat_realisasi_tahunan, fallback ke Tab 3 & 4
   const buildSheet6Historical = (targetYear: number, defs: {
     op: number; dPns: number; tPns: number; dNon: number; tNon: number; rem: number; inv: number; dev: number;
     bppt: number; pln: number; dikti: number; kl: number;
@@ -574,15 +592,35 @@ export function computeTemplateLaporan2Data(
     const sDikti = getRealisasiVal('4', 'dikti_lain', targetYear, defs.dikti);
     const sKl = getRealisasiVal('4', 'kl_lain', targetYear, defs.kl);
 
+    const cell = (kompKey: string, sumberKey: string, fallback: number) =>
+      getRealisasiVal('6', kompKey, targetYear, fallback, sumberKey);
+
+    const makeRow = (
+      no: number,
+      kompKey: string,
+      komponen: string,
+      defCells: { dukman: number; bpptnbh: number; puapt: number; pln_hln: number; dikti_lain: number; kl_lain: number; selain_apbn: number }
+    ): Template2Sheet6Row => {
+      const dukManajemen = cell(kompKey, 'dukman', defCells.dukman);
+      const bpptnbh = cell(kompKey, 'bpptnbh', defCells.bpptnbh);
+      const puapt = cell(kompKey, 'puapt', defCells.puapt);
+      const plnHln = cell(kompKey, 'pln_hln', defCells.pln_hln);
+      const diktiLain = cell(kompKey, 'dikti_lain', defCells.dikti_lain);
+      const klLain = cell(kompKey, 'kl_lain', defCells.kl_lain);
+      const selainApbn = cell(kompKey, 'selain_apbn', defCells.selain_apbn);
+      const total = dukManajemen + bpptnbh + puapt + plnHln + diktiLain + klLain + selainApbn;
+      return { no, komponen, dukManajemen, bpptnbh, puapt, plnHln, diktiLain, eselonLain: 0, klLain, selainApbn, total, proporsi: 0 };
+    };
+
     const rows: Template2Sheet6Row[] = [
-      { no: 1, komponen: 'Biaya Operasional', dukManajemen: 0, bpptnbh: 0, puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: cOp, total: cOp, proporsi: 0 },
-      { no: 2, komponen: 'Biaya Dosen ASN (gaji dan tunjangan yang melekat pada gaji)', dukManajemen: cDPns, bpptnbh: 0, puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: 0, total: cDPns, proporsi: 0 },
-      { no: 3, komponen: 'Biaya Tenaga Kependidikan ASN (gaji dan tunjangan yang melekat pada gaji)', dukManajemen: cTPns, bpptnbh: 0, puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: 0, total: cTPns, proporsi: 0 },
-      { no: 4, komponen: 'Biaya Dosen NonASN (gaji dan tunjangan yang melekat pada gaji)', dukManajemen: 0, bpptnbh: Math.round(sBppt * 0.37), puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: Math.max(0, cDNon - Math.round(sBppt * 0.37)), total: cDNon, proporsi: 0 },
-      { no: 5, komponen: 'Biaya Tenaga Kependidikan NonASN (gaji dan tunjangan yang melekat pada gaji)', dukManajemen: 0, bpptnbh: sBppt - Math.round(sBppt * 0.37), puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: Math.max(0, cTNon - (sBppt - Math.round(sBppt * 0.37))), total: cTNon, proporsi: 0 },
-      { no: 6, komponen: 'Remunerasi/Imbal Jasa/Insentif/Sejenisnya', dukManajemen: 0, bpptnbh: 0, puapt: 0, plnHln: 0, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: cRem, total: cRem, proporsi: 0 },
-      { no: 7, komponen: 'Biaya Investasi (Prasarana dan Sarana)', dukManajemen: 0, bpptnbh: 0, puapt: 0, plnHln: sPln, diktiLain: 0, eselonLain: 0, klLain: 0, selainApbn: Math.max(0, cInv - sPln), total: cInv, proporsi: 0 },
-      { no: 8, komponen: 'Biaya Pengembangan', dukManajemen: 0, bpptnbh: 0, puapt: 0, plnHln: 0, diktiLain: sDikti, eselonLain: 0, klLain: sKl, selainApbn: Math.max(0, cDev - sDikti - sKl), total: cDev, proporsi: 0 }
+      makeRow(1, 'operasional', 'Biaya Operasional', { dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: cOp }),
+      makeRow(2, 'dosen_pns', 'Biaya Dosen ASN (gaji dan tunjangan yang melekat pada gaji)', { dukman: cDPns, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: 0 }),
+      makeRow(3, 'tendik_pns', 'Biaya Tenaga Kependidikan ASN (gaji dan tunjangan yang melekat pada gaji)', { dukman: cTPns, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: 0 }),
+      makeRow(4, 'dosen_non_pns', 'Biaya Dosen NonASN (gaji dan tunjangan yang melekat pada gaji)', { dukman: 0, bpptnbh: Math.round(sBppt * 0.37), puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: Math.max(0, cDNon - Math.round(sBppt * 0.37)) }),
+      makeRow(5, 'tendik_non_pns', 'Biaya Tenaga Kependidikan NonASN (gaji dan tunjangan yang melekat pada gaji)', { dukman: 0, bpptnbh: sBppt - Math.round(sBppt * 0.37), puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: Math.max(0, cTNon - (sBppt - Math.round(sBppt * 0.37))) }),
+      makeRow(6, 'remunerasi', 'Remunerasi/Imbal Jasa/Insentif/Sejenisnya', { dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: 0, kl_lain: 0, selain_apbn: cRem }),
+      makeRow(7, 'investasi', 'Biaya Investasi (Prasarana dan Sarana)', { dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: sPln, dikti_lain: 0, kl_lain: 0, selain_apbn: Math.max(0, cInv - sPln) }),
+      makeRow(8, 'pengembangan', 'Biaya Pengembangan', { dukman: 0, bpptnbh: 0, puapt: 0, pln_hln: 0, dikti_lain: sDikti, kl_lain: sKl, selain_apbn: Math.max(0, cDev - sDikti - sKl) }),
     ];
 
     const grand = rows.reduce((acc, c) => acc + c.total, 0);
@@ -643,76 +681,176 @@ export function computeTemplateLaporan2Data(
   });
 
   // =========================================================
-  // SHEET 3: 4. RINGKASAN SUMBER PEMBIAYAAN
-  // =========================================================
-  const sheet4: Template2Sheet4Row[] = [
-    { no: 'APBN', sumber: 'APBN', kategori: 'APBN', isHeader: true, realisasiN2: apbnN2, anggaranN1: apbnN1, anggaranN: totalApbn, proporsiN: grandTotalSumber > 0 ? (totalApbn / grandTotalSumber) * 100 : 0 },
-    ...apbnRows.map(r => ({
-      no: r.no,
-      sumber: r.sumber,
-      kategori: r.kategori,
-      realisasiN2: getRealisasiVal('4', r.key, tahunN2, r.defN2),
-      anggaranN1: getRealisasiVal('4', r.key, tahunN1, r.defN1),
-      anggaranN: r.valN,
-      proporsiN: grandTotalSumber > 0 ? (r.valN / grandTotalSumber) * 100 : 0
-    })),
-    { no: 'SELAIN APBN', sumber: 'SELAIN APBN', kategori: 'SELAIN APBN', isHeader: true, realisasiN2: nonApbnN2, anggaranN1: nonApbnN1, anggaranN: totalSelainApbnSumber, proporsiN: grandTotalSumber > 0 ? (totalSelainApbnSumber / grandTotalSumber) * 100 : 0 },
-    ...selainApbnRows.map(r => ({
-      no: r.no,
-      sumber: r.sumber,
-      kategori: r.kategori,
-      realisasiN2: getRealisasiVal('4', r.key, tahunN2, r.defN2),
-      anggaranN1: getRealisasiVal('4', r.key, tahunN1, r.defN1),
-      anggaranN: r.valN,
-      proporsiN: grandTotalSumber > 0 ? (r.valN / grandTotalSumber) * 100 : 0
-    })),
-    { no: 'TOTAL', sumber: 'TOTAL', kategori: 'TOTAL', isHeader: true, realisasiN2: apbnN2 + nonApbnN2, anggaranN1: apbnN1 + nonApbnN1, anggaranN: grandTotalSumber, proporsiN: 100 }
-  ];
-
-  // =========================================================
-  // SHEET 5: 6. RINCIAN SUMBER PEMBIAYAAN
-  // Sub-item APBN 100% aktual dari Tab 10 (tidak dipecah 40/60 atau 50/50 lagi!)
-  // Historis N-2 & N-1 membaca langsung dari DB rkat_realisasi_tahunan
+  // SHEET 5: 6. RINCIAN SUMBER PEMBIAYAAN (ROLL-UP OTOMATIS DARI SUB-ITEM -> INDUK -> SUBTOTAL -> TOTAL)
   // =========================================================
   const r4 = (key: string, tahun: number, def: number) => getRealisasiVal('4', key, tahun, def);
   const r7 = (key: string, tahun: number, def: number) => getRealisasiVal('7', key, tahun, def);
 
-  const diktiN2 = r4('dikti_lain', tahunN2, 115000000000);
-  const diktiN1 = r4('dikti_lain', tahunN1, 129713907730);
-  const klN2 = r4('kl_lain', tahunN2, 72000000000);
-  const klN1 = r4('kl_lain', tahunN1, 77200000000);
-  const pendN2 = r4('biaya_pendidikan', tahunN2, 1620000000000);
-  const pendN1 = r4('biaya_pendidikan', tahunN1, 1710000000000);
+  const basePlnN2 = r4('pln_hln', tahunN2, 45000000000);
+  const basePlnN1 = r4('pln_hln', tahunN1, 48070000000);
+  const baseDiktiN2 = r4('dikti_lain', tahunN2, 115000000000);
+  const baseDiktiN1 = r4('dikti_lain', tahunN1, 129713907730);
+  const baseKlN2 = r4('kl_lain', tahunN2, 72000000000);
+  const baseKlN1 = r4('kl_lain', tahunN1, 77200000000);
+  const basePendN2 = r4('biaya_pendidikan', tahunN2, 1620000000000);
+  const basePendN1 = r4('biaya_pendidikan', tahunN1, 1710000000000);
+
+  // Sub-item APBN (N-2, N-1, N)
+  const s7PlnPrimeN2 = r7('pln_prime_step', tahunN2, basePlnN2);
+  const s7PlnPrimeN1 = r7('pln_prime_step', tahunN1, basePlnN1);
+  const s7PlnRsaN2 = r7('pln_rsa', tahunN2, 0);
+  const s7PlnRsaN1 = r7('pln_rsa', tahunN1, 0);
+  const s7PlnRsaN = Math.max(0, totalPlnHln - plnPrimeStep);
+  const parentPlnN2 = s7PlnPrimeN2 + s7PlnRsaN2;
+  const parentPlnN1 = s7PlnPrimeN1 + s7PlnRsaN1;
+  const parentPlnN = plnPrimeStep + s7PlnRsaN;
+
+  const s7DiktiIkuN2 = r7('dikti_iku', tahunN2, 0);
+  const s7DiktiIkuN1 = r7('dikti_iku', tahunN1, 0);
+  const s7DiktiPenN2 = r7('dikti_penelitian', tahunN2, baseDiktiN2);
+  const s7DiktiPenN1 = r7('dikti_penelitian', tahunN1, baseDiktiN1);
+  const s7DiktiPenN = diktiPenelitianBeasiswa + totalPuapt;
+  const parentDiktiN2 = s7DiktiIkuN2 + s7DiktiPenN2;
+  const parentDiktiN1 = s7DiktiIkuN1 + s7DiktiPenN1;
+  const parentDiktiN = diktiIku + s7DiktiPenN;
+
+  const s7KlEqN2 = r7('kl_equity', tahunN2, baseKlN2);
+  const s7KlEqN1 = r7('kl_equity', tahunN1, baseKlN1);
+  const s7KlBeaN2 = r7('kl_beasiswa', tahunN2, 0);
+  const s7KlBeaN1 = r7('kl_beasiswa', tahunN1, 0);
+  const parentKlN2 = s7KlEqN2 + s7KlBeaN2;
+  const parentKlN1 = s7KlEqN1 + s7KlBeaN1;
+  const parentKlN = klEquityPenelitian + klBeasiswaKerjasama;
+
+  // Induk APBN lainnya (tanpa sub-item)
+  const s7DukmanN2 = r4('dukman', tahunN2, 483000000000);
+  const s7DukmanN1 = r4('dukman', tahunN1, 494508254000);
+  const s7BpptN2 = r4('bpptnbh', tahunN2, 165000000000);
+  const s7BpptN1 = r4('bpptnbh', tahunN1, 172942300000);
+  const s7EselonN2 = r4('eselon_lain', tahunN2, 0);
+  const s7EselonN1 = r4('eselon_lain', tahunN1, 0);
+
+  const s7ApbnN2 = s7DukmanN2 + s7BpptN2 + parentPlnN2 + parentDiktiN2 + s7EselonN2 + parentKlN2;
+  const s7ApbnN1 = s7DukmanN1 + s7BpptN1 + parentPlnN1 + parentDiktiN1 + s7EselonN1 + parentKlN1;
+  const s7ApbnN = totalRM + totalBpptnbh + parentPlnN + parentDiktiN + totalEselonLain + parentKlN;
+
+  // Sub-item Biaya Pendidikan (7 baris)
+  const s7PendDipN2 = r7('pend_diploma', tahunN2, Math.round(basePendN2 * 0.08));
+  const s7PendDipN1 = r7('pend_diploma', tahunN1, Math.round(basePendN1 * 0.08));
+  const s7PendS1N2 = r7('pend_s1', tahunN2, Math.round(basePendN2 * 0.45));
+  const s7PendS1N1 = r7('pend_s1', tahunN1, Math.round(basePendN1 * 0.45));
+  const s7PendS2N2 = r7('pend_s2', tahunN2, Math.round(basePendN2 * 0.18));
+  const s7PendS2N1 = r7('pend_s2', tahunN1, Math.round(basePendN1 * 0.18));
+  const s7PendS3N2 = r7('pend_s3', tahunN2, Math.round(basePendN2 * 0.07));
+  const s7PendS3N1 = r7('pend_s3', tahunN1, Math.round(basePendN1 * 0.07));
+  const s7PendProfN2 = r7('pend_profesi', tahunN2, Math.round(basePendN2 * 0.07));
+  const s7PendProfN1 = r7('pend_profesi', tahunN1, Math.round(basePendN1 * 0.07));
+  const s7PendIpiN2 = r7('pend_ipi', tahunN2, Math.round(basePendN2 * 0.10));
+  const s7PendIpiN1 = r7('pend_ipi', tahunN1, Math.round(basePendN1 * 0.10));
+  const s7PendLainN2 = r7('pend_lainnya', tahunN2, Math.max(0, basePendN2 - Math.round(basePendN2 * 0.95)));
+  const s7PendLainN1 = r7('pend_lainnya', tahunN1, Math.max(0, basePendN1 - Math.round(basePendN1 * 0.95)));
+
+  const parentPendN2 = s7PendDipN2 + s7PendS1N2 + s7PendS2N2 + s7PendS3N2 + s7PendProfN2 + s7PendIpiN2 + s7PendLainN2;
+  const parentPendN1 = s7PendDipN1 + s7PendS1N1 + s7PendS2N1 + s7PendS3N1 + s7PendProfN1 + s7PendIpiN1 + s7PendLainN1;
+  const parentPendN = sPendidikanDiploma + sPendidikanS1 + sPendidikanS2 + sPendidikanS3 + sPendidikanProfesi + sPendidikanIpi + sPendidikanLainnya;
+
+  // Induk SELAIN APBN lainnya
+  const s7DanaMasyN2 = r4('dana_masyarakat', tahunN2, 215000000000);
+  const s7DanaMasyN1 = r4('dana_masyarakat', tahunN1, 228000000000);
+  const s7DanaAbadiN2 = r4('dana_abadi', tahunN2, 28000000000);
+  const s7DanaAbadiN1 = r4('dana_abadi', tahunN1, 32000000000);
+  const s7UsahaN2 = r4('usaha_ptnbh', tahunN2, 85000000000);
+  const s7UsahaN1 = r4('usaha_ptnbh', tahunN1, 95000000000);
+  const s7KerjaN2 = r4('kerjasama', tahunN2, 380000000000);
+  const s7KerjaN1 = r4('kerjasama', tahunN1, 410000000000);
+  const s7KekayaanN2 = r4('kekayaan_ptnbh', tahunN2, 22000000000);
+  const s7KekayaanN1 = r4('kekayaan_ptnbh', tahunN1, 25000000000);
+  const s7ApbdN2 = r4('apbd', tahunN2, 0);
+  const s7ApbdN1 = r4('apbd', tahunN1, 0);
+  const s7PinjN2 = r4('pinjaman', tahunN2, 0);
+  const s7PinjN1 = r4('pinjaman', tahunN1, 0);
+  const s7SaldoN2 = r4('saldo_kas', tahunN2, 120000000000);
+  const s7SaldoN1 = r4('saldo_kas', tahunN1, 150000000000);
+
+  const s7NonApbnN2 = s7DanaMasyN2 + parentPendN2 + s7DanaAbadiN2 + s7UsahaN2 + s7KerjaN2 + s7KekayaanN2 + s7ApbdN2 + s7PinjN2 + s7SaldoN2;
+  const s7NonApbnN1 = s7DanaMasyN1 + parentPendN1 + s7DanaAbadiN1 + s7UsahaN1 + s7KerjaN1 + s7KekayaanN1 + s7ApbdN1 + s7PinjN1 + s7SaldoN1;
+  const s7NonApbnN = sDanaMasyarakat + parentPendN + sDanaAbadi + sUsahaPtnbh + sKerjasama + sKekayaanPtnbh + sApbd + sPinjaman + sSaldoKas;
+
+  const s7GrandN2 = s7ApbnN2 + s7NonApbnN2;
+  const s7GrandN1 = s7ApbnN1 + s7NonApbnN1;
+  const s7GrandN = s7ApbnN + s7NonApbnN;
+  const pct = (v: number) => (s7GrandN > 0 ? (v / s7GrandN) * 100 : 0);
+
+  // Sinkronkan juga baris induk Tab 4 (Ringkasan Sumber Pembiayaan) & Tab 1 (Pengesahan N-1) dengan hasil roll-up Tab 6
+  const syncParentMapN2: Record<string, number> = { pln_hln: parentPlnN2, dikti_lain: parentDiktiN2, kl_lain: parentKlN2, biaya_pendidikan: parentPendN2 };
+  const syncParentMapN1: Record<string, number> = { pln_hln: parentPlnN1, dikti_lain: parentDiktiN1, kl_lain: parentKlN1, biaya_pendidikan: parentPendN1 };
+
+  const sheet4: Template2Sheet4Row[] = [
+    { no: 'APBN', sumber: 'APBN', kategori: 'APBN', isHeader: true, realisasiN2: s7ApbnN2, anggaranN1: s7ApbnN1, anggaranN: s7ApbnN, proporsiN: pct(s7ApbnN) },
+    ...apbnRows.map(r => ({
+      no: r.no,
+      sumber: r.sumber,
+      kategori: r.kategori,
+      realisasiN2: syncParentMapN2[r.key] ?? getRealisasiVal('4', r.key, tahunN2, r.defN2),
+      anggaranN1: syncParentMapN1[r.key] ?? getRealisasiVal('4', r.key, tahunN1, r.defN1),
+      anggaranN: r.valN,
+      proporsiN: pct(r.valN)
+    })),
+    { no: 'SELAIN APBN', sumber: 'SELAIN APBN', kategori: 'SELAIN APBN', isHeader: true, realisasiN2: s7NonApbnN2, anggaranN1: s7NonApbnN1, anggaranN: s7NonApbnN, proporsiN: pct(s7NonApbnN) },
+    ...selainApbnRows.map(r => ({
+      no: r.no,
+      sumber: r.sumber,
+      kategori: r.kategori,
+      realisasiN2: syncParentMapN2[r.key] ?? getRealisasiVal('4', r.key, tahunN2, r.defN2),
+      anggaranN1: syncParentMapN1[r.key] ?? getRealisasiVal('4', r.key, tahunN1, r.defN1),
+      anggaranN: r.valN,
+      proporsiN: pct(r.valN)
+    })),
+    { no: 'TOTAL', sumber: 'TOTAL', kategori: 'TOTAL', isHeader: true, realisasiN2: s7GrandN2, anggaranN1: s7GrandN1, anggaranN: s7GrandN, proporsiN: 100 }
+  ];
+
+  // Sinkronkan juga kolom Anggaran N-1 di Sheet 1 (Pengesahan)
+  if (sheet1.length >= 8) {
+    sheet1[2].anggaranN1 = parentPlnN1;
+    sheet1[3].anggaranN1 = parentDiktiN1;
+    sheet1[5].anggaranN1 = parentKlN1;
+    sheet1[6].anggaranN1 = s7NonApbnN1;
+    sheet1[7].anggaranN1 = s7GrandN1;
+  }
 
   const sheet7: Template2Sheet7Row[] = [
-    { no: 'APBN', sumber: 'APBN', kategori: 'APBN', isHeader: true, realisasiN2: apbnN2, anggaranN1: apbnN1, anggaranN: totalApbn, proporsiN: grandTotalSumber > 0 ? (totalApbn / grandTotalSumber) * 100 : 0 },
-    { no: '1', sumber: '(7734) Dukungan Manajemen dan Pelaksanaan tugas Teknis Lainnya Ditjen Pendidikan Tinggi', kategori: 'APBN', realisasiN2: r4('dukman', tahunN2, 483000000000), anggaranN1: r4('dukman', tahunN1, 494508254000), anggaranN: totalRM, proporsiN: grandTotalSumber > 0 ? (totalRM / grandTotalSumber) * 100 : 0 },
-    { no: '2', sumber: 'Alokasi BPPTNBH', kategori: 'APBN', realisasiN2: r4('bpptnbh', tahunN2, 165000000000), anggaranN1: r4('bpptnbh', tahunN1, 172942300000), anggaranN: totalBpptnbh, proporsiN: grandTotalSumber > 0 ? (totalBpptnbh / grandTotalSumber) * 100 : 0 },
-    { no: '3', sumber: 'PLN/HLN/RMP/SBSN/KPBU', kategori: 'APBN', realisasiN2: r4('pln_hln', tahunN2, 45000000000), anggaranN1: r4('pln_hln', tahunN1, 48070000000), anggaranN: totalPlnHln, proporsiN: grandTotalSumber > 0 ? (totalPlnHln / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  a. Prime Step ADB', kategori: 'APBN', isSubItem: true, realisasiN2: r7('pln_prime_step', tahunN2, r4('pln_hln', tahunN2, 45000000000)), anggaranN1: r7('pln_prime_step', tahunN1, r4('pln_hln', tahunN1, 48070000000)), anggaranN: plnPrimeStep, proporsiN: grandTotalSumber > 0 ? (plnPrimeStep / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  b. PLN RSA UGM', kategori: 'APBN', isSubItem: true, realisasiN2: r7('pln_rsa', tahunN2, 0), anggaranN1: r7('pln_rsa', tahunN1, 0), anggaranN: Math.max(0, totalPlnHln - plnPrimeStep), proporsiN: 0 },
-    { no: '4', sumber: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN', realisasiN2: diktiN2, anggaranN1: diktiN1, anggaranN: totalDiktiLain + totalPuapt, proporsiN: grandTotalSumber > 0 ? ((totalDiktiLain + totalPuapt) / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  a. Penghargaan Capaian IKU', kategori: 'APBN', isSubItem: true, realisasiN2: r7('dikti_iku', tahunN2, 0), anggaranN1: r7('dikti_iku', tahunN1, 0), anggaranN: diktiIku, proporsiN: grandTotalSumber > 0 ? (diktiIku / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  b. Penelitian dan Beasiswa', kategori: 'APBN', isSubItem: true, realisasiN2: r7('dikti_penelitian', tahunN2, diktiN2), anggaranN1: r7('dikti_penelitian', tahunN1, diktiN1), anggaranN: diktiPenelitianBeasiswa + totalPuapt, proporsiN: grandTotalSumber > 0 ? ((diktiPenelitianBeasiswa + totalPuapt) / grandTotalSumber) * 100 : 0 },
-    { no: '5', sumber: 'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti', kategori: 'APBN', realisasiN2: r4('eselon_lain', tahunN2, 0), anggaranN1: r4('eselon_lain', tahunN1, 0), anggaranN: totalEselonLain, proporsiN: grandTotalSumber > 0 ? (totalEselonLain / grandTotalSumber) * 100 : 0 },
-    { no: '6', sumber: 'Pendanaan dari K/L lain (termasuk Dana Abadi LPDP)', kategori: 'APBN', realisasiN2: klN2, anggaranN1: klN1, anggaranN: totalKlLain, proporsiN: grandTotalSumber > 0 ? (totalKlLain / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  a. Penelitian / EQUITY', kategori: 'APBN', isSubItem: true, realisasiN2: r7('kl_equity', tahunN2, klN2), anggaranN1: r7('kl_equity', tahunN1, klN1), anggaranN: klEquityPenelitian, proporsiN: grandTotalSumber > 0 ? (klEquityPenelitian / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  b. Beasiswa dan Kontrak Kerjasama Pemerintah', kategori: 'APBN', isSubItem: true, realisasiN2: r7('kl_beasiswa', tahunN2, 0), anggaranN1: r7('kl_beasiswa', tahunN1, 0), anggaranN: klBeasiswaKerjasama, proporsiN: grandTotalSumber > 0 ? (klBeasiswaKerjasama / grandTotalSumber) * 100 : 0 },
+    { no: 'APBN', sumber: 'APBN', kategori: 'APBN', isHeader: true, realisasiN2: s7ApbnN2, anggaranN1: s7ApbnN1, anggaranN: s7ApbnN, proporsiN: pct(s7ApbnN) },
+    { no: '1', sumber: '(7734) Dukungan Manajemen dan Pelaksanaan tugas Teknis Lainnya Ditjen Pendidikan Tinggi', kategori: 'APBN', realisasiN2: s7DukmanN2, anggaranN1: s7DukmanN1, anggaranN: totalRM, proporsiN: pct(totalRM) },
+    { no: '2', sumber: 'Alokasi BPPTNBH', kategori: 'APBN', realisasiN2: s7BpptN2, anggaranN1: s7BpptN1, anggaranN: totalBpptnbh, proporsiN: pct(totalBpptnbh) },
+    { no: '3', sumber: 'PLN/HLN/RMP/SBSN/KPBU', kategori: 'APBN', realisasiN2: parentPlnN2, anggaranN1: parentPlnN1, anggaranN: parentPlnN, proporsiN: pct(parentPlnN) },
+    { no: '', sumber: '  a. Prime Step ADB', kategori: 'APBN', isSubItem: true, realisasiN2: s7PlnPrimeN2, anggaranN1: s7PlnPrimeN1, anggaranN: plnPrimeStep, proporsiN: pct(plnPrimeStep) },
+    { no: '', sumber: '  b. PLN RSA UGM', kategori: 'APBN', isSubItem: true, realisasiN2: s7PlnRsaN2, anggaranN1: s7PlnRsaN1, anggaranN: s7PlnRsaN, proporsiN: pct(s7PlnRsaN) },
+    { no: '4', sumber: 'Pendanaan Lainnya dari Ditjen Dikti', kategori: 'APBN', realisasiN2: parentDiktiN2, anggaranN1: parentDiktiN1, anggaranN: parentDiktiN, proporsiN: pct(parentDiktiN) },
+    { no: '', sumber: '  a. Penghargaan Capaian IKU', kategori: 'APBN', isSubItem: true, realisasiN2: s7DiktiIkuN2, anggaranN1: s7DiktiIkuN1, anggaranN: diktiIku, proporsiN: pct(diktiIku) },
+    { no: '', sumber: '  b. Penelitian dan Beasiswa', kategori: 'APBN', isSubItem: true, realisasiN2: s7DiktiPenN2, anggaranN1: s7DiktiPenN1, anggaranN: s7DiktiPenN, proporsiN: pct(s7DiktiPenN) },
+    { no: '5', sumber: 'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti', kategori: 'APBN', realisasiN2: s7EselonN2, anggaranN1: s7EselonN1, anggaranN: totalEselonLain, proporsiN: pct(totalEselonLain) },
+    { no: '6', sumber: 'Pendanaan dari K/L lain (termasuk Dana Abadi LPDP)', kategori: 'APBN', realisasiN2: parentKlN2, anggaranN1: parentKlN1, anggaranN: parentKlN, proporsiN: pct(parentKlN) },
+    { no: '', sumber: '  a. Penelitian / EQUITY', kategori: 'APBN', isSubItem: true, realisasiN2: s7KlEqN2, anggaranN1: s7KlEqN1, anggaranN: klEquityPenelitian, proporsiN: pct(klEquityPenelitian) },
+    { no: '', sumber: '  b. Beasiswa dan Kontrak Kerjasama Pemerintah', kategori: 'APBN', isSubItem: true, realisasiN2: s7KlBeaN2, anggaranN1: s7KlBeaN1, anggaranN: klBeasiswaKerjasama, proporsiN: pct(klBeasiswaKerjasama) },
 
-    { no: 'SELAIN APBN', sumber: 'SELAIN APBN', kategori: 'SELAIN APBN', isHeader: true, realisasiN2: nonApbnN2, anggaranN1: nonApbnN1, anggaranN: totalSelainApbnSumber, proporsiN: grandTotalSumber > 0 ? (totalSelainApbnSumber / grandTotalSumber) * 100 : 0 },
-    { no: '7', sumber: 'Dana Masyarakat', kategori: 'SELAIN APBN', realisasiN2: r4('dana_masyarakat', tahunN2, 215000000000), anggaranN1: r4('dana_masyarakat', tahunN1, 228000000000), anggaranN: sDanaMasyarakat, proporsiN: grandTotalSumber > 0 ? (sDanaMasyarakat / grandTotalSumber) * 100 : 0 },
-    { no: '8', sumber: 'Biaya Pendidikan (UKT, IPI, dan Jasa Pelayanan Pendidikan)', kategori: 'SELAIN APBN', realisasiN2: pendN2, anggaranN1: pendN1, anggaranN: sBiayaPendidikan, proporsiN: grandTotalSumber > 0 ? (sBiayaPendidikan / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  a. Program Sarjana (S1)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: r7('pend_s1', tahunN2, Math.round(pendN2 * 0.58)), anggaranN1: r7('pend_s1', tahunN1, Math.round(pendN1 * 0.58)), anggaranN: sPendidikanS1, proporsiN: grandTotalSumber > 0 ? (sPendidikanS1 / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  b. Program Pascasarjana (S2 & S3)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: r7('pend_s2s3', tahunN2, Math.round(pendN2 * 0.33)), anggaranN1: r7('pend_s2s3', tahunN1, Math.round(pendN1 * 0.33)), anggaranN: sPendidikanS2S3, proporsiN: grandTotalSumber > 0 ? (sPendidikanS2S3 / grandTotalSumber) * 100 : 0 },
-    { no: '', sumber: '  c. Program Diploma & Profesi', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: r7('pend_diploma', tahunN2, Math.max(0, pendN2 - Math.round(pendN2 * 0.58) - Math.round(pendN2 * 0.33))), anggaranN1: r7('pend_diploma', tahunN1, Math.max(0, pendN1 - Math.round(pendN1 * 0.58) - Math.round(pendN1 * 0.33))), anggaranN: sPendidikanDiploma, proporsiN: grandTotalSumber > 0 ? (sPendidikanDiploma / grandTotalSumber) * 100 : 0 },
-    { no: '9', sumber: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN', realisasiN2: r4('dana_abadi', tahunN2, 28000000000), anggaranN1: r4('dana_abadi', tahunN1, 32000000000), anggaranN: sDanaAbadi, proporsiN: grandTotalSumber > 0 ? (sDanaAbadi / grandTotalSumber) * 100 : 0 },
-    { no: '10', sumber: 'Usaha PTN Badan Hukum (Jasa, UPU, Hibah)', kategori: 'SELAIN APBN', realisasiN2: r4('usaha_ptnbh', tahunN2, 85000000000), anggaranN1: r4('usaha_ptnbh', tahunN1, 95000000000), anggaranN: sUsahaPtnbh, proporsiN: grandTotalSumber > 0 ? (sUsahaPtnbh / grandTotalSumber) * 100 : 0 },
-    { no: '11', sumber: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN', realisasiN2: r4('kerjasama', tahunN2, 380000000000), anggaranN1: r4('kerjasama', tahunN1, 410000000000), anggaranN: sKerjasama, proporsiN: grandTotalSumber > 0 ? (sKerjasama / grandTotalSumber) * 100 : 0 },
-    { no: '12', sumber: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN', realisasiN2: r4('kekayaan_ptnbh', tahunN2, 22000000000), anggaranN1: r4('kekayaan_ptnbh', tahunN1, 25000000000), anggaranN: sKekayaanPtnbh, proporsiN: grandTotalSumber > 0 ? (sKekayaanPtnbh / grandTotalSumber) * 100 : 0 },
-    { no: '13', sumber: 'APBD', kategori: 'SELAIN APBN', realisasiN2: r4('apbd', tahunN2, 0), anggaranN1: r4('apbd', tahunN1, 0), anggaranN: sApbd, proporsiN: grandTotalSumber > 0 ? (sApbd / grandTotalSumber) * 100 : 0 },
-    { no: '14', sumber: 'Pinjaman', kategori: 'SELAIN APBN', realisasiN2: r4('pinjaman', tahunN2, 0), anggaranN1: r4('pinjaman', tahunN1, 0), anggaranN: sPinjaman, proporsiN: grandTotalSumber > 0 ? (sPinjaman / grandTotalSumber) * 100 : 0 },
-    { no: '15', sumber: 'Saldo Kas', kategori: 'SELAIN APBN', realisasiN2: r4('saldo_kas', tahunN2, 120000000000), anggaranN1: r4('saldo_kas', tahunN1, 150000000000), anggaranN: sSaldoKas, proporsiN: grandTotalSumber > 0 ? (sSaldoKas / grandTotalSumber) * 100 : 0 },
-    { no: 'TOTAL', sumber: 'TOTAL', kategori: 'TOTAL', isHeader: true, realisasiN2: apbnN2 + nonApbnN2, anggaranN1: apbnN1 + nonApbnN1, anggaranN: grandTotalSumber, proporsiN: 100 }
+    { no: 'SELAIN APBN', sumber: 'SELAIN APBN', kategori: 'SELAIN APBN', isHeader: true, realisasiN2: s7NonApbnN2, anggaranN1: s7NonApbnN1, anggaranN: s7NonApbnN, proporsiN: pct(s7NonApbnN) },
+    { no: '7', sumber: 'Dana Masyarakat', kategori: 'SELAIN APBN', realisasiN2: s7DanaMasyN2, anggaranN1: s7DanaMasyN1, anggaranN: sDanaMasyarakat, proporsiN: pct(sDanaMasyarakat) },
+    { no: '8', sumber: 'Biaya Pendidikan (UKT, IPI, dan Pendapatan Jasa Pelayanan Pendidikan Lainnya dari Seluruh Jalur Penerimaan)', kategori: 'SELAIN APBN', realisasiN2: parentPendN2, anggaranN1: parentPendN1, anggaranN: parentPendN, proporsiN: pct(parentPendN) },
+    { no: '', sumber: '  a. Program Diploma', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendDipN2, anggaranN1: s7PendDipN1, anggaranN: sPendidikanDiploma, proporsiN: pct(sPendidikanDiploma) },
+    { no: '', sumber: '  b. Program Sarjana (S1)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendS1N2, anggaranN1: s7PendS1N1, anggaranN: sPendidikanS1, proporsiN: pct(sPendidikanS1) },
+    { no: '', sumber: '  c. Program Magister (S2)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendS2N2, anggaranN1: s7PendS2N1, anggaranN: sPendidikanS2, proporsiN: pct(sPendidikanS2) },
+    { no: '', sumber: '  d. Program Doktoral (S3)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendS3N2, anggaranN1: s7PendS3N1, anggaranN: sPendidikanS3, proporsiN: pct(sPendidikanS3) },
+    { no: '', sumber: '  e. Program Profesi', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendProfN2, anggaranN1: s7PendProfN1, anggaranN: sPendidikanProfesi, proporsiN: pct(sPendidikanProfesi) },
+    { no: '', sumber: '  f. Program Iuran Pengembangan Institusi (IPI)', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendIpiN2, anggaranN1: s7PendIpiN1, anggaranN: sPendidikanIpi, proporsiN: pct(sPendidikanIpi) },
+    { no: '', sumber: '  Penerimaan Pendidikan Lainnya', kategori: 'SELAIN APBN', isSubItem: true, realisasiN2: s7PendLainN2, anggaranN1: s7PendLainN1, anggaranN: sPendidikanLainnya, proporsiN: pct(sPendidikanLainnya) },
+    { no: '9', sumber: 'Pengelolaan Dana Abadi', kategori: 'SELAIN APBN', realisasiN2: s7DanaAbadiN2, anggaranN1: s7DanaAbadiN1, anggaranN: sDanaAbadi, proporsiN: pct(sDanaAbadi) },
+    { no: '10', sumber: 'Usaha PTN Badan Hukum (Jasa, UPU, Hibah)', kategori: 'SELAIN APBN', realisasiN2: s7UsahaN2, anggaranN1: s7UsahaN1, anggaranN: sUsahaPtnbh, proporsiN: pct(sUsahaPtnbh) },
+    { no: '11', sumber: 'Kerjasama Tridharma Perguruan Tinggi', kategori: 'SELAIN APBN', realisasiN2: s7KerjaN2, anggaranN1: s7KerjaN1, anggaranN: sKerjasama, proporsiN: pct(sKerjasama) },
+    { no: '12', sumber: 'Pengelolaan Kekayaan PTN Badan Hukum', kategori: 'SELAIN APBN', realisasiN2: s7KekayaanN2, anggaranN1: s7KekayaanN1, anggaranN: sKekayaanPtnbh, proporsiN: pct(sKekayaanPtnbh) },
+    { no: '13', sumber: 'APBD', kategori: 'SELAIN APBN', realisasiN2: s7ApbdN2, anggaranN1: s7ApbdN1, anggaranN: sApbd, proporsiN: pct(sApbd) },
+    { no: '14', sumber: 'Pinjaman', kategori: 'SELAIN APBN', realisasiN2: s7PinjN2, anggaranN1: s7PinjN1, anggaranN: sPinjaman, proporsiN: pct(sPinjaman) },
+    { no: '15', sumber: 'Saldo Kas', kategori: 'SELAIN APBN', realisasiN2: s7SaldoN2, anggaranN1: s7SaldoN1, anggaranN: sSaldoKas, proporsiN: pct(sSaldoKas) },
+    { no: 'TOTAL', sumber: 'TOTAL', kategori: 'TOTAL', isHeader: true, realisasiN2: s7GrandN2, anggaranN1: s7GrandN1, anggaranN: s7GrandN, proporsiN: 100 }
   ];
 
   void sheet3Keys;
