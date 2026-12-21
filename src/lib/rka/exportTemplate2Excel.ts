@@ -8,7 +8,7 @@ export interface ExportTemplate2Params {
   versiFilter: string;
   dataList?: any[];
   lampiranRkaData?: any;
-  appendExtraSheets?: (wb: ExcelJS.Workbook) => Promise<void> | void;
+  appendExtraSheets?: (wb: ExcelJS.Workbook, t2Data?: any) => Promise<void> | void;
 }
 
 export interface SarprasExportRow {
@@ -623,7 +623,7 @@ export async function exportTemplate2ExcelJS({
   ws10.columns = w10.map((width) => ({ width }));
 
   if (appendExtraSheets) {
-    await appendExtraSheets(wb);
+    await appendExtraSheets(wb, template2Data);
   }
 
   const sheetCount = wb.worksheets.length;

@@ -4401,7 +4401,7 @@ export default function RkaLaporanPage() {
   };
 
   // Helper 3: Build Sheet RKAT Penerimaan (Raw DB Source)
-  const buildPenerimaanRawWorksheet = (wb: ExcelJS.Workbook) => {
+  const buildPenerimaanRawWorksheet = (wb: ExcelJS.Workbook, t2Data?: any) => {
     const ws = wb.addWorksheet('RKAT Penerimaan', {
       views: [{ showGridLines: true }]
     });
@@ -4425,6 +4425,7 @@ export default function RkaLaporanPage() {
       'UNIT KERJA',
       'KODE / NAMA AKUN',
       'KELOMPOK PENERIMAAN',
+      'JENIS PENERIMAAN (DISTRIBUSI LAPORAN)',
       'KETERANGAN / RINCIAN',
       'VOLUME',
       'TARIF (RP)',
@@ -4453,6 +4454,67 @@ export default function RkaLaporanPage() {
       };
     });
 
+    // Peta distribusi setiap baris penerimaan ke pos/jenis penerimaan di laporan aktif
+    const makePenMatchKey = (r: any) =>
+      `${String(r?.unit_kerja || '').trim()}|${String(r?.nama_akun_penerimaan || r?.akun || '').trim()}|${String(r?.keterangan || '').trim()}|${Number(r?.renterima_pagu ?? r?.renterima_jumlah ?? 0)}`;
+
+    const penDistById = new Map<string, string>();
+    const penDistByKey = new Map<string, string>();
+
+    if (isKemen && t2Data?.sheet7) {
+      const s7Rows = Array.isArray(t2Data.sheet7) ? t2Data.sheet7 : (t2Data.sheet7.items || []);
+      let curParent = '';
+      s7Rows.forEach((it: any) => {
+        const noStr = String(it.no || '').trim();
+        const ur = String(it.uraian || '').trim();
+        const kat = String(it.kategori || '').trim();
+        if (noStr && /^\d+$/.test(noStr)) {
+          curParent = ur;
+        }
+        if (Array.isArray(it.detailRows) && it.detailRows.length > 0) {
+          const parts = [kat];
+          if (curParent && curParent.toLowerCase() !== ur.toLowerCase() && curParent.toLowerCase() !== kat.toLowerCase()) {
+            parts.push(curParent);
+          }
+          if (ur && ur.toLowerCase() !== kat.toLowerCase()) {
+            parts.push(ur);
+          }
+          const distLabel = parts.filter(Boolean).join(' >> ');
+          it.detailRows.forEach((dr: any) => {
+            if (dr?.id !== undefined && dr?.id !== null) penDistById.set(String(dr.id), distLabel);
+            penDistByKey.set(makePenMatchKey(dr), distLabel);
+          });
+        }
+      });
+    } else if (pptProposalData?.penerimaan) {
+      (pptProposalData.penerimaan.sections || []).forEach((sec: any) => {
+        const secTitle = String(sec.title || '').trim();
+        (sec.items || []).forEach((item: any) => {
+          const itemLabel = String(item.label || '').trim();
+          if (Array.isArray(item.subItems) && item.subItems.length > 0) {
+            item.subItems.forEach((sub: any) => {
+              const distLabel = `${secTitle} >> ${itemLabel} >> ${String(sub.label || '').trim()}`;
+              (sub.rows || []).forEach((dr: any) => {
+                if (dr?.id !== undefined && dr?.id !== null) penDistById.set(String(dr.id), distLabel);
+                penDistByKey.set(makePenMatchKey(dr), distLabel);
+              });
+            });
+          } else {
+            const distLabel = `${secTitle} >> ${itemLabel}`;
+            (item.rows || []).forEach((dr: any) => {
+              if (dr?.id !== undefined && dr?.id !== null) penDistById.set(String(dr.id), distLabel);
+              penDistByKey.set(makePenMatchKey(dr), distLabel);
+            });
+          }
+        });
+      });
+      (pptProposalData.penerimaan.lainnya?.rows || []).forEach((dr: any) => {
+        const distLabel = pptProposalData.penerimaan.lainnya?.label || 'Penerimaan Lainnya / Surplus TA Lalu';
+        if (dr?.id !== undefined && dr?.id !== null) penDistById.set(String(dr.id), distLabel);
+        penDistByKey.set(makePenMatchKey(dr), distLabel);
+      });
+    }
+
     let totalPaguPenerimaan = 0;
     allDetailPenerimaanRows.forEach((r, idx) => {
       const pagu = Number(r.renterima_pagu) || 0;
@@ -4466,11 +4528,20 @@ export default function RkaLaporanPage() {
         propStr = String(rowProp).includes('%') ? String(rowProp) : `${rowProp}%`;
       }
 
+      const jenisDistribusi =
+        (r?.id !== undefined && r?.id !== null ? penDistById.get(String(r.id)) : undefined) ||
+        penDistByKey.get(makePenMatchKey(r)) ||
+        (r.tags && (r.tags['RKA Kementrian'] || r.tags['rka kementrian'])) ||
+        r.format_proposal ||
+        r.kelompok_penerimaan ||
+        'Belum Terpetakan';
+
       const dataRow = ws.addRow([
         idx + 1,
         r.unit_kerja || '-',
         r.nama_akun_penerimaan || r.akun || '-',
         r.kelompok_penerimaan || r.format_proposal || '-',
+        jenisDistribusi,
         r.keterangan || '-',
         vol,
         tarif,
@@ -4500,12 +4571,12 @@ export default function RkaLaporanPage() {
         } else if (colIndex === 2) {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
           cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
-        } else if (colIndex === 6 || colIndex === 7) {
+        } else if (colIndex === 7 || colIndex === 8) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
           cell.numFmt = '#,##0';
-        } else if (colIndex === 9 || colIndex === 10 || colIndex === 11) {
+        } else if (colIndex === 10 || colIndex === 11 || colIndex === 12) {
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        } else if (colIndex === 12) {
+        } else if (colIndex === 13) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
           cell.numFmt = '#,##0';
           cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
@@ -4517,7 +4588,7 @@ export default function RkaLaporanPage() {
 
     // Total Row Penerimaan
     const totalRow = ws.addRow([
-      '', 'TOTAL KESELURUHAN PENERIMAAN', '', '', '', '', '', '',
+      '', 'TOTAL KESELURUHAN PENERIMAAN', '', '', '', '', '', '', '',
       `TOTAL (${allDetailPenerimaanRows.length.toLocaleString('id-ID')} BARIS DATA)`,
       '', '', totalPaguPenerimaan
     ]);
@@ -4531,16 +4602,16 @@ export default function RkaLaporanPage() {
         left: { style: 'thin', color: { argb: 'FFA7F3D0' } },
         right: { style: 'thin', color: { argb: 'FFA7F3D0' } }
       };
-      if (colIndex === 12) {
+      if (colIndex === 13) {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.numFmt = '#,##0';
       } else {
-        cell.alignment = { horizontal: colIndex === 9 ? 'right' : 'left', vertical: 'middle' };
+        cell.alignment = { horizontal: colIndex === 10 ? 'right' : 'left', vertical: 'middle' };
       }
     });
 
     ws.columns = [
-      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 40 },
+      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 40 },
       { width: 14 }, { width: 18 }, { width: 22 }, { width: 16 }, { width: 12 }, { width: 10 }, { width: 25 }
     ];
   };
@@ -4611,6 +4682,7 @@ export default function RkaLaporanPage() {
       'UNIT KERJA',
       'KODE / NAMA AKUN',
       'KLASIFIKASI / FORMAT LAPORAN',
+      'JENIS PENGELUARAN (DISTRIBUSI LAPORAN)',
       'PROGRAM',
       'KEGIATAN',
       'LINGKUP KEGIATAN',
@@ -4628,7 +4700,7 @@ export default function RkaLaporanPage() {
       : ['PAGU ANGGARAN (RP)'];
 
     const headers = [...baseHeaders, ...versionHeaders];
-    const firstMoneyColIdx = baseHeaders.length + 1; // 1-indexed = 12
+    const firstMoneyColIdx = baseHeaders.length + 1; // 1-indexed = 13
 
     const headerRow = ws.addRow(headers);
     headerRow.height = 28;
@@ -4655,6 +4727,52 @@ export default function RkaLaporanPage() {
       return `txt:${String(r?.unit || '').trim()}|${String(r?.akun_detail || '').trim()}|${String(r?.kegiatan || '').trim()}|${String(r?.uraian_belanja || '').trim()}`;
     };
 
+    // Peta distribusi setiap baris belanja ke pos/jenis pengeluaran di laporan aktif
+    const distById = new Map<string, string>();
+    const distByKey = new Map<string, string>();
+    if (isKemen && lampiranRkaData?.items) {
+      let curHeader = '';
+      lampiranRkaData.items.forEach((it: any) => {
+        if (it.isBlock) {
+          curHeader = '';
+        } else if (it.isHeader && it.level <= 2) {
+          curHeader = String(it.uraian || '').trim();
+        }
+        if (Array.isArray(it.directRows) && it.directRows.length > 0) {
+          const blk = String(it.block || '').trim();
+          const ur = String(it.uraian || '').trim();
+          const parts = [blk];
+          if (curHeader && curHeader.toLowerCase() !== ur.toLowerCase() && curHeader.toLowerCase() !== blk.toLowerCase()) {
+            parts.push(curHeader);
+          }
+          if (ur && ur.toLowerCase() !== blk.toLowerCase()) {
+            parts.push(ur);
+          }
+          const distLabel = parts.filter(Boolean).join(' >> ');
+          it.directRows.forEach((dr: any) => {
+            if (dr?.id !== undefined && dr?.id !== null) distById.set(String(dr.id), distLabel);
+            distByKey.set(makeRowMatchKey(dr), distLabel);
+          });
+        }
+      });
+    } else if (pptProposalData?.pengeluaran) {
+      (pptProposalData.pengeluaran.sections || []).forEach((sec: any) => {
+        const secTitle = String(sec.title || '').trim();
+        (sec.items || []).forEach((item: any) => {
+          const distLabel = `${secTitle} >> ${String(item.label || '').trim()}`;
+          (item.rows || []).forEach((dr: any) => {
+            if (dr?.id !== undefined && dr?.id !== null) distById.set(String(dr.id), distLabel);
+            distByKey.set(makeRowMatchKey(dr), distLabel);
+          });
+        });
+      });
+      (pptProposalData.pengeluaran.lainnya?.rows || []).forEach((dr: any) => {
+        const distLabel = 'Pengeluaran Lainnya';
+        if (dr?.id !== undefined && dr?.id !== null) distById.set(String(dr.id), distLabel);
+        distByKey.set(makeRowMatchKey(dr), distLabel);
+      });
+    }
+
     const versionTotals: number[] = versionHeaders.map(() => 0);
 
     rowsToExport.forEach((r, idx) => {
@@ -4663,6 +4781,10 @@ export default function RkaLaporanPage() {
       const namaAkun = (r.akun_detail || r.nama_akun || r.akun || '-').trim();
       const sumberDana = (r.sumber_dana_nama || r.sumber_dana || '-').trim();
       const rowKey = makeRowMatchKey(r);
+      const jenisDistribusi =
+        (r?.id !== undefined && r?.id !== null ? distById.get(String(r.id)) : undefined) ||
+        distByKey.get(rowKey) ||
+        classification;
 
       let moneyValues: number[] = [];
       if (showComparison) {
@@ -4688,6 +4810,7 @@ export default function RkaLaporanPage() {
         r.unit || '-',
         namaAkun,
         classification,
+        jenisDistribusi,
         r.program || '-',
         r.kegiatan || '-',
         r.lingkup_kegiatan || '-',
@@ -4717,7 +4840,7 @@ export default function RkaLaporanPage() {
         } else if (colIndex === 2) {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
           cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
-        } else if (colIndex === 10 || colIndex === 11) {
+        } else if (colIndex === 11 || colIndex === 12) {
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
         } else if (colIndex >= firstMoneyColIdx) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
@@ -4742,7 +4865,7 @@ export default function RkaLaporanPage() {
 
     // Total Row Belanja
     const totalRow = ws.addRow([
-      '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '',
+      '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '', '',
       `TOTAL (${rowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
       '', '', '', ...versionTotals
     ]);
@@ -4760,12 +4883,12 @@ export default function RkaLaporanPage() {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.numFmt = '#,##0';
       } else {
-        cell.alignment = { horizontal: colIndex === 8 ? 'right' : 'left', vertical: 'middle' };
+        cell.alignment = { horizontal: colIndex === 9 ? 'right' : 'left', vertical: 'middle' };
       }
     });
 
     ws.columns = [
-      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 25 },
+      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 25 },
       { width: 30 }, { width: 25 }, { width: 45 }, { width: 26 }, { width: 14 }, { width: 10 },
       ...versionHeaders.map(() => ({ width: 22 }))
     ];
@@ -4826,7 +4949,7 @@ export default function RkaLaporanPage() {
   };
 
   // Helper reusable: ambil perbandingan antar versi lalu tambahkan sheet RKAT Penerimaan & RKAT Pengeluaran ke workbook
-  const appendRkatRawSheetsToWorkbook = async (wb: ExcelJS.Workbook) => {
+  const appendRkatRawSheetsToWorkbook = async (wb: ExcelJS.Workbook, t2Data?: any) => {
     let versionComparison:
       | { versions: { kode: string; nama: string; keterangan?: string }[]; paguMaps: Record<string, Map<string, number>> }
       | undefined = undefined;
@@ -4842,12 +4965,12 @@ export default function RkaLaporanPage() {
         const paguMaps: Record<string, Map<string, number>> = {};
         const activeLower = versiFilter.toLowerCase();
 
-        // Fetch versi pembanding selain versi aktif secara paralel (maks 5 versi agar tetap cepat)
+        // Fetch versi pembanding selain versi aktif secara berurutan + mode slim (ringan & anti-timeout Supabase)
         const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
-        await Promise.all(
-          otherVersions.map(async (v: any) => {
+        for (const v of otherVersions) {
+          for (let attempt = 0; attempt < 2; attempt++) {
             try {
-              let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
+              let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
               if (unitFilter !== 'ALL') u += `&unit=${encodeURIComponent(unitFilter)}`;
               let uAdj = `/api/rka/penyesuaian?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
               if (unitFilter !== 'ALL') uAdj += `&unit=${encodeURIComponent(unitFilter)}`;
@@ -4861,16 +4984,19 @@ export default function RkaLaporanPage() {
                 rAdj ? rAdj.json().catch(() => null) : Promise.resolve(null),
               ]);
 
-              const m = new Map<string, number>();
-              if (j.success && Array.isArray(j.data)) {
-                j.data.forEach((row: any) => {
-                  const key =
-                    row?.db_id && String(row.db_id).trim() !== '' && String(row.db_id).trim() !== '0'
-                      ? `db:${String(row.db_id).trim()}`
-                      : `txt:${String(row?.unit || '').trim()}|${String(row?.akun_detail || '').trim()}|${String(row?.kegiatan || '').trim()}|${String(row?.uraian_belanja || '').trim()}`;
-                  m.set(key, (m.get(key) || 0) + (Number(row?.anggaran) || 0));
-                });
+              if (!j?.success || !Array.isArray(j.data)) {
+                if (attempt === 0) continue;
+                break;
               }
+
+              const m = new Map<string, number>();
+              j.data.forEach((row: any) => {
+                const key =
+                  row?.db_id && String(row.db_id).trim() !== '' && String(row.db_id).trim() !== '0'
+                    ? `db:${String(row.db_id).trim()}`
+                    : `txt:${String(row?.unit || '').trim()}|${String(row?.akun_detail || '').trim()}|${String(row?.kegiatan || '').trim()}|${String(row?.uraian_belanja || '').trim()}`;
+                m.set(key, (m.get(key) || 0) + (Number(row?.anggaran) || 0));
+              });
               if (sertakanPenyesuaian && jAdj?.success && Array.isArray(jAdj.data)) {
                 jAdj.data.forEach((adj: any) => {
                   if (adj.modul !== 'pengeluaran') return;
@@ -4884,15 +5010,18 @@ export default function RkaLaporanPage() {
                 });
               }
               paguMaps[v.kode] = m;
-            } catch (e) {}
-          })
-        );
+              break;
+            } catch (e) {
+              if (attempt === 0) continue;
+            }
+          }
+        }
         versionComparison = { versions, paguMaps };
       }
     } catch (e) {}
 
-    // Sheet: RKAT Penerimaan (DB)
-    buildPenerimaanRawWorksheet(wb);
+    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan)
+    buildPenerimaanRawWorksheet(wb, t2Data);
 
     // Sheet: RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
     buildPengeluaranRawWorksheet(wb, versionComparison);

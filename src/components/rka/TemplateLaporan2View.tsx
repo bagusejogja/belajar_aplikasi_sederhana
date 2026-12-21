@@ -40,7 +40,7 @@ interface TemplateLaporan2ViewProps {
   hideSubTabs?: boolean;
   autoExportSignal?: number;
   autoExportWordSignal?: number;
-  onAppendExtraExcelSheets?: (wb: any) => Promise<void> | void;
+  onAppendExtraExcelSheets?: (wb: any, t2Data?: any) => Promise<void> | void;
 }
 
 const SQL_MIGRATION_TEXT = `-- SQL MIGRATION SUPABASE: rkat_realisasi_tahunan

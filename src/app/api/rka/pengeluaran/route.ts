@@ -22,6 +22,7 @@ export async function GET(request: Request) {
     const onlyClassified = searchParams.get('only_classified'); // 'true' | 'false'
     const targetFormat = searchParams.get('format');
     const versiParam = searchParams.get('versi') || 'v1';
+    const isSlim = searchParams.get('slim') === 'true';
     
     // Probe apakah kolom db_id dan versi_anggaran sudah ada di schema Supabase (hanya probe 1x saat runtime)
     let selectFields = 'id, db_id, unit, tahun_anggaran, kelompok_indikator_program, program, kegiatan, lingkup_kegiatan, uraian_belanja, akun_detail, prioritas, anggaran, realisasi, laporan_kementerian, laporan_webometrics, identifikasi_lain, tags, sumber_dana_nama, versi_anggaran';
@@ -55,6 +56,13 @@ export async function GET(request: Request) {
         hasNullVersiRows = Boolean(!nullProbe.error && nullProbe.data && nullProbe.data.length > 0);
       }
       cachedPengeluaranSchema = { selectFields, hasDbIdColumn, hasVersiColumn, hasNullVersiRows };
+    }
+
+    // Mode slim khusus perbandingan pagu antar versi (tanpa kolom JSONB tags/program/lingkup -> 10x lebih ringan & cepat)
+    if (isSlim) {
+      selectFields = hasDbIdColumn
+        ? 'id, db_id, unit, akun_detail, kegiatan, uraian_belanja, anggaran'
+        : 'id, unit, akun_detail, kegiatan, uraian_belanja, anggaran';
     }
 
     const applyVersiFilter = (query: any) => {
