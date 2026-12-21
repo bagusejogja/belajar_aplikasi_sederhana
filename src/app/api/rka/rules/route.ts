@@ -296,7 +296,14 @@ export async function PUT(request: Request) {
       let rulesQuery = supabaseAdmin.from('rka_rules').select('*').eq('modul', 'penerimaan').order('priority', { ascending: false }).order('id', { ascending: true });
       if (ruleId) rulesQuery = rulesQuery.eq('id', ruleId);
       if (targetFormat && targetFormat !== 'ALL') {
-        rulesQuery = rulesQuery.ilike('target_field', `%${targetFormat}%`);
+        const tfLower = targetFormat.toLowerCase().trim();
+        if (tfLower.includes('kementr') || tfLower.includes('kementer')) {
+          rulesQuery = rulesQuery.or('target_field.ilike.%kementr%,target_field.ilike.%kementer%,target_field.eq.laporan_kementerian');
+        } else if (tfLower.includes('proposal') || tfLower.includes('rkat')) {
+          rulesQuery = rulesQuery.or('target_field.ilike.%proposal%,target_field.ilike.%rkat%,target_field.eq.format_proposal');
+        } else {
+          rulesQuery = rulesQuery.ilike('target_field', `%${targetFormat}%`);
+        }
       }
       const { data: rulesList, error: rulesErr } = await rulesQuery;
       if (rulesErr) throw rulesErr;
@@ -309,8 +316,11 @@ export async function PUT(request: Request) {
           tags: {}
         };
         if (targetFormat && targetFormat !== 'ALL') {
-          if (targetFormat.toLowerCase().includes('kelompok')) {
+          const tfLower = targetFormat.toLowerCase().trim();
+          if (tfLower.includes('kelompok')) {
             resetFields = { kelompok_penerimaan: null };
+          } else if (tfLower.includes('kementr') || tfLower.includes('kementer')) {
+            resetFields = { tags: {} };
           } else {
             resetFields = { format_proposal: null };
           }
@@ -345,6 +355,15 @@ export async function PUT(request: Request) {
 
         if (tf === 'kelompok_penerimaan') {
           updatePayload.kelompok_penerimaan = nilai;
+        } else if (
+          tf === 'laporan_kementerian' ||
+          tf === 'rka kementrian' ||
+          tf === 'rka kementerian' ||
+          tf.includes('kementr') ||
+          tf.includes('kementer')
+        ) {
+          // Khusus RKA Kementerian: simpan di tags['RKA Kementrian'] tanpa menyentuh format_proposal (Proposal RKAT aman!)
+          updatePayload.tags = { ['RKA Kementrian']: nilai };
         } else {
           updatePayload.format_proposal = nilai;
           updatePayload.tags = { ['proposal rkat']: nilai };

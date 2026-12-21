@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { 
-  Building2, FileSpreadsheet, Eye, EyeOff, Filter, 
+import {
+  Building2, FileSpreadsheet, Eye, EyeOff, Filter,
   Search, ArrowUpDown, Layers, CheckCircle2, ChevronDown, ChevronRight,
   Download, FileText, Landmark, Wallet, DollarSign, Database, Copy, Check,
   RefreshCw, Server, AlertCircle, Info, Save, Edit3, RotateCcw,
@@ -11,17 +11,17 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Table, TableHeader, TableBody, TableRow, TableHead, TableCell 
+import {
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
-import { 
+import {
   TemplateLaporan2Data,
   Template2Sheet6Row,
-  computeTemplateLaporan2Data 
+  computeTemplateLaporan2Data
 } from '@/lib/rka/templateLaporan2Data';
 import { exportTemplate2ExcelJS } from '@/lib/rka/exportTemplate2Excel';
 import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
@@ -30,6 +30,7 @@ interface TemplateLaporan2ViewProps {
   dataList: any[];
   penyesuaianList: any[];
   penerimaanList?: any[];
+  rulesList?: any[];
   tahunFilter: string;
   versiFilter: string;
   formatRp: (val: number) => string;
@@ -39,6 +40,7 @@ interface TemplateLaporan2ViewProps {
   hideSubTabs?: boolean;
   autoExportSignal?: number;
   autoExportWordSignal?: number;
+  onAppendExtraExcelSheets?: (wb: any) => Promise<void> | void;
 }
 
 const SQL_MIGRATION_TEXT = `-- SQL MIGRATION SUPABASE: rkat_realisasi_tahunan
@@ -108,12 +110,19 @@ const INITIAL_SHEET7_SUB_ITEMS = [
   { no: '6.a', key: 'kl_equity', label: 'K/L Lain — a. Penelitian / EQUITY', kategori: 'APBN', defN2: 72000000000, defN1: 77200000000 },
   { no: '6.b', key: 'kl_beasiswa', label: 'K/L Lain — b. Beasiswa & Kontrak Kerjasama Pemerintah', kategori: 'APBN', defN2: 0, defN1: 0 },
   { no: '8.a', key: 'pend_diploma', label: 'Biaya Pendidikan — a. Program Diploma', kategori: 'SELAIN APBN', defN2: 129600000000, defN1: 136800000000 },
-  { no: '8.b', key: 'pend_s1', label: 'Biaya Pendidikan — b. Program Sarjana (S1)', kategori: 'SELAIN APBN', defN2: 729000000000, defN1: 769500000000 },
-  { no: '8.c', key: 'pend_s2', label: 'Biaya Pendidikan — c. Program Magister (S2)', kategori: 'SELAIN APBN', defN2: 291600000000, defN1: 307800000000 },
-  { no: '8.d', key: 'pend_s3', label: 'Biaya Pendidikan — d. Program Doktoral (S3)', kategori: 'SELAIN APBN', defN2: 113400000000, defN1: 119700000000 },
-  { no: '8.e', key: 'pend_profesi', label: 'Biaya Pendidikan — e. Program Profesi', kategori: 'SELAIN APBN', defN2: 113400000000, defN1: 119700000000 },
-  { no: '8.f', key: 'pend_ipi', label: 'Biaya Pendidikan — f. Program Iuran Pengembangan Institusi (IPI)', kategori: 'SELAIN APBN', defN2: 162000000000, defN1: 171000000000 },
-  { no: '8.g', key: 'pend_lainnya', label: 'Biaya Pendidikan — Penerimaan Pendidikan Lainnya', kategori: 'SELAIN APBN', defN2: 81000000000, defN1: 85500000000 }
+  { no: '8.b', key: 'pend_s1', label: 'Biaya Pendidikan — b. Program Sarjana (S1)', kategori: 'SELAIN APBN', defN2: 680400000000, defN1: 718200000000 },
+  { no: '8.c', key: 'pend_s2', label: 'Biaya Pendidikan — c. Program Magister (S2)', kategori: 'SELAIN APBN', defN2: 259200000000, defN1: 273600000000 },
+  { no: '8.d', key: 'pend_s3', label: 'Biaya Pendidikan — d. Program Doktoral (S3)', kategori: 'SELAIN APBN', defN2: 97200000000, defN1: 102600000000 },
+  { no: '8.e', key: 'pend_profesi', label: 'Biaya Pendidikan — e. Program Profesi', kategori: 'SELAIN APBN', defN2: 97200000000, defN1: 102600000000 },
+  { no: '8.f', key: 'pend_sub_spesialis', label: 'Biaya Pendidikan — f. Program Sub Spesialis', kategori: 'SELAIN APBN', defN2: 32400000000, defN1: 34200000000 },
+  { no: '8.g', key: 'pend_spesialis', label: 'Biaya Pendidikan — g. Program Spesialis', kategori: 'SELAIN APBN', defN2: 81000000000, defN1: 85500000000 },
+  { no: '8.h', key: 'pend_ipi', label: 'Biaya Pendidikan — h. Iuran Pengembangan Institusi (IPI)', kategori: 'SELAIN APBN', defN2: 162000000000, defN1: 171000000000 },
+  { no: '8.i', key: 'pend_lainnya', label: 'Biaya Pendidikan — Penerimaan Pendidikan Lainnya', kategori: 'SELAIN APBN', defN2: 81000000000, defN1: 85500000000 },
+  { no: '10.a', key: 'usaha_jasa', label: 'Usaha PTN-BH — a. Penerimaan Jasa Universitas', kategori: 'SELAIN APBN', defN2: 42500000000, defN1: 47500000000 },
+  { no: '10.b', key: 'usaha_upu', label: 'Usaha PTN-BH — b. Penerimaan dari Unit Pendukung Universitas', kategori: 'SELAIN APBN', defN2: 29750000000, defN1: 33250000000 },
+  { no: '10.c', key: 'usaha_aset', label: 'Usaha PTN-BH — c. Penerimaan Pemanfaatan Aset', kategori: 'SELAIN APBN', defN2: 12750000000, defN1: 14250000000 },
+  { no: '11.a', key: 'kerja_kerjasama', label: 'Kerjasama Tridharma — Penerimaan Kerjasama', kategori: 'SELAIN APBN', defN2: 285000000000, defN1: 307500000000 },
+  { no: '11.b', key: 'kerja_hibah', label: 'Kerjasama Tridharma — Penerimaan Hibah dan Donasi', kategori: 'SELAIN APBN', defN2: 95000000000, defN1: 102500000000 }
 ];
 
 const MATRIX_SUMBER_COLS = [
@@ -231,6 +240,7 @@ export default function TemplateLaporan2View({
   dataList,
   penyesuaianList,
   penerimaanList = [],
+  rulesList = [],
   tahunFilter,
   versiFilter,
   formatRp,
@@ -239,7 +249,8 @@ export default function TemplateLaporan2View({
   onSheetChange,
   hideSubTabs,
   autoExportSignal,
-  autoExportWordSignal
+  autoExportWordSignal,
+  onAppendExtraExcelSheets
 }: TemplateLaporan2ViewProps) {
   // Parsing tahun N, N-1, N-2
   const tahunN = parseInt(tahunFilter) || 2026;
@@ -251,6 +262,17 @@ export default function TemplateLaporan2View({
 
   // Mode tampilan 3 tabel matriks Sheet 6
   const [sheet6TableMode, setSheet6TableMode] = useState<'all' | 'n2' | 'n1' | 'n'>('all');
+  // State baris terbuka (ikon mata) di Tab 6 Rincian Sumber Pembiayaan
+  const [expandedSheet7Idx, setExpandedSheet7Idx] = useState<Set<number>>(new Set());
+
+  const toggleSheet7Row = (idx: number) => {
+    setExpandedSheet7Idx(prev => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
 
   // Pilihan Sheet Aktif di Halaman Utama
   const [activeSheet, setActiveSheet] = useState<
@@ -483,8 +505,8 @@ export default function TemplateLaporan2View({
 
     const items =
       editorSubSheet === 'sheet3' ? INITIAL_SHEET3_ITEMS :
-      editorSubSheet === 'sheet4' ? INITIAL_SHEET4_ITEMS :
-      INITIAL_SHEET7_SUB_ITEMS;
+        editorSubSheet === 'sheet4' ? INITIAL_SHEET4_ITEMS :
+          INITIAL_SHEET7_SUB_ITEMS;
 
     let applied = 0;
     const updates: { [key: string]: { n2: number; n1: number } } = {};
@@ -498,8 +520,8 @@ export default function TemplateLaporan2View({
       } else if (cols.length === 1) {
         const prev =
           editorSubSheet === 'sheet3' ? formSheet3[item.key] :
-          editorSubSheet === 'sheet4' ? formSheet4[item.key] :
-          formSheet7[item.key];
+            editorSubSheet === 'sheet4' ? formSheet4[item.key] :
+              formSheet7[item.key];
         updates[item.key] = { n2: parseExcelNum(cols[0]), n1: prev?.n1 ?? item.defN1 };
         applied++;
       }
@@ -652,10 +674,10 @@ export default function TemplateLaporan2View({
     }
   };
 
-  // Komputasi data untuk seluruh 5 sheet dengan memasukkan realisasiTahunanList, data Tab 10 Lampiran RKA, tahunN, dan penerimaanList
+  // Komputasi data untuk seluruh 5 sheet dengan memasukkan realisasiTahunanList, data Tab 10 Lampiran RKA, tahunN, penerimaanList, dan rulesList (live evaluasi rule penerimaan!)
   const template2Data: TemplateLaporan2Data = useMemo(() => {
-    return computeTemplateLaporan2Data(dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList);
-  }, [dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList]);
+    return computeTemplateLaporan2Data(dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList, rulesList);
+  }, [dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList, rulesList]);
 
   const handleCopySql = () => {
     navigator.clipboard.writeText(SQL_MIGRATION_TEXT);
@@ -669,11 +691,12 @@ export default function TemplateLaporan2View({
   const isExportingExcelRef = useRef(false);
   const isExportingWordRef = useRef(false);
 
-  // Handle Export Excel 9 Sheet Lengkap (Rapi & Terformat dengan ExcelJS: Sheet 1, 2, 3, 4, 5, 6, 7, 8, 10)
+  // Handle Export Excel 11 Sheet Lengkap (9 Sheet RKA Kementerian + RKAT Penerimaan + RKAT Pengeluaran)
   const handleExportExcelTemplate2 = async () => {
     if (isExportingExcelRef.current) return;
     isExportingExcelRef.current = true;
-    const toastId = toast.loading('Menyusun Excel 9 Sheet RKA Kementerian...');
+    const labelSheet = onAppendExtraExcelSheets ? '11 Sheet' : '9 Sheet';
+    const toastId = toast.loading(`Menyusun Excel ${labelSheet} RKA Kementerian...`);
     try {
       await exportTemplate2ExcelJS({
         template2Data,
@@ -681,8 +704,9 @@ export default function TemplateLaporan2View({
         versiFilter,
         dataList,
         lampiranRkaData,
+        appendExtraSheets: onAppendExtraExcelSheets,
       });
-      toast.success('File Excel 9 Sheet RKA Kementerian berhasil diexport!', { id: toastId });
+      toast.success(`File Excel ${labelSheet} RKA Kementerian berhasil diexport!`, { id: toastId });
     } catch (err: any) {
       console.error('Export Excel Template 2 error:', err);
       toast.error('Gagal export file Excel: ' + (err?.message || 'Terjadi kesalahan'), { id: toastId });
@@ -789,13 +813,12 @@ export default function TemplateLaporan2View({
                 <Landmark size={18} className="text-indigo-600" />
                 <span>Format Evaluasi &amp; Pelaporan PTN-BH (Template 2)</span>
               </CardTitle>
-              <Badge 
-                variant="outline" 
-                className={`text-[10px] font-bold ${
-                  isTableCreated 
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300' 
-                    : 'bg-amber-50 text-amber-700 border-amber-300'
-                }`}
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-bold ${isTableCreated
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                  : 'bg-amber-50 text-amber-700 border-amber-300'
+                  }`}
               >
                 <Database size={11} className="mr-1" />
                 {isTableCreated ? 'DB Supabase: rkat_realisasi_tahunan' : 'DB Standby (Default Template)'}
@@ -831,11 +854,10 @@ export default function TemplateLaporan2View({
                 <Layers size={11} />
                 <span>Belanja {tahunFilter}: {template2Data.totals.sumberDataMode === 'lampiran_rka' ? 'Sinkron 100% dari Tab 10 (Lampiran RKA)' : 'Fallback DataList'}</span>
               </Badge>
-              <Badge variant="outline" className={`text-[10px] font-bold gap-1 ${
-                template2Data.totals.sumberSelainApbnMode === 'penerimaan_db'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border-amber-200'
-              }`}>
+              <Badge variant="outline" className={`text-[10px] font-bold gap-1 ${template2Data.totals.sumberSelainApbnMode === 'penerimaan_db'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200'
+                }`}>
                 <Database size={11} />
                 <span>Selain APBN {tahunFilter}: {template2Data.totals.sumberSelainApbnMode === 'penerimaan_db' ? 'Data Aktual rkat_penerimaan' : 'Estimasi Proporsi (rkat_penerimaan non-APBN kosong)'}</span>
               </Badge>
@@ -865,11 +887,10 @@ export default function TemplateLaporan2View({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('pengesahan')}
-                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  activeSheet === 'pengesahan'
-                    ? 'bg-white text-indigo-700 shadow-xs font-black'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                }`}
+                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeSheet === 'pengesahan'
+                  ? 'bg-white text-indigo-700 shadow-xs font-black'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                  }`}
               >
                 <FileText size={14} className={activeSheet === 'pengesahan' ? 'text-indigo-600' : 'text-gray-400'} />
                 <span>1. Pengesahan</span>
@@ -878,11 +899,10 @@ export default function TemplateLaporan2View({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('ringkasan_biaya')}
-                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  activeSheet === 'ringkasan_biaya'
-                    ? 'bg-white text-indigo-700 shadow-xs font-black'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                }`}
+                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeSheet === 'ringkasan_biaya'
+                  ? 'bg-white text-indigo-700 shadow-xs font-black'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                  }`}
               >
                 <Layers size={14} className={activeSheet === 'ringkasan_biaya' ? 'text-indigo-600' : 'text-gray-400'} />
                 <span>3. Ringkasan Biaya</span>
@@ -891,11 +911,10 @@ export default function TemplateLaporan2View({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('ringkasan_sumber')}
-                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  activeSheet === 'ringkasan_sumber'
-                    ? 'bg-white text-indigo-700 shadow-xs font-black'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                }`}
+                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeSheet === 'ringkasan_sumber'
+                  ? 'bg-white text-indigo-700 shadow-xs font-black'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                  }`}
               >
                 <Wallet size={14} className={activeSheet === 'ringkasan_sumber' ? 'text-indigo-600' : 'text-gray-400'} />
                 <span>4. Ringkasan Sumber Pembiayaan</span>
@@ -904,11 +923,10 @@ export default function TemplateLaporan2View({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('rincian_biaya')}
-                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  activeSheet === 'rincian_biaya'
-                    ? 'bg-white text-indigo-700 shadow-xs font-black'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                }`}
+                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeSheet === 'rincian_biaya'
+                  ? 'bg-white text-indigo-700 shadow-xs font-black'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                  }`}
               >
                 <DollarSign size={14} className={activeSheet === 'rincian_biaya' ? 'text-indigo-600' : 'text-gray-400'} />
                 <span>6. Rincian Biaya</span>
@@ -917,11 +935,10 @@ export default function TemplateLaporan2View({
               <button
                 type="button"
                 onClick={() => handleSelectSheet('rincian_sumber')}
-                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                  activeSheet === 'rincian_sumber'
-                    ? 'bg-white text-indigo-700 shadow-xs font-black'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                }`}
+                className={`px-3.5 py-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${activeSheet === 'rincian_sumber'
+                  ? 'bg-white text-indigo-700 shadow-xs font-black'
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                  }`}
               >
                 <Building2 size={14} className={activeSheet === 'rincian_sumber' ? 'text-indigo-600' : 'text-gray-400'} />
                 <span>7. Rincian Sumber Pembiayaan</span>
@@ -949,7 +966,7 @@ export default function TemplateLaporan2View({
                   {template2Data.sheet1.map((r, idx) => {
                     const isTotal = r.no === 'TOTAL';
                     return (
-                      <TableRow 
+                      <TableRow
                         key={idx}
                         className={isTotal ? 'bg-indigo-50/70 font-black text-indigo-950' : 'hover:bg-gray-50/80 font-medium'}
                       >
@@ -1006,7 +1023,7 @@ export default function TemplateLaporan2View({
                   {template2Data.sheet3.map((r, idx) => {
                     const isTotal = r.no === 'Total';
                     return (
-                      <TableRow 
+                      <TableRow
                         key={idx}
                         className={isTotal ? 'bg-indigo-50/70 font-black text-indigo-950' : 'hover:bg-gray-50/80 font-medium'}
                       >
@@ -1070,14 +1087,14 @@ export default function TemplateLaporan2View({
                     const isTotal = r.kategori === 'TOTAL';
                     const isHeader = r.isHeader;
                     return (
-                      <TableRow 
+                      <TableRow
                         key={idx}
                         className={
-                          isTotal 
-                            ? 'bg-purple-100/70 font-black text-purple-950' 
-                            : isHeader 
-                            ? 'bg-slate-200/70 font-black text-slate-900' 
-                            : 'hover:bg-gray-50/80 font-medium'
+                          isTotal
+                            ? 'bg-purple-100/70 font-black text-purple-950'
+                            : isHeader
+                              ? 'bg-slate-200/70 font-black text-slate-900'
+                              : 'hover:bg-gray-50/80 font-medium'
                         }
                       >
                         <TableCell className="text-center font-bold text-gray-500">{r.no}</TableCell>
@@ -1181,22 +1198,23 @@ export default function TemplateLaporan2View({
             </div>
           )}
 
-          {/* TABEL SHEET 5: 7. RINCIAN SUMBER PEMBIAYAAN */}
+          {/* TABEL SHEET 5: 6. RINCIAN SUMBER PEMBIAYAAN */}
           {activeSheet === 'rincian_sumber' && (
             <div className="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
               <div className="bg-slate-800 text-white px-4 py-3 font-bold text-xs flex items-center justify-between">
                 <span>RINCIAN SUMBER PEMBIAYAAN (SUB-RINCIAN APBN &amp; SELAIN APBN)</span>
-                <span className="text-[11px] text-slate-300 font-mono">Format Evaluasi Rinci</span>
+                <span className="text-[11px] text-slate-300 font-mono">Klik ikon mata untuk Rekap Akun → Unit → Detail</span>
               </div>
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-100 hover:bg-slate-100 text-[11px] font-black text-slate-800">
                     <TableHead className="w-12 text-center">No</TableHead>
                     <TableHead>Sumber Pembiayaan &amp; Sub-Item</TableHead>
-                    <TableHead className="text-right w-44">Realisasi {tahunN2}</TableHead>
-                    <TableHead className="text-right w-44">Anggaran {tahunN1}</TableHead>
-                    <TableHead className="text-right w-52">Anggaran {tahunN}</TableHead>
-                    <TableHead className="text-right w-28">Proporsi {tahunN} (%)</TableHead>
+                    <TableHead className="text-right w-40">Realisasi {tahunN2}</TableHead>
+                    <TableHead className="text-right w-40">Anggaran {tahunN1}</TableHead>
+                    <TableHead className="text-right w-48">Anggaran {tahunN}</TableHead>
+                    <TableHead className="text-right w-24">Proporsi (%)</TableHead>
+                    <TableHead className="text-center w-24">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs divide-y divide-gray-100">
@@ -1204,36 +1222,67 @@ export default function TemplateLaporan2View({
                     const isTotal = r.kategori === 'TOTAL';
                     const isHeader = r.isHeader;
                     const isSub = r.isSubItem;
+                    const detailRows = r.detailRows || [];
+                    const isOpen = expandedSheet7Idx.has(idx);
                     return (
-                      <TableRow 
-                        key={idx}
-                        className={
-                          isTotal 
-                            ? 'bg-purple-100/70 font-black text-purple-950' 
-                            : isHeader 
-                            ? 'bg-slate-200/70 font-black text-slate-900' 
-                            : isSub 
-                            ? 'bg-gray-50/40 text-gray-700 italic' 
-                            : 'hover:bg-gray-50/80 font-medium'
-                        }
-                      >
-                        <TableCell className="text-center font-bold text-gray-500">{r.no}</TableCell>
-                        <TableCell className={isHeader ? 'font-black tracking-wide' : isSub ? 'pl-8 text-gray-600' : 'font-semibold text-gray-900 pl-4'}>
-                          {r.sumber}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-gray-700">
-                          {r.realisasiN2 > 0 ? `Rp ${formatRp(r.realisasiN2)}` : '-'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-gray-700">
-                          {r.anggaranN1 > 0 ? `Rp ${formatRp(r.anggaranN1)}` : '-'}
-                        </TableCell>
-                        <TableCell className={`text-right font-mono font-black ${isHeader ? 'text-indigo-900' : 'text-gray-900'}`}>
-                          {r.anggaranN > 0 ? `Rp ${formatRp(r.anggaranN)}` : '-'}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-indigo-700">
-                          {r.proporsiN > 0 ? `${r.proporsiN.toFixed(2)}%` : '-'}
-                        </TableCell>
-                      </TableRow>
+                      <React.Fragment key={idx}>
+                        <TableRow
+                          className={
+                            isTotal
+                              ? 'bg-purple-100/70 font-black text-purple-950'
+                              : isHeader
+                                ? 'bg-slate-200/70 font-black text-slate-900'
+                                : isSub
+                                  ? 'bg-gray-50/40 text-gray-700 italic'
+                                  : 'hover:bg-gray-50/80 font-medium'
+                          }
+                        >
+                          <TableCell className="text-center font-bold text-gray-500">{r.no}</TableCell>
+                          <TableCell className={isHeader ? 'font-black tracking-wide' : isSub ? 'pl-8 text-gray-600' : 'font-semibold text-gray-900 pl-4'}>
+                            {r.sumber}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-gray-700">
+                            {r.realisasiN2 > 0 ? `Rp ${formatRp(r.realisasiN2)}` : '-'}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-gray-700">
+                            {r.anggaranN1 > 0 ? `Rp ${formatRp(r.anggaranN1)}` : '-'}
+                          </TableCell>
+                          <TableCell className={`text-right font-mono font-black ${isHeader ? 'text-indigo-900' : 'text-gray-900'}`}>
+                            {r.anggaranN > 0 ? `Rp ${formatRp(r.anggaranN)}` : '-'}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold text-indigo-700">
+                            {r.proporsiN > 0 ? `${r.proporsiN.toFixed(2)}%` : '-'}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            {detailRows.length > 0 ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => toggleSheet7Row(idx)}
+                                className={`h-7 px-2 rounded-lg text-[10px] font-bold gap-1 cursor-pointer transition-all ${
+                                  isOpen
+                                    ? 'bg-indigo-600 text-white border-indigo-600'
+                                    : 'border-slate-300 text-slate-700 hover:bg-slate-200'
+                                }`}
+                                title="Lihat Rekap per Akun → Unit → Detail"
+                              >
+                                {isOpen ? <EyeOff size={11} /> : <Eye size={11} />}
+                                <span>{detailRows.length}</span>
+                              </Button>
+                            ) : (
+                              <span className="text-slate-300 text-xs">-</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                        {isOpen && detailRows.length > 0 && (
+                          <TableRow className="bg-indigo-50/25 border-b border-indigo-200">
+                            <TableCell colSpan={7} className="p-3">
+                              <Sheet7HierarchyDetail rows={detailRows} formatRp={formatRp} />
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </TableBody>
@@ -1295,11 +1344,10 @@ export default function TemplateLaporan2View({
             <button
               type="button"
               onClick={() => setModalTab('input_editor')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                modalTab === 'input_editor'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-              }`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${modalTab === 'input_editor'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
             >
               <Edit3 size={13} />
               <span>Form Input / Edit Angka</span>
@@ -1307,11 +1355,10 @@ export default function TemplateLaporan2View({
             <button
               type="button"
               onClick={() => setModalTab('db_info')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                modalTab === 'db_info'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-              }`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${modalTab === 'db_info'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
             >
               <Server size={13} />
               <span>Info Struktur &amp; Script SQL</span>
@@ -1326,45 +1373,40 @@ export default function TemplateLaporan2View({
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('sheet3')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      editorSubSheet === 'sheet3' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${editorSubSheet === 'sheet3' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
+                      }`}
                   >
                     Tab 3 &amp; 5: 8 Komponen Biaya
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('sheet4')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      editorSubSheet === 'sheet4' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${editorSubSheet === 'sheet4' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
+                      }`}
                   >
                     Tab 1, 4 &amp; 6: Sumber Pembiayaan
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('sheet7')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      editorSubSheet === 'sheet7' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${editorSubSheet === 'sheet7' ? 'bg-white text-indigo-700 shadow-xs font-black' : 'text-gray-600'
+                      }`}
                   >
                     Tab 6: Sub-Rincian
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('matrix_n2')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      editorSubSheet === 'matrix_n2' ? 'bg-white text-blue-700 shadow-xs font-black' : 'text-gray-600'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${editorSubSheet === 'matrix_n2' ? 'bg-white text-blue-700 shadow-xs font-black' : 'text-gray-600'
+                      }`}
                   >
                     Tab 5: Matriks {tahunN2}
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditorSubSheet('matrix_n1')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      editorSubSheet === 'matrix_n1' ? 'bg-white text-purple-700 shadow-xs font-black' : 'text-gray-600'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${editorSubSheet === 'matrix_n1' ? 'bg-white text-purple-700 shadow-xs font-black' : 'text-gray-600'
+                      }`}
                   >
                     Tab 5: Matriks {tahunN1}
                   </button>
@@ -1376,9 +1418,8 @@ export default function TemplateLaporan2View({
                     variant="outline"
                     size="sm"
                     onClick={() => setShowPasteBox(prev => !prev)}
-                    className={`h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer ${
-                      showPasteBox ? 'bg-indigo-50 text-indigo-700 border-indigo-300' : 'text-indigo-700 border-indigo-200 hover:bg-indigo-50'
-                    }`}
+                    className={`h-8 rounded-xl text-xs font-bold gap-1.5 cursor-pointer ${showPasteBox ? 'bg-indigo-50 text-indigo-700 border-indigo-300' : 'text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+                      }`}
                   >
                     <FileSpreadsheet size={12} />
                     <span>Paste dari Excel</span>
@@ -1763,6 +1804,223 @@ export default function TemplateLaporan2View({
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+// Sub-komponen Hierarki 3 Tingkat untuk Tab 6: Rekap per Akun -> Unit Kerja -> Detail Transaksi
+function Sheet7HierarchyDetail({
+  rows,
+  formatRp,
+}: {
+  rows: any[];
+  formatRp: (val: number) => string;
+}) {
+  const [openAkun, setOpenAkun] = useState<Set<string>>(new Set());
+  const [openUnit, setOpenUnit] = useState<Set<string>>(new Set());
+
+  const getRowNominal = (r: any) =>
+    Number(r?.renterima_pagu ?? r?.renterima_jumlah ?? r?.anggaran ?? r?.target_penerimaan ?? r?.nominal ?? 0) || 0;
+
+  const groupedByAkun = useMemo(() => {
+    const akunMap = new Map<
+      string,
+      {
+        akun: string;
+        total: number;
+        count: number;
+        units: Map<string, { unit: string; total: number; count: number; items: any[] }>;
+      }
+    >();
+
+    (rows || []).forEach((r) => {
+      const akun = String(r?.nama_akun_penerimaan || r?.akun_detail || '(Tanpa Akun)').trim();
+      const unit = String(r?.unit_kerja || r?.unit || '(Tanpa Unit)').trim();
+      const nom = getRowNominal(r);
+
+      let aEntry = akunMap.get(akun);
+      if (!aEntry) {
+        aEntry = { akun, total: 0, count: 0, units: new Map() };
+        akunMap.set(akun, aEntry);
+      }
+      aEntry.total += nom;
+      aEntry.count += 1;
+
+      let uEntry = aEntry.units.get(unit);
+      if (!uEntry) {
+        uEntry = { unit, total: 0, count: 0, items: [] };
+        aEntry.units.set(unit, uEntry);
+      }
+      uEntry.total += nom;
+      uEntry.count += 1;
+      uEntry.items.push(r);
+    });
+
+    return Array.from(akunMap.values())
+      .map((a) => ({
+        akun: a.akun,
+        total: a.total,
+        count: a.count,
+        units: Array.from(a.units.values()).sort((x, y) => y.total - x.total),
+      }))
+      .sort((a, b) => a.akun.localeCompare(b.akun));
+  }, [rows]);
+
+  const grandTotal = useMemo(
+    () => groupedByAkun.reduce((acc, a) => acc + a.total, 0),
+    [groupedByAkun]
+  );
+
+  const toggleAkun = (key: string) => {
+    setOpenAkun((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleUnit = (key: string) => {
+    setOpenUnit((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  return (
+    <div className="space-y-2 bg-white border border-indigo-200 rounded-xl p-3 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 text-xs">
+        <div className="flex items-center gap-2 font-black text-slate-800">
+          <Layers size={13} className="text-indigo-600" />
+          <span>
+            Rekap per Akun ({groupedByAkun.length} Akun • {rows.length.toLocaleString('id-ID')} Transaksi)
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setOpenAkun(new Set(groupedByAkun.map((a) => a.akun)))}
+            className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+          >
+            Buka Semua Akun
+          </button>
+          <span className="text-slate-300">|</span>
+          <button
+            type="button"
+            onClick={() => {
+              setOpenAkun(new Set());
+              setOpenUnit(new Set());
+            }}
+            className="text-[10px] font-bold text-slate-500 hover:underline cursor-pointer"
+          >
+            Tutup Semua
+          </button>
+          <span className="font-mono font-black text-indigo-800 ml-2">
+            Total: Rp {formatRp(grandTotal)}
+          </span>
+        </div>
+      </div>
+
+      <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+        {groupedByAkun.map((aGroup) => {
+          const isAkunOpen = openAkun.has(aGroup.akun);
+          return (
+            <div key={aGroup.akun} className="py-1">
+              {/* LEVEL 1: REKAP PER AKUN */}
+              <button
+                type="button"
+                onClick={() => toggleAkun(aGroup.akun)}
+                className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-50/70 text-left transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {isAkunOpen ? (
+                    <ChevronDown size={13} className="text-indigo-600 shrink-0" />
+                  ) : (
+                    <ChevronRight size={13} className="text-slate-400 shrink-0" />
+                  )}
+                  <span className="text-xs font-bold text-slate-900 truncate" title={aGroup.akun}>
+                    {aGroup.akun}
+                  </span>
+                  <Badge variant="outline" className="text-[9px] font-mono bg-slate-50 text-slate-600 border-slate-200 shrink-0">
+                    {aGroup.units.length} unit • {aGroup.count} brs
+                  </Badge>
+                </div>
+                <span className="text-xs font-mono font-black text-indigo-900 shrink-0">
+                  Rp {formatRp(aGroup.total)}
+                </span>
+              </button>
+
+              {/* LEVEL 2: REKAP PER UNIT KERJA */}
+              {isAkunOpen && (
+                <div className="pl-6 pr-1 pt-1 pb-1.5 space-y-1">
+                  {aGroup.units.map((uGroup) => {
+                    const uKey = `${aGroup.akun}||${uGroup.unit}`;
+                    const isUnitOpen = openUnit.has(uKey);
+                    return (
+                      <div key={uKey} className="border border-slate-200/80 rounded-lg bg-slate-50/50 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleUnit(uKey)}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-slate-100 text-left transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {isUnitOpen ? (
+                              <ChevronDown size={12} className="text-emerald-600 shrink-0" />
+                            ) : (
+                              <ChevronRight size={12} className="text-slate-400 shrink-0" />
+                            )}
+                            <Building2 size={11} className="text-emerald-600 shrink-0" />
+                            <span className="text-[11px] font-bold text-slate-800 truncate">
+                              {uGroup.unit}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                              ({uGroup.count} rincian)
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-emerald-800 shrink-0">
+                            Rp {formatRp(uGroup.total)}
+                          </span>
+                        </button>
+
+                        {/* LEVEL 3: DETAIL TRANSAKSI */}
+                        {isUnitOpen && (
+                          <div className="bg-white border-t border-slate-200/70 divide-y divide-slate-100">
+                            {uGroup.items.map((it, iIdx) => (
+                              <div
+                                key={it.id || iIdx}
+                                className="flex items-start justify-between gap-3 px-3 py-1.5 text-[11px] hover:bg-indigo-50/30"
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="font-medium text-slate-800">
+                                    {it.keterangan || it.uraian_belanja || it.nama_akun_penerimaan || '-'}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 flex flex-wrap items-center gap-2">
+                                    {it.sumber_dana && <span>Sumber: {it.sumber_dana}</span>}
+                                    {it.renterima_volume > 0 && it.renterima_tarif > 0 && (
+                                      <span className="font-mono">
+                                        ({Number(it.renterima_volume).toLocaleString('id-ID')} × Rp {formatRp(Number(it.renterima_tarif))})
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="font-mono font-bold text-slate-900 shrink-0">
+                                  Rp {formatRp(getRowNominal(it))}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

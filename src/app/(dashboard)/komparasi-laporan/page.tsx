@@ -291,7 +291,8 @@ export default function KomparasiLaporanPage() {
 
   const handleApplyRkaSync = async () => {
     if (!rkaPreviewData || !rkaPreviewData.previewRows) return;
-    const confirmMsg = `Konfirmasi: Terapkan hasil kalkulasi Usulan RKA ${rkaSourceYear} (Sumber: ${rkaSourceVersi.toUpperCase()}) ke kolom Anggaran Komparasi Tahun ${rkaTargetYear} (${rkaTargetVersi})?\n\nTotal Penerimaan: Rp ${fmt(rkaPreviewData.summary.totalPenerimaan)}\nTotal Pengeluaran: Rp ${fmt(rkaPreviewData.summary.totalPengeluaran)}\nSurplus/Defisit: Rp ${fmt(rkaPreviewData.summary.surplusDefisit)}`;
+    const cleanTargetVersi = (rkaTargetVersi || 'Final').trim() || 'Final';
+    const confirmMsg = `Konfirmasi: Terapkan hasil kalkulasi Usulan RKA ${rkaSourceYear} (Sumber: ${rkaSourceVersi.toUpperCase()}) ke kolom Anggaran Komparasi Tahun ${rkaTargetYear} (${cleanTargetVersi})?\n\nTotal Penerimaan: Rp ${fmt(rkaPreviewData.summary.totalPenerimaan)}\nTotal Pengeluaran: Rp ${fmt(rkaPreviewData.summary.totalPengeluaran)}\nSurplus/Defisit: Rp ${fmt(rkaPreviewData.summary.surplusDefisit)}`;
     if (!confirm(confirmMsg)) return;
 
     setRkaApplying(true);
@@ -306,12 +307,12 @@ export default function KomparasiLaporanPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tahun: rkaTargetYear,
-          versi: rkaTargetVersi,
+          versi: cleanTargetVersi,
           updates
         })
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         if (json.snapshot) {
           setRkaSnapshots(prev => {
             const updated = [json.snapshot, ...prev].slice(0, 5);
@@ -323,18 +324,20 @@ export default function KomparasiLaporanPage() {
           setLastSyncMeta({
             timestamp: json.snapshot.timestamp,
             tahun: rkaTargetYear,
-            versi: rkaTargetVersi
+            versi: cleanTargetVersi
           });
         }
-        alert(`✅ Berhasil! Data Usulan RKA ${rkaSourceYear} telah diterapkan ke kolom Anggaran ${rkaTargetYear} (${rkaTargetVersi}).`);
+        await fetchData();
+        const targetKey = `${rkaTargetYear}___${cleanTargetVersi}`;
+        setAllYears(prev => prev.includes(targetKey) ? prev : [targetKey, ...prev]);
+        setSelectedYears(prev => prev.some(y => y.value === targetKey)
+          ? prev
+          : [...prev, { value: targetKey, label: targetKey.replace('___', ' - ') }]
+        );
         setIsRkaPullModalOpen(false);
-        const targetKey = `${rkaTargetYear}___${rkaTargetVersi}`;
-        if (!selectedYears.some(y => y.value === targetKey)) {
-          setSelectedYears(prev => [...prev, { value: targetKey, label: targetKey.replace('___', ' - ') }]);
-        }
-        fetchData();
+        alert(`✅ Berhasil! Data Usulan RKA ${rkaSourceYear} (${rkaSourceVersi.toUpperCase()}) telah disimpan ke kolom Komparasi ${rkaTargetYear} - ${cleanTargetVersi} (${json.inserted || 0} baru, ${json.updated || 0} diperbarui).`);
       } else {
-        alert('Gagal menerapkan data: ' + json.error);
+        alert('Gagal menerapkan data: ' + (json.error || `HTTP ${res.status}`));
       }
     } catch (err: any) {
       alert('Terjadi kesalahan saat menyimpan: ' + err.message);
@@ -389,12 +392,32 @@ export default function KomparasiLaporanPage() {
 
   const fetchData = async () => {
     setLoading(true);
-    const [resAkun, resNilai] = await Promise.all([
+    const fetchAllNilai = async () => {
+      const all: any[] = [];
+      const PAGE = 1000;
+      for (let page = 0; page < 20; page++) {
+        const from = page * PAGE;
+        const { data, error } = await supabase
+          .from('app_laporan_statis')
+          .select('*')
+          .order('id', { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) {
+          console.error('Gagal memuat app_laporan_statis:', error);
+          break;
+        }
+        if (!data || data.length === 0) break;
+        all.push(...data);
+        if (data.length < PAGE) break;
+      }
+      return all;
+    };
+
+    const [resAkun, nilaiData] = await Promise.all([
       supabase.from('app_laporan_akun').select('*').order('urutan', { ascending: true }),
-      supabase.from('app_laporan_statis').select('*')
+      fetchAllNilai()
     ]);
     const akunData = resAkun.data;
-    const nilaiData = resNilai.data;
     
     setAkunMaster(akunData || []);
     setDataNilai(nilaiData || []);
@@ -1262,9 +1285,120 @@ export default function KomparasiLaporanPage() {
     });
 
     // 3. Filter Baris yang Diekspor
-    const rowsToRender = excelLevelFilter === 'summary'
+    const baseRows = excelLevelFilter === 'summary'
       ? displayedRows.filter(r => r.level <= 1 || r.is_sum)
-      : displayedRows;
+      : [...displayedRows];
+
+    const pengeluaranAkunInit = baseRows.find(r => r.keterangan?.trim().toUpperCase() === 'PENGELUARAN');
+    const pengeluaranIdInit = pengeluaranAkunInit?.id || 26;
+    const modalIdxInit = baseRows.findIndex(r => r.kode_sistem === 'PENG_MODAL' || r.keterangan?.trim().toUpperCase() === 'BELANJA MODAL');
+    const jpengIdxInit = baseRows.findIndex(r => r.kode_sistem === 'JML_PENG' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN');
+    const stpIdxInit = baseRows.findIndex(r => {
+      const k = r.keterangan?.trim().toUpperCase() || '';
+      return k.includes('BELANJA SCIENCE TECHNO PARK') || k.includes('BELANJA STP');
+    });
+
+    const isModalBottomCol = (colKey: string) => {
+      const [yrStr, verRaw = ''] = String(colKey || '').split('___');
+      const yr = parseInt(yrStr) || 0;
+      const ver = verRaw.trim().toLowerCase();
+      // Hanya 2027+ versi 1 / 2 (v1 / v2) yang Belanja Modal-nya di bawah;
+      // Tahun <= 2026 dan 2027 mulai v3/v4 ke atas Belanja Modal-nya di atas (baris 35).
+      return yr >= 2027 && /^(v?1|v?2)(\b|\s|-|\(|$)/i.test(ver);
+    };
+
+    const hasTopModalCol = activeCols.some(c => !isModalBottomCol(c.key));
+    const hasBottomModalCol = activeCols.some(c => isModalBottomCol(c.key));
+
+    let rowsToRender: any[] = [...baseRows];
+    let modalMovedForTop = false;
+    let sourceModalIdForExcel: number | null = modalIdxInit !== -1 ? baseRows[modalIdxInit].id : null;
+
+    if (modalIdxInit !== -1 && stpIdxInit !== -1 && (jpengIdxInit === -1 || modalIdxInit > jpengIdxInit) && hasTopModalCol) {
+      const modalItem = baseRows[modalIdxInit];
+      modalMovedForTop = true;
+      if (!hasBottomModalCol) {
+        // Semua kolom memakai Belanja Modal di atas (<= 2026 dan/atau 2027 v3/v4+):
+        // Pindahkan jadi 1 baris tepat di atas Belanja SCIENCE TECHNO PARK -ADB (baris 35)
+        rowsToRender.splice(modalIdxInit, 1);
+        const newStpIdx = rowsToRender.findIndex(r => r.id === baseRows[stpIdxInit].id);
+        rowsToRender.splice(newStpIdx, 0, { ...modalItem, parent_id: pengeluaranIdInit, level: 1 });
+      } else {
+        // Campuran (ada 2027 v1/v2 sekaligus <= 2026 atau 2027 v3/v4+):
+        // - Baris 35 (atas): untuk <= 2026 & 2027 v3/v4+
+        // - Baris bawah: khusus 2027 v1/v2
+        const topModalRow = {
+          ...modalItem,
+          id: -Math.abs(modalItem.id || 31),
+          _sourceModalId: modalItem.id,
+          _excelModalScope: 'top',
+          parent_id: pengeluaranIdInit,
+          level: 1,
+        };
+        rowsToRender[modalIdxInit] = {
+          ...modalItem,
+          _excelModalScope: 'bottom',
+        };
+        rowsToRender.splice(stpIdxInit, 0, topModalRow);
+      }
+    }
+
+    // Khusus 2027 v4 ke atas: pindahkan "Rencana penggunaan luncuran" tepat di bawah "JUMLAH PENERIMAAN"
+    // dan tambahkan baris penjumlahan "JUMLAH SUMBER PENDANAAN" = JUMLAH PENERIMAAN + Rencana penggunaan luncuran
+    const isV4PlusCol = (colKey: string) => {
+      const [yrStr, verRaw = ''] = String(colKey || '').split('___');
+      const yr = parseInt(yrStr) || 0;
+      const ver = verRaw.trim().toLowerCase();
+      if (yr > 2027) return true;
+      if (yr < 2027) return false;
+      return !/^(v?1|v?2|v?3)(\b|\s|-|\(|$)/i.test(ver);
+    };
+
+    const hasV4PlusCol = activeCols.some(c => isV4PlusCol(c.key));
+    const luncuranIdxInit = rowsToRender.findIndex(r =>
+      r.id === 46 || r.kode_sistem === 'LUNCURAN' || (r.keterangan?.trim().toUpperCase() || '') === 'RENCANA PENGGUNAAN LUNCURAN'
+    );
+    const jpIdxForLuncuran = rowsToRender.findIndex(r =>
+      r.kode_sistem === 'JML_PEN' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENERIMAAN'
+    );
+
+    let sumberPendanaanActive = false;
+    let sourceLuncuranIdForExcel: number | null = luncuranIdxInit !== -1 ? rowsToRender[luncuranIdxInit].id : null;
+
+    if (hasV4PlusCol && jpIdxForLuncuran !== -1) {
+      sumberPendanaanActive = true;
+      let luncuranRowObj: any = null;
+      if (luncuranIdxInit !== -1) {
+        luncuranRowObj = { ...rowsToRender[luncuranIdxInit], level: 0 };
+        rowsToRender.splice(luncuranIdxInit, 1);
+      } else {
+        luncuranRowObj = {
+          id: 46,
+          kode_sistem: 'LUNCURAN',
+          keterangan: 'Rencana penggunaan luncuran',
+          level: 0,
+          is_sum: false,
+          is_bold: false,
+          parent_id: null,
+        };
+        sourceLuncuranIdForExcel = 46;
+      }
+
+      const sumberPendanaanRow = {
+        id: -460,
+        kode_sistem: 'JML_SUMBER_PENDANAAN',
+        keterangan: 'JUMLAH SUMBER PENDANAAN',
+        level: 0,
+        is_sum: true,
+        is_bold: true,
+        parent_id: null,
+      };
+
+      const jpIdxAfter = rowsToRender.findIndex(r =>
+        r.kode_sistem === 'JML_PEN' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENERIMAAN'
+      );
+      rowsToRender.splice(jpIdxAfter + 1, 0, luncuranRowObj, sumberPendanaanRow);
+    }
 
     // Pemetaan row number Excel: Data dimulai dari Row 5
     const startRow = 5;
@@ -1275,7 +1409,59 @@ export default function KomparasiLaporanPage() {
 
     const jpRow = rowsToRender.find(r => r.kode_sistem === 'JML_PEN' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENERIMAAN');
     const jpengRow = rowsToRender.find(r => r.kode_sistem === 'JML_PENG' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN');
+    const luncuranRowExcel = rowsToRender.find(r => r.id === 46 || r.kode_sistem === 'LUNCURAN' || r.keterangan?.trim().toUpperCase() === 'RENCANA PENGGUNAAN LUNCURAN');
+    const sumberPendanaanRowExcel = rowsToRender.find(r => r.kode_sistem === 'JML_SUMBER_PENDANAAN');
     const jpRowIdx = rowsToRender.findIndex(r => r.kode_sistem === 'JML_PEN' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENERIMAAN');
+    const jpengRowIdx = rowsToRender.findIndex(r => r.kode_sistem === 'JML_PENG' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN');
+
+    const getExcelCellNumVal = (akunObj: any, colObj: any): number => {
+      const colIsBottom = isModalBottomCol(colObj.key);
+      const modalSrcD = sourceModalIdForExcel !== null ? (matrix[sourceModalIdForExcel]?.[colObj.key] || { anggaran: 0, realisasi: 0 }) : { anggaran: 0, realisasi: 0 };
+      const modalSrcVal = colObj.dataType === 'anggaran' ? modalSrcD.anggaran : modalSrcD.realisasi;
+
+      const luncuranSrcD = sourceLuncuranIdForExcel !== null ? (matrix[sourceLuncuranIdForExcel]?.[colObj.key] || { anggaran: 0, realisasi: 0 }) : { anggaran: 0, realisasi: 0 };
+      const luncuranSrcVal = colObj.dataType === 'anggaran' ? luncuranSrcD.anggaran : luncuranSrcD.realisasi;
+
+      if (akunObj.kode_sistem === 'JML_SUMBER_PENDANAAN') {
+        const jpD = jpRow ? (matrix[jpRow.id]?.[colObj.key] || { anggaran: 0, realisasi: 0 }) : { anggaran: 0, realisasi: 0 };
+        const jpVal = colObj.dataType === 'anggaran' ? jpD.anggaran : jpD.realisasi;
+        return jpVal + luncuranSrcVal;
+      }
+
+      if (akunObj._excelModalScope === 'top') {
+        return !colIsBottom ? modalSrcVal : 0;
+      }
+      if (akunObj._excelModalScope === 'bottom') {
+        return colIsBottom ? modalSrcVal : 0;
+      }
+
+      const d = matrix[akunObj.id]?.[colObj.key] || { anggaran: 0, realisasi: 0 };
+      let val = colObj.dataType === 'anggaran' ? d.anggaran : d.realisasi;
+
+      const nm = akunObj.keterangan?.trim().toUpperCase() || '';
+      const isSurplusOpr =
+        akunObj.id === 45 ||
+        akunObj.id === 51 ||
+        akunObj.kode_sistem === 'SD_opr' ||
+        nm.includes('SURPLUS/(DEFISIT) OPERASIONAL') ||
+        (nm.includes('SURPLUS/(DEFISIT) ANGGARAN') && !nm.includes('SEBELUMNYA') && !nm.includes('LUNCURAN'));
+
+      if (modalMovedForTop && !colIsBottom) {
+        if (akunObj.kode_sistem === 'JML_PENG' || nm === 'JUMLAH PENGELUARAN') {
+          val += modalSrcVal;
+        } else if (isSurplusOpr) {
+          val -= modalSrcVal;
+        }
+      }
+
+      // Jika layout JUMLAH SUMBER PENDANAAN aktif (2027 v4+):
+      // SURPLUS/(DEFISIT) ANGGARAN = JUMLAH SUMBER PENDANAAN (Penerimaan + Luncuran) - JUMLAH PENGELUARAN
+      if (sumberPendanaanActive && isSurplusOpr) {
+        val += luncuranSrcVal;
+      }
+
+      return val;
+    };
 
     // Cek struktur PENGELUARAN: apakah memiliki cucu (anak yang punya anak lagi)
     const pengeluaranAkun = rowsToRender.find(r => r.keterangan?.trim().toUpperCase() === 'PENGELUARAN');
@@ -1356,8 +1542,7 @@ export default function KomparasiLaporanPage() {
         let prevColRupiahLetter: string | null = null;
 
         activeCols.forEach((col, colIdx) => {
-          const d = matrix[akun.id]?.[col.key] || { anggaran: 0, realisasi: 0 };
-          const numVal = col.dataType === 'anggaran' ? d.anggaran : d.realisasi;
+          const numVal = getExcelCellNumVal(akun, col);
           const rupiahColLetter = getColLetter(currentColIndex);
 
           // A. SUB-KOLOM RUPIAH
@@ -1388,8 +1573,18 @@ export default function KomparasiLaporanPage() {
                 } else {
                   rowData.push(numVal);
                 }
+              } else if (akun.kode_sistem === 'JML_SUMBER_PENDANAAN') {
+                if (jpRow && luncuranRowExcel && rowMap.has(jpRow.id) && rowMap.has(luncuranRowExcel.id)) {
+                  rowData.push({ formula: `${rupiahColLetter}${rowMap.get(jpRow.id)}+${rupiahColLetter}${rowMap.get(luncuranRowExcel.id)}`, result: numVal });
+                } else {
+                  rowData.push(numVal);
+                }
               } else if (akun.kode_sistem === 'JML_PENG' || akun.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN') {
-                const pengLevel1 = rowsToRender.filter(r => r.level === 1 && (r.parent_id === 26 || r.kode_sistem?.startsWith('PENG_') || r.keterangan?.startsWith('Belanja')));
+                const pengLevel1 = rowsToRender.filter((r, rIdx) =>
+                  (jpengRowIdx === -1 || rIdx < jpengRowIdx) &&
+                  r.level === 1 &&
+                  (r.parent_id === pengeluaranId || r.kode_sistem?.startsWith('PENG_') || r.keterangan?.startsWith('Belanja'))
+                );
                 if (pengLevel1.length > 0) {
                   const pRows = pengLevel1.map(p => rowMap.get(p.id)).filter(Boolean) as number[];
                   if (pRows[pRows.length - 1] - pRows[0] === pRows.length - 1) {
@@ -1400,9 +1595,42 @@ export default function KomparasiLaporanPage() {
                 } else {
                   rowData.push(numVal);
                 }
-              } else if (akun.keterangan?.includes('SURPLUS/(DEFISIT) ANGGARAN') && !akun.keterangan?.includes('SEBELUMNYA')) {
-                if (jpRow && jpengRow && rowMap.has(jpRow.id) && rowMap.has(jpengRow.id)) {
-                  rowData.push({ formula: `${rupiahColLetter}${rowMap.get(jpRow.id)}-${rupiahColLetter}${rowMap.get(jpengRow.id)}`, result: numVal });
+              } else if (
+                akun.id === 45 ||
+                akun.id === 51 ||
+                akun.kode_sistem === 'SD_opr' ||
+                norm.includes('SURPLUS/(DEFISIT) OPERASIONAL') ||
+                (norm.includes('SURPLUS/(DEFISIT) ANGGARAN') && !norm.includes('SEBELUMNYA') && !norm.includes('LUNCURAN'))
+              ) {
+                const topFundingRow = (sumberPendanaanActive && sumberPendanaanRowExcel && rowMap.has(sumberPendanaanRowExcel.id))
+                  ? sumberPendanaanRowExcel
+                  : jpRow;
+                if (topFundingRow && jpengRow && rowMap.has(topFundingRow.id) && rowMap.has(jpengRow.id)) {
+                  rowData.push({ formula: `${rupiahColLetter}${rowMap.get(topFundingRow.id)}-${rupiahColLetter}${rowMap.get(jpengRow.id)}`, result: numVal });
+                } else {
+                  rowData.push(numVal);
+                }
+              } else if (akun.id === 47) {
+                const r45Obj = rowsToRender.find(r => r.id === 45 || r.id === 51 || r.kode_sistem === 'SD_opr');
+                const r46Obj = rowsToRender.find(r => r.id === 46);
+                const rModalBot = rowsToRender.find(r => r._excelModalScope === 'bottom' || (!modalMovedForTop && (r.kode_sistem === 'PENG_MODAL' || r.keterangan?.trim().toUpperCase() === 'BELANJA MODAL')));
+                if (r45Obj && rowMap.has(r45Obj.id)) {
+                  // Jika sumberPendanaanActive, Rencana Luncuran sudah termasuk di r45 (Sumber Pendanaan - Pengeluaran)
+                  const baseFormula = (!sumberPendanaanActive && r46Obj && rowMap.has(r46Obj.id))
+                    ? `${rupiahColLetter}${rowMap.get(r45Obj.id)}+${rupiahColLetter}${rowMap.get(r46Obj.id)}`
+                    : `${rupiahColLetter}${rowMap.get(r45Obj.id)}`;
+                  const fullFormula = rModalBot && rowMap.has(rModalBot.id)
+                    ? `${baseFormula}-${rupiahColLetter}${rowMap.get(rModalBot.id)}`
+                    : baseFormula;
+                  rowData.push({ formula: fullFormula, result: numVal });
+                } else {
+                  rowData.push(numVal);
+                }
+              } else if (akun.id === 49) {
+                const r47Obj = rowsToRender.find(r => r.id === 47);
+                const r48Obj = rowsToRender.find(r => r.id === 48);
+                if (r47Obj && r48Obj && rowMap.has(r47Obj.id) && rowMap.has(r48Obj.id)) {
+                  rowData.push({ formula: `${rupiahColLetter}${rowMap.get(r47Obj.id)}+${rupiahColLetter}${rowMap.get(r48Obj.id)}`, result: numVal });
                 } else {
                   rowData.push(numVal);
                 }
@@ -1421,17 +1649,17 @@ export default function KomparasiLaporanPage() {
               'SURPLUS/(DEFISIT) ANGGARAN',
               'PENAMBAHAN DANA ABADI',
               'RENCANA PENGGUNAAN LUNCURAN',
+              'JUMLAH SUMBER PENDANAAN',
               'SURPLUS/(DEFISIT) ANGGARAN SETALAH LUNCURAN',
               'AKUMULASI SISA LEBIH PERHITUNGAN DARI TAHUN SEBELUMNYA'
-            ].includes(akun.keterangan);
-            if (isZeroOverride || akun.keterangan.includes('SURPLUS')) {
+            ].includes(norm) || [37, 38, 39, 40, 45, 46, 47, 48, 49, 50, 51, -460].includes(akun.id);
+            if (isZeroOverride || norm.includes('SURPLUS')) {
               rowData.push('-');
             } else {
               let denom = 0;
               let denomRowAkun = (idx <= jpRowIdx && jpRow) ? jpRow : jpengRow;
               if (denomRowAkun) {
-                const denomD = matrix[denomRowAkun.id]?.[col.key];
-                denom = col.dataType === 'anggaran' ? (denomD?.anggaran || 0) : (denomD?.realisasi || 0);
+                denom = getExcelCellNumVal(denomRowAkun, col);
               }
               const propVal = denom !== 0 ? Math.abs(numVal / denom) : 0;
 
@@ -1451,8 +1679,7 @@ export default function KomparasiLaporanPage() {
               rowData.push('-');
             } else {
               const prevColObj = activeCols[colIdx - 1];
-              const prevD = matrix[akun.id]?.[prevColObj.key] || { anggaran: 0, realisasi: 0 };
-              const prevNumVal = prevColObj.dataType === 'anggaran' ? prevD.anggaran : prevD.realisasi;
+              const prevNumVal = getExcelCellNumVal(akun, prevColObj);
               const diff = numVal - prevNumVal;
               const growthVal = prevNumVal !== 0 ? (diff / prevNumVal) : 0;
 
@@ -1705,40 +1932,119 @@ export default function KomparasiLaporanPage() {
 
     // Filter Baris Akun:
     // 1. Filter level (summary / all)
-    // 2. Baris dengan semua nilai data 0 tidak ditampilkan di Word
-    const baseRows = wordLevelFilter === 'summary'
-      ? displayedRows.filter(r => r.level <= 1 || r.is_sum || r.is_bold || r.kode_sistem?.includes('SURPLUS') || r.kode_sistem?.includes('JML_') || [45, 46, 47, 48, 49, 50].includes(r.urutan))
-      : displayedRows;
+    // 2. Selaraskan posisi Belanja Modal <= 2026 di atas Belanja SCIENCE TECHNO PARK -ADB (sama persis dengan Excel)
+    // 3. Baris dengan semua nilai data 0 tidak ditampilkan di Word
+    const baseRowsWord = wordLevelFilter === 'summary'
+      ? displayedRows.filter(r => r.level <= 1 || r.is_sum || r.is_bold || r.kode_sistem?.includes('SURPLUS') || r.kode_sistem?.includes('JML_') || [45, 46, 47, 48, 49, 50, 51].includes(r.id) || [45, 46, 47, 48, 49, 50].includes(r.urutan))
+      : [...displayedRows];
 
-    const rowsToExport = baseRows.filter(akun => {
+    const wPengAkunInit = baseRowsWord.find(r => r.keterangan?.trim().toUpperCase() === 'PENGELUARAN');
+    const wPengIdInit = wPengAkunInit?.id || 26;
+    const wModalIdxInit = baseRowsWord.findIndex(r => r.kode_sistem === 'PENG_MODAL' || r.keterangan?.trim().toUpperCase() === 'BELANJA MODAL');
+    const wJpengIdxInit = baseRowsWord.findIndex(r => r.kode_sistem === 'JML_PENG' || r.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN');
+    const wStpIdxInit = baseRowsWord.findIndex(r => {
+      const k = r.keterangan?.trim().toUpperCase() || '';
+      return k.includes('BELANJA SCIENCE TECHNO PARK') || k.includes('BELANJA STP');
+    });
+
+    const isWordModalBottomCol = (colKey: string) => {
+      const [yrStr, verRaw = ''] = String(colKey || '').split('___');
+      const yr = parseInt(yrStr) || 0;
+      const ver = verRaw.trim().toLowerCase();
+      return yr >= 2027 && /^(v?1|v?2)(\b|\s|-|\(|$)/i.test(ver);
+    };
+
+    const wHasTopModalCol = activeCols.some(c => !isWordModalBottomCol(c.key));
+    const wHasBottomModalCol = activeCols.some(c => isWordModalBottomCol(c.key));
+
+    let arrangedWordRows: any[] = [...baseRowsWord];
+    let wModalMovedForTop = false;
+    const wSourceModalId: number | null = wModalIdxInit !== -1 ? baseRowsWord[wModalIdxInit].id : null;
+
+    if (wModalIdxInit !== -1 && wStpIdxInit !== -1 && (wJpengIdxInit === -1 || wModalIdxInit > wJpengIdxInit) && wHasTopModalCol) {
+      const modalItem = baseRowsWord[wModalIdxInit];
+      wModalMovedForTop = true;
+      if (!wHasBottomModalCol) {
+        arrangedWordRows.splice(wModalIdxInit, 1);
+        const newStpIdx = arrangedWordRows.findIndex(r => r.id === baseRowsWord[wStpIdxInit].id);
+        arrangedWordRows.splice(newStpIdx, 0, { ...modalItem, parent_id: wPengIdInit, level: 1 });
+      } else {
+        const topModalRow = {
+          ...modalItem,
+          id: -Math.abs(modalItem.id || 31),
+          _sourceModalId: modalItem.id,
+          _wordModalScope: 'top',
+          parent_id: wPengIdInit,
+          level: 1,
+        };
+        arrangedWordRows[wModalIdxInit] = {
+          ...modalItem,
+          _wordModalScope: 'bottom',
+        };
+        arrangedWordRows.splice(wStpIdxInit, 0, topModalRow);
+      }
+    }
+
+    const getWordCellNumVal = (akunObj: any, colObj: any): number => {
+      const colIsBottom = isWordModalBottomCol(colObj.key);
+      const modalSrcD = wSourceModalId !== null ? (matrix[wSourceModalId]?.[colObj.key] || { anggaran: 0, realisasi: 0 }) : { anggaran: 0, realisasi: 0 };
+      const modalSrcVal = colObj.dataType === 'anggaran' ? modalSrcD.anggaran : modalSrcD.realisasi;
+
+      if (akunObj._wordModalScope === 'top') {
+        return !colIsBottom ? modalSrcVal : 0;
+      }
+      if (akunObj._wordModalScope === 'bottom') {
+        return colIsBottom ? modalSrcVal : 0;
+      }
+
+      const d = matrix[akunObj.id]?.[colObj.key] || { anggaran: 0, realisasi: 0 };
+      let val = colObj.dataType === 'anggaran' ? d.anggaran : d.realisasi;
+
+      if (wModalMovedForTop && !colIsBottom) {
+        const nm = akunObj.keterangan?.trim().toUpperCase() || '';
+        const isSurplusOpr =
+          akunObj.id === 45 ||
+          akunObj.id === 51 ||
+          akunObj.kode_sistem === 'SD_opr' ||
+          nm.includes('SURPLUS/(DEFISIT) OPERASIONAL') ||
+          (nm.includes('SURPLUS/(DEFISIT) ANGGARAN') && !nm.includes('SEBELUMNYA') && !nm.includes('LUNCURAN'));
+        if (akunObj.kode_sistem === 'JML_PENG' || nm === 'JUMLAH PENGELUARAN') {
+          val += modalSrcVal;
+        } else if (isSurplusOpr) {
+          val -= modalSrcVal;
+        }
+      }
+      return val;
+    };
+
+    const rowsToExport = arrangedWordRows.filter(akun => {
       const norm = akun.keterangan?.trim().toUpperCase();
       // Judul section utama "PENERIMAAN" dan "PENGELUARAN" selalu ditampilkan (nanti dimerge)
       if (norm === 'PENERIMAAN' || norm === 'PENGELUARAN') return true;
 
       // Summary totals standar selalu ditampilkan
-      const isStandardSummary = ['JML_PEN', 'JML_PENG', 'SURPLUS_1', 'SURPLUS_2', 'SISA_LEBIH', 'DANA_ABADI'].includes(akun.kode_sistem || '') || [37, 38, 39, 40, 45, 46, 47, 48, 49, 50].includes(akun.urutan);
+      const isStandardSummary = ['JML_PEN', 'JML_PENG', 'SURPLUS_1', 'SURPLUS_2', 'SISA_LEBIH', 'DANA_ABADI', 'SD_opr'].includes(akun.kode_sistem || '') || [37, 38, 39, 40, 45, 46, 47, 48, 49, 50, 51].includes(akun.id) || [37, 38, 39, 40, 45, 46, 47, 48, 49, 50].includes(akun.urutan);
       if (isStandardSummary) return true;
 
       // Cek apakah satu baris isi datanya 0 semua di seluruh kolom yang dipilih
       const hasAnyData = activeCols.some(col => {
-        const d = matrix[akun.id]?.[col.key] || { anggaran: 0, realisasi: 0 };
-        const val = col.dataType === 'anggaran' ? d.anggaran : d.realisasi;
+        const val = getWordCellNumVal(akun, col);
         return val !== 0 && val !== null && val !== undefined && !isNaN(val);
       });
       return hasAnyData;
     });
 
-    const jpRowIdx = displayedRows.findIndex(x => x.keterangan === 'JUMLAH PENERIMAAN');
-    const jpEngRowIdx = displayedRows.findIndex(x => x.keterangan === 'JUMLAH PENGELUARAN');
+    const jpRowIdx = rowsToExport.findIndex(x => x.keterangan?.trim().toUpperCase() === 'JUMLAH PENERIMAAN' || x.kode_sistem === 'JML_PEN');
+    const jpEngRowIdx = rowsToExport.findIndex(x => x.keterangan?.trim().toUpperCase() === 'JUMLAH PENGELUARAN' || x.kode_sistem === 'JML_PENG');
 
     // Cek struktur PENGELUARAN: apakah memiliki cucu (anak yang punya anak lagi)
-    const pengeluaranAkun = displayedRows.find(r => r.keterangan?.trim().toUpperCase() === 'PENGELUARAN');
+    const pengeluaranAkun = rowsToExport.find(r => r.keterangan?.trim().toUpperCase() === 'PENGELUARAN');
     const pengeluaranId = pengeluaranAkun?.id || 26;
-    const pengeluaranChildren = displayedRows.filter(r => r.parent_id === pengeluaranId);
+    const pengeluaranChildren = rowsToExport.filter(r => r.parent_id === pengeluaranId);
     const pengeluaranHasGrandchildren = pengeluaranChildren.some(child => (childrenMap.get(child.id)?.length || 0) > 0);
 
     // Baris-baris Data
-    rowsToExport.forEach(akun => {
+    rowsToExport.forEach((akun, rowIdxWord) => {
       const norm = akun.keterangan?.trim().toUpperCase() || '';
       const isSectionHeader = norm === 'PENERIMAAN' || norm === 'PENGELUARAN';
 
@@ -1861,21 +2167,20 @@ export default function KomparasiLaporanPage() {
         })
       ];
 
-      const myIdx = flattenedRows.findIndex(x => x.id === akun.id);
+      const myIdx = rowIdxWord;
       const isGroupOrSubTotal = akun.level <= 2 || hasChildren;
 
       activeCols.forEach((col) => {
-        const d = matrix[akun.id]?.[col.key] || { anggaran: 0, realisasi: 0 };
-        const val = col.dataType === 'anggaran' ? d.anggaran : d.realisasi;
+        const val = getWordCellNumVal(akun, col);
 
         // % Total (Proporsi Pos terhadap Total Penerimaan / Pengeluaran)
         let propTotal: number | null = null;
         let denom = 0;
-        if (!isZeroOverride && !akun.keterangan.includes('SURPLUS')) {
+        if (!isZeroOverride && !norm.includes('SURPLUS')) {
           if (myIdx <= jpRowIdx && jpRow) {
-            denom = col.dataType === 'anggaran' ? matrix[jpRow.id]?.[col.key]?.anggaran : matrix[jpRow.id]?.[col.key]?.realisasi;
+            denom = getWordCellNumVal(jpRow, col);
           } else if (myIdx > jpRowIdx && myIdx <= jpEngRowIdx && jpengRow) {
-            denom = col.dataType === 'anggaran' ? matrix[jpengRow.id]?.[col.key]?.anggaran : matrix[jpengRow.id]?.[col.key]?.realisasi;
+            denom = getWordCellNumVal(jpengRow, col);
           }
           if (denom && denom !== 0) {
             propTotal = (val / denom) * 100;
@@ -1888,16 +2193,16 @@ export default function KomparasiLaporanPage() {
             cellText = val !== 0 ? fmt(val) : (isZeroOverride ? '0' : '-');
           } else if (sc.id === 'proporsi') {
             // Kolom "% Total": Ditampilkan pada Level 1 - 2 atau akun yang merupakan sub-total / induk
-            if (akun.keterangan === 'JUMLAH PENERIMAAN' || akun.keterangan === 'JUMLAH PENGELUARAN' || akun.kode_sistem === 'JML_PEN' || akun.kode_sistem === 'JML_PENG') {
+            if (norm === 'JUMLAH PENERIMAAN' || norm === 'JUMLAH PENGELUARAN' || akun.kode_sistem === 'JML_PEN' || akun.kode_sistem === 'JML_PENG') {
               cellText = '100,00%';
-            } else if (isGroupOrSubTotal && akun.level > 0 && !isZeroOverride && !akun.keterangan.includes('SURPLUS')) {
+            } else if (isGroupOrSubTotal && akun.level > 0 && !isZeroOverride && !norm.includes('SURPLUS')) {
               cellText = propTotal !== null ? `${Math.abs(propTotal).toFixed(2).replace('.', ',')}%` : '-';
             } else {
               cellText = '-';
             }
           } else if (sc.id === 'growth') {
             // Kolom "%": Ditampilkan pada akun rincian / anak / leaf (Level 3 rincian & Level 4)
-            if (!isGroupOrSubTotal && akun.level > 0 && !isZeroOverride && !akun.keterangan.includes('SURPLUS')) {
+            if (!isGroupOrSubTotal && akun.level > 0 && !isZeroOverride && !norm.includes('SURPLUS')) {
               if (val === 0 || propTotal === null) {
                 cellText = '0,00%';
               } else {
@@ -3907,7 +4212,7 @@ export default function KomparasiLaporanPage() {
                   </label>
                   <div className="flex items-center gap-1.5">
                     <select
-                      value={['Final', '1', 'Revisi 1', 'Revisi 2', 'Murni', 'Draft', ...allYears.map(y => y.split('___')[1]).filter(Boolean)].includes(rkaTargetVersi) ? rkaTargetVersi : 'custom'}
+                      value={['Final', '1', 'Revisi 1', 'Revisi 2', 'Murni', 'Draft', ...rkaAvailableVersions.map(v => v.kode), ...allYears.map(y => y.split('___')[1]).filter(Boolean)].includes(rkaTargetVersi) ? rkaTargetVersi : 'custom'}
                       onChange={e => {
                         const val = e.target.value;
                         if (val !== 'custom') {
@@ -3918,7 +4223,7 @@ export default function KomparasiLaporanPage() {
                       className="h-9 px-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs cursor-pointer"
                       title="Pilih versi cepat atau ketik sendiri di samping"
                     >
-                      {Array.from(new Set(['Final', '1', 'Revisi 1', 'Revisi 2', 'Murni', 'Draft', ...allYears.map(y => y.split('___')[1]).filter(Boolean)])).map(v => (
+                      {Array.from(new Set(['Final', '1', 'Revisi 1', 'Revisi 2', 'Murni', 'Draft', ...rkaAvailableVersions.map(v => v.kode), ...allYears.map(y => y.split('___')[1]).filter(Boolean)])).map(v => (
                         <option key={v} value={v}>Versi: {v}</option>
                       ))}
                       <option value="custom">✏️ Ketik Manual...</option>
@@ -4450,7 +4755,7 @@ export default function KomparasiLaporanPage() {
                   ) : (
                     <>
                       <Check size={14} />
-                      <span>Terapkan &amp; Simpan ke Komparasi</span>
+                      <span>Terapkan &amp; Simpan ({rkaTargetYear} - {(rkaTargetVersi || 'Final').trim()})</span>
                     </>
                   )}
                 </button>

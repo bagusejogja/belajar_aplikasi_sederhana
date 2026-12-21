@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 // GET: Ambil daftar versi anggaran yang tersedia
 export async function GET(request: Request) {
   try {
@@ -69,13 +72,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { 
-      kode_versi, 
-      nama_versi, 
-      tahun_anggaran = 2025, 
-      modul = 'all', 
-      keterangan = '', 
-      salin_dari = null 
+    const {
+      kode_versi,
+      nama_versi,
+      tahun_anggaran = 2025,
+      modul = 'all',
+      keterangan = '',
+      salin_dari = null
     } = body;
 
     if (!kode_versi || !nama_versi) {
@@ -86,14 +89,14 @@ export async function POST(request: Request) {
     const cleanNama = nama_versi.trim();
     const cleanTahun = parseInt(tahun_anggaran) || 2025;
 
-    // 1. Simpan ke rka_versi_anggaran
+    // 1. Simpan ke rka_versi_anggaran (selalu modul = 'all' agar 1 paket utuh Pengeluaran + Penerimaan + Penyesuaian)
     const { data: insertedVersi, error: insErr } = await supabaseAdmin
       .from('rka_versi_anggaran')
       .insert({
         kode_versi: cleanKode,
         nama_versi: cleanNama,
         tahun_anggaran: cleanTahun,
-        modul,
+        modul: 'all',
         status: 'aktif',
         keterangan: keterangan.trim(),
         is_default: false
@@ -119,8 +122,53 @@ export async function POST(request: Request) {
     if (salin_dari && salin_dari.trim()) {
       const sourceKode = salin_dari.trim().toLowerCase();
 
-      // Salin Pengeluaran (Paginated Loop agar mampu menyalin puluhan ribu baris data)
-      if (modul === 'all' || modul === 'pengeluaran') {
+      // Jalur Cepat (Atomik di Postgres ~2-3 detik via RPC clone_rka_versi_fast)
+      const { data: rpcData, error: rpcErr } = await supabaseAdmin.rpc('clone_rka_versi_fast', {
+        p_source_versi: sourceKode,
+        p_target_versi: cleanKode,
+        p_tahun: cleanTahun,
+        p_persen_efisiensi: 0,
+        p_excluded_accounts: [],
+        p_excluded_sumber_dana: [],
+        p_kecualikan_bpptnbh: false,
+        p_kecualikan_keywords: [],
+      });
+
+      if (!rpcErr && rpcData) {
+        const cPeng = Number(rpcData.cloned_pengeluaran) || 0;
+        const cPen = Number(rpcData.cloned_penerimaan) || 0;
+        const cAdj = Number(rpcData.cloned_penyesuaian) || 0;
+        return NextResponse.json({
+          success: true,
+          fastRpc: true,
+          message: `Versi '${cleanNama}' berhasil dibuat! Berhasil menyalin ${cPeng} data belanja, ${cPen} data penerimaan, dan ${cAdj} data penyesuaian dari versi '${salin_dari}'.`,
+          data: insertedVersi,
+          clonedPengeluaran: cPeng,
+          clonedPenerimaan: cPen,
+          clonedPenyesuaian: cAdj
+        });
+      }
+
+      const isRpcMissing =
+        rpcErr?.code === '42883' ||
+        rpcErr?.code === 'PGRST202' ||
+        String(rpcErr?.message || '').toLowerCase().includes('could not find the function') ||
+        String(rpcErr?.message || '').toLowerCase().includes('does not exist');
+
+      if (rpcErr && !isRpcMissing) {
+        await supabaseAdmin
+          .from('rka_versi_anggaran')
+          .delete()
+          .eq('kode_versi', cleanKode)
+          .eq('tahun_anggaran', cleanTahun);
+        return NextResponse.json(
+          { success: false, error: `Gagal menyalin versi (RPC): ${rpcErr.message}` },
+          { status: 500 }
+        );
+      }
+
+      // Fallback jika RPC belum terpasang: salin bertahap via HTTP
+      {
         const PAGE_SIZE = 1000;
         let lastId = 0;
         let hasMore = true;
@@ -141,7 +189,15 @@ export async function POST(request: Request) {
             q = q.gt('id', lastId);
           }
 
-          q = q.order('id', { ascending: true }).limit(PAGE_SIZE);
+          if (sourceKode !== 'v1') {
+            q = q
+              .order('versi_anggaran', { ascending: true })
+              .order('tahun_anggaran', { ascending: true })
+              .order('id', { ascending: true })
+              .limit(PAGE_SIZE);
+          } else {
+            q = q.order('id', { ascending: true }).limit(PAGE_SIZE);
+          }
 
           const { data: sourcePeng, error: srcPengErr } = await q;
 
@@ -155,22 +211,35 @@ export async function POST(request: Request) {
           }
 
           const CHUNK_SIZE = 500;
+          const chunks: any[][] = [];
           for (let i = 0; i < sourcePeng.length; i += CHUNK_SIZE) {
-            const chunk = sourcePeng.slice(i, i + CHUNK_SIZE).map((row: any) => {
-              const { id, created_at, updated_at, ...rest } = row;
-              return {
-                ...rest,
-                versi_anggaran: cleanKode
-              };
-            });
-            const { error: insChunkErr } = await supabaseAdmin.from('rkat_pengeluaran').insert(chunk);
-            if (insChunkErr) {
-              console.error('Gagal menyalin chunk pengeluaran ke versi', cleanKode, insChunkErr.message);
-              failedChunkMessages.push(insChunkErr.message || 'unknown error');
-            } else {
-              clonedOkPengeluaran += chunk.length;
-            }
+            chunks.push(
+              sourcePeng.slice(i, i + CHUNK_SIZE).map((row: any) => {
+                const { id, created_at, updated_at, ...rest } = row;
+                return {
+                  ...rest,
+                  versi_anggaran: cleanKode
+                };
+              })
+            );
           }
+
+          await Promise.all(
+            chunks.map(async (chunk) => {
+              let lastErr: any = null;
+              for (let attempt = 1; attempt <= 3; attempt++) {
+                const { error: insChunkErr } = await supabaseAdmin.from('rkat_pengeluaran').insert(chunk);
+                if (!insChunkErr) {
+                  clonedOkPengeluaran += chunk.length;
+                  return;
+                }
+                lastErr = insChunkErr;
+                if (attempt < 3) await new Promise(r => setTimeout(r, 400 * attempt));
+              }
+              console.error('Gagal menyalin chunk pengeluaran ke versi', cleanKode, lastErr?.message);
+              failedChunkMessages.push(lastErr?.message || 'unknown error');
+            })
+          );
 
           clonedCountPengeluaran += sourcePeng.length;
           lastId = (sourcePeng[sourcePeng.length - 1] as any)?.id || 0;
@@ -181,8 +250,8 @@ export async function POST(request: Request) {
         }
       }
 
-      // Salin Penerimaan (Paginated Loop agar mampu menyalin seluruh baris data)
-      if (modul === 'all' || modul === 'penerimaan') {
+      // Selalu salin Penerimaan secara otomatis (Paginated Loop agar mampu menyalin seluruh baris data)
+      {
         const PAGE_SIZE = 1000;
         let lastId = 0;
         let hasMore = true;
@@ -274,11 +343,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Versi '${cleanNama}' berhasil dibuat!${
-        salin_dari 
-          ? ` Berhasil menyalin ${clonedCountPengeluaran} data belanja, ${clonedCountPenerimaan} data penerimaan, dan ${clonedCountPenyesuaian} data penyesuaian dari versi '${salin_dari}'.` 
+      message: `Versi '${cleanNama}' berhasil dibuat!${salin_dari
+          ? ` Berhasil menyalin ${clonedCountPengeluaran} data belanja, ${clonedCountPenerimaan} data penerimaan, dan ${clonedCountPenyesuaian} data penyesuaian dari versi '${salin_dari}'.`
           : ' Siap diisi data baru.'
-      }`,
+        }`,
       data: insertedVersi,
       clonedPengeluaran: clonedCountPengeluaran,
       clonedPenerimaan: clonedCountPenerimaan,
@@ -364,7 +432,32 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Hapus data anak per versi pada tahun terkait
+    // Jalur cepat & anti-timeout via RPC delete_rka_versi_fast (statement_timeout = 120s)
+    const { data: rpcDel, error: rpcDelErr } = await supabaseAdmin.rpc('delete_rka_versi_fast', {
+      p_kode_versi: kodeParam,
+      p_tahun: tahunParam,
+    });
+
+    if (!rpcDelErr) {
+      return NextResponse.json({
+        success: true,
+        fastRpc: true,
+        deleted: rpcDel,
+        message: `Versi uji coba '${kodeParam}' (TA ${tahunParam}) berhasil dihapus permanen.`,
+      });
+    }
+
+    const isRpcMissing =
+      rpcDelErr?.code === '42883' ||
+      rpcDelErr?.code === 'PGRST202' ||
+      String(rpcDelErr?.message || '').toLowerCase().includes('could not find the function') ||
+      String(rpcDelErr?.message || '').toLowerCase().includes('does not exist');
+
+    if (!isRpcMissing) {
+      throw rpcDelErr;
+    }
+
+    // Fallback: Hapus data anak per versi pada tahun terkait
     const [delPeng, delPen, delAdj] = await Promise.all([
       supabaseAdmin
         .from('rkat_pengeluaran')

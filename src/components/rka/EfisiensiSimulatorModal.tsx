@@ -115,6 +115,7 @@ export default function EfisiensiSimulatorModal({
 
   const [targetKode, setTargetKode] = useState(suggestedNextKode);
   const [targetNama, setTargetNama] = useState(`${suggestedNextKode} - Efisiensi 5% (Pengecualian Per Akun)`);
+  const [targetCatatan, setTargetCatatan] = useState('');
 
   // Saat modal pertama kali dibuka, otomatis reset ke Step 1 & centang preset awal
   useEffect(() => {
@@ -372,6 +373,7 @@ export default function EfisiensiSimulatorModal({
           target_kode_versi: targetKode.trim().toLowerCase(),
           target_nama_versi: targetNama.trim(),
           tahun_anggaran: parseInt(tahunFilter) || 2027,
+          keterangan: targetCatatan.trim(),
           config,
         }),
       });
@@ -934,6 +936,18 @@ export default function EfisiensiSimulatorModal({
                   onChange={(e) => setTargetNama(e.target.value)}
                   placeholder="Contoh: v4 - Efisiensi 5% (Per Akun)"
                   className="h-8.5 text-xs font-semibold bg-white"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="text-[11px] font-bold text-indigo-900 block mb-1">
+                  Catatan Perubahan Versi (opsional — otomatis diisi ringkasan efisiensi jika dikosongkan)
+                </label>
+                <Input
+                  type="text"
+                  value={targetCatatan}
+                  onChange={(e) => setTargetCatatan(e.target.value)}
+                  placeholder={`Contoh: Efisiensi ${config.persenEfisiensi}% sesuai arahan WR — kecualikan ${config.excludedAccounts.length} akun pegawai & ${config.excludedSumberDana.length} sumber dana`}
+                  className="h-8.5 text-xs bg-white"
                 />
               </div>
             </div>

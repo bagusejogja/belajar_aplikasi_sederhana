@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   GitBranch, Plus, Lock, CheckCircle2, Copy, Sparkles, 
-  RefreshCw, AlertCircle, Layers, Check, X, ShieldAlert, Trash2
+  RefreshCw, AlertCircle, Layers, Check, X, ShieldAlert, Trash2, FileText, Save
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +58,9 @@ export default function VersiAnggaranSelector({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showSqlDialog, setShowSqlDialog] = useState(false);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [editingNoteText, setEditingNoteText] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
 
   const fetchVersi = async () => {
     try {
@@ -125,6 +128,41 @@ export default function VersiAnggaranSelector({
       toast.error(err?.message || 'Gagal menghapus versi', { id: toastId });
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleOpenNoteModal = () => {
+    setEditingNoteText((activeVersiObj as any)?.keterangan || '');
+    setNoteModalOpen(true);
+  };
+
+  const handleSaveVersiNote = async () => {
+    const id = (activeVersiObj as any)?.id;
+    if (!id) {
+      toast.error('Versi ini belum tersimpan di tabel master rka_versi_anggaran.');
+      return;
+    }
+    setSavingNote(true);
+    try {
+      const res = await fetch('/api/rka/versi', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          keterangan: editingNoteText.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Gagal menyimpan catatan versi');
+      }
+      toast.success(`Catatan perubahan versi ${activeVersiObj.kode_versi} berhasil disimpan!`);
+      await fetchVersi();
+      setNoteModalOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menyimpan catatan');
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -259,6 +297,23 @@ NOTIFY pgrst, 'reload schema';`;
         )}
       </div>
 
+      {/* Tombol Catatan Perubahan Versi */}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleOpenNoteModal}
+        className={`h-9 px-2.5 rounded-xl text-xs font-bold gap-1 shadow-2xs shrink-0 cursor-pointer ${
+          (activeVersiObj as any)?.keterangan
+            ? 'border-amber-300 text-amber-800 bg-amber-50/70 hover:bg-amber-100'
+            : 'border-slate-200 text-slate-600 bg-white hover:bg-slate-100'
+        }`}
+        title={(activeVersiObj as any)?.keterangan ? `Catatan ${activeVersiObj.kode_versi}: ${(activeVersiObj as any).keterangan}` : `Tambah catatan perubahan versi ${activeVersiObj.kode_versi}`}
+      >
+        <FileText size={13} />
+        <span className="hidden lg:inline">Catatan</span>
+      </Button>
+
       {/* Tombol Buat Versi Baru */}
       <Button
         variant="outline"
@@ -298,6 +353,85 @@ NOTIFY pgrst, 'reload schema';`;
           <span className="hidden lg:inline">Aktivasi DB Multi-Version</span>
         </button>
       )}
+
+      {/* Modal Dialog Catatan Perubahan Setiap Versi */}
+      <Dialog open={noteModalOpen} onOpenChange={setNoteModalOpen}>
+        <DialogContent className="max-w-lg rounded-2xl p-6 bg-white border border-gray-200 shadow-xl">
+          <DialogHeader>
+            <div className="flex items-center gap-2 text-amber-700 mb-1">
+              <div className="p-2 rounded-xl bg-amber-100">
+                <FileText size={18} />
+              </div>
+              <DialogTitle className="text-base font-black text-gray-900">
+                Catatan Perubahan Versi ({activeVersiObj.kode_versi.toUpperCase()})
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-gray-500 font-medium">
+              Catat ringkasan perubahan, dasar SK, atau alasan revisi pada versi <b>{activeVersiObj.nama_versi}</b>. Catatan ini juga tampil di Kertas Kerja Excel.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div>
+              <label className="text-xs font-bold text-gray-700 block mb-1">
+                Catatan untuk {activeVersiObj.nama_versi}
+              </label>
+              <Textarea
+                rows={3}
+                value={editingNoteText}
+                onChange={(e) => setEditingNoteText(e.target.value)}
+                placeholder="Contoh: Penambahan 8 kontrak penelitian Kemendiktisaintek (11,95M), Equity 83,5M, & reklasifikasi gaji tendik..."
+                className="text-xs rounded-xl bg-gray-50 focus:bg-white"
+              />
+            </div>
+
+            {versiList.length > 0 && (
+              <div className="space-y-1.5 border-t border-gray-100 pt-3">
+                <span className="text-[11px] font-black text-gray-600 uppercase tracking-wide block">
+                  Riwayat Catatan Semua Versi (TA {tahun})
+                </span>
+                <div className="max-h-40 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-xl bg-gray-50/50">
+                  {versiList.map((v) => (
+                    <div key={v.id || v.kode_versi} className="px-3 py-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-indigo-900">{v.nama_versi}</span>
+                        <Badge variant="outline" className="text-[9px] font-mono uppercase">
+                          {v.kode_versi}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-gray-600 mt-0.5">
+                        {v.keterangan?.trim() || <span className="italic text-gray-400">Belum ada catatan perubahan</span>}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setNoteModalOpen(false)}
+                className="h-8.5 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={savingNote}
+                onClick={handleSaveVersiNote}
+                className="h-8.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+              >
+                {savingNote ? <RefreshCw size={12} className="animate-spin" /> : <Save size={12} />}
+                <span>{savingNote ? 'Menyimpan...' : 'Simpan Catatan'}</span>
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Dialog Buat Versi Baru */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

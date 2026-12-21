@@ -4545,8 +4545,14 @@ export default function RkaLaporanPage() {
     ];
   };
 
-  // Helper 4: Build Sheet RKAT Pengeluaran (Raw DB Source)
-  const buildPengeluaranRawWorksheet = (wb: ExcelJS.Workbook) => {
+  // Helper 4: Build Sheet RKAT Pengeluaran (Raw DB Source + Sumber Dana + Sandingan Multi-Versi)
+  const buildPengeluaranRawWorksheet = (
+    wb: ExcelJS.Workbook,
+    versionComparison?: {
+      versions: { kode: string; nama: string; keterangan?: string }[];
+      paguMaps: Record<string, Map<string, number>>;
+    }
+  ) => {
     const ws = wb.addWorksheet('RKAT Pengeluaran', {
       views: [{ showGridLines: true }]
     });
@@ -4569,6 +4575,7 @@ export default function RkaLaporanPage() {
             lingkup_kegiatan: adj.no_sk || 'SK Pimpinan',
             uraian_belanja: adj.keterangan || adj.uraian || adj.nama_akun,
             akun_detail: adj.nama_akun || 'Penyesuaian Belanja',
+            sumber_dana_nama: 'Penyesuaian',
             unit: adj.unit_kerja || 'Direktorat Keuangan',
             anggaran: val,
             tahun_anggaran: adj.tahun_anggaran,
@@ -4579,26 +4586,49 @@ export default function RkaLaporanPage() {
       return list;
     })();
 
+    const compVersions = versionComparison?.versions || [];
+    const showComparison = compVersions.length > 1;
+    const baseVersiKode = compVersions[0]?.kode || 'v1';
+
     const infoRow = ws.addRow([
-      `Sumber Data: Database rkat_pengeluaran  |  Tahun: TA ${tahunFilter}  |  Versi: ${versiFilter.toUpperCase()}  |  Total: ${rowsToExport.length.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
+      `Sumber Data: Database rkat_pengeluaran  |  Tahun: TA ${tahunFilter}  |  Versi Aktif: ${versiFilter.toUpperCase()}  |  Total: ${rowsToExport.length.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
     ]);
     infoRow.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF64748B' } };
 
+    // Tampilkan catatan setiap versi jika tersedia
+    if (compVersions.length > 0) {
+      const notesSummary = compVersions
+        .map(v => `${v.kode.toUpperCase()}: ${v.keterangan?.trim() || v.nama}`)
+        .join('  ||  ');
+      const noteRow = ws.addRow([`Catatan Versi: ${notesSummary}`]);
+      noteRow.font = { name: 'Calibri', size: 8.5, italic: true, color: { argb: 'FF334155' } };
+    }
+
     ws.addRow([]); // Blank spacer
 
-    const headers = [
+    const baseHeaders = [
       'NO',
       'UNIT KERJA',
       'KODE / NAMA AKUN',
-      'KLASIFIKASI / FORMAT PROPOSAL',
+      'KLASIFIKASI / FORMAT LAPORAN',
       'PROGRAM',
       'KEGIATAN',
       'LINGKUP KEGIATAN',
       'URAIAN BELANJA',
+      'SUMBER DANA',
       'PRIORITAS',
       'TAHUN',
-      'PAGU ANGGARAN (RP)'
     ];
+
+    const versionHeaders = showComparison
+      ? [
+          ...compVersions.map(v => `PAGU ${v.kode.toUpperCase()} (RP)`),
+          `SELISIH (${versiFilter.toUpperCase()} vs ${baseVersiKode.toUpperCase()})`
+        ]
+      : ['PAGU ANGGARAN (RP)'];
+
+    const headers = [...baseHeaders, ...versionHeaders];
+    const firstMoneyColIdx = baseHeaders.length + 1; // 1-indexed = 12
 
     const headerRow = ws.addRow(headers);
     headerRow.height = 28;
@@ -4618,12 +4648,40 @@ export default function RkaLaporanPage() {
       };
     });
 
-    let totalPaguBelanja = 0;
+    const makeRowMatchKey = (r: any) => {
+      if (r?.db_id && String(r.db_id).trim() !== '' && String(r.db_id).trim() !== '0') {
+        return `db:${String(r.db_id).trim()}`;
+      }
+      return `txt:${String(r?.unit || '').trim()}|${String(r?.akun_detail || '').trim()}|${String(r?.kegiatan || '').trim()}|${String(r?.uraian_belanja || '').trim()}`;
+    };
+
+    const versionTotals: number[] = versionHeaders.map(() => 0);
+
     rowsToExport.forEach((r, idx) => {
       const pagu = Number(r.anggaran) || 0;
-      totalPaguBelanja += pagu;
       const classification = getRowClassification(r, modeLaporan) || 'Belum Terpetakan';
       const namaAkun = (r.akun_detail || r.nama_akun || r.akun || '-').trim();
+      const sumberDana = (r.sumber_dana_nama || r.sumber_dana || '-').trim();
+      const rowKey = makeRowMatchKey(r);
+
+      let moneyValues: number[] = [];
+      if (showComparison) {
+        const activeKodeLower = versiFilter.toLowerCase();
+        const perVersiVals = compVersions.map(v => {
+          if (v.kode.toLowerCase() === activeKodeLower) return pagu;
+          const m = versionComparison?.paguMaps?.[v.kode];
+          return m ? (m.get(rowKey) ?? 0) : 0;
+        });
+        const baseVal = perVersiVals[0] ?? 0;
+        const diffVal = pagu - baseVal;
+        moneyValues = [...perVersiVals, diffVal];
+      } else {
+        moneyValues = [pagu];
+      }
+
+      moneyValues.forEach((mv, mi) => {
+        versionTotals[mi] += mv;
+      });
 
       const dataRow = ws.addRow([
         idx + 1,
@@ -4634,9 +4692,10 @@ export default function RkaLaporanPage() {
         r.kegiatan || '-',
         r.lingkup_kegiatan || '-',
         r.uraian_belanja || '-',
+        sumberDana,
         r.prioritas || '-',
         r.tahun_anggaran || tahunFilter || '-',
-        pagu
+        ...moneyValues
       ]);
 
       dataRow.height = 20;
@@ -4658,12 +4717,23 @@ export default function RkaLaporanPage() {
         } else if (colIndex === 2) {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
           cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
-        } else if (colIndex === 9 || colIndex === 10) {
+        } else if (colIndex === 10 || colIndex === 11) {
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        } else if (colIndex === 11) {
+        } else if (colIndex >= firstMoneyColIdx) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
           cell.numFmt = '#,##0';
-          cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+          const isDiffCol = showComparison && colIndex === headers.length;
+          const numVal = Number(cell.value) || 0;
+          cell.font = {
+            name: 'Calibri',
+            size: 9.5,
+            bold: true,
+            color: {
+              argb: isDiffCol
+                ? (numVal < 0 ? 'FFBE123C' : numVal > 0 ? 'FF047857' : 'FF64748B')
+                : 'FF0F172A'
+            }
+          };
         } else {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
         }
@@ -4674,7 +4744,7 @@ export default function RkaLaporanPage() {
     const totalRow = ws.addRow([
       '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '',
       `TOTAL (${rowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
-      '', '', totalPaguBelanja
+      '', '', '', ...versionTotals
     ]);
     totalRow.height = 26;
     totalRow.eachCell((cell, colIndex) => {
@@ -4686,7 +4756,7 @@ export default function RkaLaporanPage() {
         left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
         right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
       };
-      if (colIndex === 11) {
+      if (colIndex >= firstMoneyColIdx) {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.numFmt = '#,##0';
       } else {
@@ -4696,7 +4766,8 @@ export default function RkaLaporanPage() {
 
     ws.columns = [
       { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 25 },
-      { width: 30 }, { width: 25 }, { width: 45 }, { width: 14 }, { width: 10 }, { width: 25 }
+      { width: 30 }, { width: 25 }, { width: 45 }, { width: 26 }, { width: 14 }, { width: 10 },
+      ...versionHeaders.map(() => ({ width: 22 }))
     ];
   };
 
@@ -4754,6 +4825,79 @@ export default function RkaLaporanPage() {
     }
   };
 
+  // Helper reusable: ambil perbandingan antar versi lalu tambahkan sheet RKAT Penerimaan & RKAT Pengeluaran ke workbook
+  const appendRkatRawSheetsToWorkbook = async (wb: ExcelJS.Workbook) => {
+    let versionComparison:
+      | { versions: { kode: string; nama: string; keterangan?: string }[]; paguMaps: Record<string, Map<string, number>> }
+      | undefined = undefined;
+    try {
+      const vRes = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
+      const vJson = await vRes.json();
+      if (vJson.success && Array.isArray(vJson.data) && vJson.data.length > 0) {
+        const versions = vJson.data.map((v: any) => ({
+          kode: String(v.kode_versi),
+          nama: String(v.nama_versi || v.kode_versi),
+          keterangan: String(v.keterangan || ''),
+        }));
+        const paguMaps: Record<string, Map<string, number>> = {};
+        const activeLower = versiFilter.toLowerCase();
+
+        // Fetch versi pembanding selain versi aktif secara paralel (maks 5 versi agar tetap cepat)
+        const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
+        await Promise.all(
+          otherVersions.map(async (v: any) => {
+            try {
+              let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
+              if (unitFilter !== 'ALL') u += `&unit=${encodeURIComponent(unitFilter)}`;
+              let uAdj = `/api/rka/penyesuaian?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
+              if (unitFilter !== 'ALL') uAdj += `&unit=${encodeURIComponent(unitFilter)}`;
+
+              const [r, rAdj] = await Promise.all([
+                fetch(u),
+                sertakanPenyesuaian ? fetch(uAdj).catch(() => null) : Promise.resolve(null),
+              ]);
+              const [j, jAdj] = await Promise.all([
+                r.json(),
+                rAdj ? rAdj.json().catch(() => null) : Promise.resolve(null),
+              ]);
+
+              const m = new Map<string, number>();
+              if (j.success && Array.isArray(j.data)) {
+                j.data.forEach((row: any) => {
+                  const key =
+                    row?.db_id && String(row.db_id).trim() !== '' && String(row.db_id).trim() !== '0'
+                      ? `db:${String(row.db_id).trim()}`
+                      : `txt:${String(row?.unit || '').trim()}|${String(row?.akun_detail || '').trim()}|${String(row?.kegiatan || '').trim()}|${String(row?.uraian_belanja || '').trim()}`;
+                  m.set(key, (m.get(key) || 0) + (Number(row?.anggaran) || 0));
+                });
+              }
+              if (sertakanPenyesuaian && jAdj?.success && Array.isArray(jAdj.data)) {
+                jAdj.data.forEach((adj: any) => {
+                  if (adj.modul !== 'pengeluaran') return;
+                  const val = (adj.jenis_penyesuaian === 'kurang' ? -1 : 1) * Math.abs(Number(adj.nilai_penyesuaian) || 0);
+                  const unitStr = String(adj.unit_kerja || 'Direktorat Keuangan').trim();
+                  const akunStr = String(adj.nama_akun || 'Penyesuaian Belanja').trim();
+                  const kegStr = `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-) KURANG' : '(+) TAMBAH'}]`;
+                  const urStr = String(adj.keterangan || adj.uraian || adj.nama_akun || '').trim();
+                  const key = `txt:${unitStr}|${akunStr}|${kegStr}|${urStr}`;
+                  m.set(key, (m.get(key) || 0) + val);
+                });
+              }
+              paguMaps[v.kode] = m;
+            } catch (e) {}
+          })
+        );
+        versionComparison = { versions, paguMaps };
+      }
+    } catch (e) {}
+
+    // Sheet: RKAT Penerimaan (DB)
+    buildPenerimaanRawWorksheet(wb);
+
+    // Sheet: RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
+    buildPengeluaranRawWorksheet(wb, versionComparison);
+  };
+
   // Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet Lengkap Sesuai Permintaan)
   const handleExportKertasKerjaLengkap = async () => {
     if (dataList.length === 0 && penerimaanList.length === 0) {
@@ -4769,11 +4913,8 @@ export default function RkaLaporanPage() {
       wb.lastModifiedBy = 'RKAT Online';
       wb.created = new Date();
 
-      // Sheet 1: RKAT Penerimaan (DB)
-      buildPenerimaanRawWorksheet(wb);
-
-      // Sheet 2: RKAT Pengeluaran (DB)
-      buildPengeluaranRawWorksheet(wb);
+      // Sheet 1 & 2: RKAT Penerimaan + RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
+      await appendRkatRawSheetsToWorkbook(wb);
 
       // Sheet 3: Ringkasan Usulan
       buildRingkasanUsulanWorksheet(wb);
@@ -6079,36 +6220,6 @@ export default function RkaLaporanPage() {
           </Button>
 
           <Button
-            size="sm"
-            onClick={handleExportExcel}
-            className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold gap-1.5 shadow-xs cursor-pointer"
-            title="Export Excel Seluruh Data Sesuai Tab Aktif"
-          >
-            <Download size={14} className="text-white" />
-            <span>Export Excel</span>
-          </Button>
-
-          {/* Tombol Export Kertas Kerja Lengkap 8 Sheet */}
-          <Button
-            size="sm"
-            onClick={handleExportKertasKerjaLengkap}
-            disabled={isExportingKertasKerja || loading}
-            className="h-9 px-3.5 bg-gradient-to-r from-blue-700 via-indigo-600 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white rounded-xl text-xs font-black gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 disabled:opacity-50"
-            title="Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet: DB Penerimaan, DB Pengeluaran, Ringkasan Usulan, & 5 Format Rekap Unit)"
-          >
-            {isExportingKertasKerja ? (
-              <RefreshCw className="animate-spin" size={14} />
-            ) : (
-              <FileSpreadsheet size={14} className="text-white" />
-            )}
-            <span>Kertas Kerja Lengkap</span>
-            <Badge className="bg-white/20 text-white border-0 text-[10px] px-1.5 py-0 h-4 font-mono font-bold">
-              8 Sheet
-            </Badge>
-          </Button>
-
-
-          <Button
             variant="outline"
             size="sm"
             onClick={fetchData}
@@ -6417,10 +6528,10 @@ export default function RkaLaporanPage() {
                       type="button"
                       onClick={handleTriggerTemplate2Export}
                       className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                      title="Export Excel 9 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA)"
+                      title="Export Excel 11 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA, RKAT Penerimaan, RKAT Pengeluaran)"
                     >
                       <Download size={14} />
-                      <span>Export Excel 9 Sheet</span>
+                      <span>Export Excel 11 Sheet</span>
                     </button>
                     <button
                       type="button"
@@ -6475,21 +6586,17 @@ export default function RkaLaporanPage() {
                   <div className="ml-auto flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={handleTriggerTemplate2Export}
-                      className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                      title="Export Excel 9 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA)"
+                      onClick={handleExportKertasKerjaLengkap}
+                      disabled={isExportingKertasKerja || loading}
+                      className="px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      title="Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet: RKAT Penerimaan, RKAT Pengeluaran, Ringkasan Usulan, & 5 Format Rekap Unit)"
                     >
-                      <Download size={14} />
-                      <span>Export Excel 9 Sheet</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleTriggerTemplate2WordExport}
-                      className="px-3 py-2 text-xs font-bold rounded-lg bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                      title="Export Word (.docx) RKA Kementerian Lengkap (7 Bagian)"
-                    >
-                      <FileText size={14} />
-                      <span>Export Word</span>
+                      {isExportingKertasKerja ? (
+                        <RefreshCw className="animate-spin" size={14} />
+                      ) : (
+                        <Download size={14} />
+                      )}
+                      <span>Export Excel (8 Sheet)</span>
                     </button>
                   </div>
                 </>
@@ -7741,6 +7848,7 @@ export default function RkaLaporanPage() {
             dataList={dataList}
             penyesuaianList={penyesuaianData.list || []}
             penerimaanList={penerimaanList}
+            rulesList={rulesList}
             tahunFilter={tahunFilter}
             versiFilter={versiFilter}
             formatRp={formatRp}
@@ -7748,6 +7856,7 @@ export default function RkaLaporanPage() {
             hideSubTabs={true}
             autoExportSignal={t2ExportSignal}
             autoExportWordSignal={t2ExportWordSignal}
+            onAppendExtraExcelSheets={appendRkatRawSheetsToWorkbook}
             controlledSheet={
               activeViewTab === 't2_ringkasan_biaya' ? 'ringkasan_biaya' :
               activeViewTab === 't2_ringkasan_sumber' ? 'ringkasan_sumber' :

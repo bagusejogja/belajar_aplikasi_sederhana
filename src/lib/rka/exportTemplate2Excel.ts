@@ -8,6 +8,7 @@ export interface ExportTemplate2Params {
   versiFilter: string;
   dataList?: any[];
   lampiranRkaData?: any;
+  appendExtraSheets?: (wb: ExcelJS.Workbook) => Promise<void> | void;
 }
 
 export interface SarprasExportRow {
@@ -255,6 +256,7 @@ export async function exportTemplate2ExcelJS({
   versiFilter,
   dataList = [],
   lampiranRkaData,
+  appendExtraSheets,
 }: ExportTemplate2Params) {
   const tahunN = Number(tahunFilter) || 2026;
   const tahunN1 = tahunN - 1;
@@ -620,6 +622,11 @@ export async function exportTemplate2ExcelJS({
   });
   ws10.columns = w10.map((width) => ({ width }));
 
+  if (appendExtraSheets) {
+    await appendExtraSheets(wb);
+  }
+
+  const sheetCount = wb.worksheets.length;
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -627,7 +634,7 @@ export async function exportTemplate2ExcelJS({
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `RKA_Kementerian_Lengkap_9_Sheet_TA${tahunFilter}_${(versiFilter || 'AWAL').toUpperCase()}.xlsx`;
+  a.download = `RKA_Kementerian_Lengkap_${sheetCount}_Sheet_TA${tahunFilter}_${(versiFilter || 'AWAL').toUpperCase()}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

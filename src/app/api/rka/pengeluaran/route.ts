@@ -9,6 +9,7 @@ let cachedPengeluaranSchema: {
   selectFields: string;
   hasDbIdColumn: boolean;
   hasVersiColumn: boolean;
+  hasNullVersiRows: boolean;
 } | null = null;
 
 export async function GET(request: Request) {
@@ -26,11 +27,13 @@ export async function GET(request: Request) {
     let selectFields = 'id, db_id, unit, tahun_anggaran, kelompok_indikator_program, program, kegiatan, lingkup_kegiatan, uraian_belanja, akun_detail, prioritas, anggaran, realisasi, laporan_kementerian, laporan_webometrics, identifikasi_lain, tags, sumber_dana_nama, versi_anggaran';
     let hasDbIdColumn = true;
     let hasVersiColumn = true;
+    let hasNullVersiRows = false;
 
     if (cachedPengeluaranSchema) {
       selectFields = cachedPengeluaranSchema.selectFields;
       hasDbIdColumn = cachedPengeluaranSchema.hasDbIdColumn;
       hasVersiColumn = cachedPengeluaranSchema.hasVersiColumn;
+      hasNullVersiRows = cachedPengeluaranSchema.hasNullVersiRows;
     } else {
       const probe = await supabaseAdmin.from('rkat_pengeluaran').select('id, db_id, versi_anggaran').limit(1);
       if (probe.error) {
@@ -43,12 +46,20 @@ export async function GET(request: Request) {
           selectFields = selectFields.replace('db_id, ', '');
         }
       }
-      cachedPengeluaranSchema = { selectFields, hasDbIdColumn, hasVersiColumn };
+      if (hasVersiColumn) {
+        const nullProbe = await supabaseAdmin
+          .from('rkat_pengeluaran')
+          .select('id')
+          .is('versi_anggaran', null)
+          .limit(1);
+        hasNullVersiRows = Boolean(!nullProbe.error && nullProbe.data && nullProbe.data.length > 0);
+      }
+      cachedPengeluaranSchema = { selectFields, hasDbIdColumn, hasVersiColumn, hasNullVersiRows };
     }
 
     const applyVersiFilter = (query: any) => {
       if (!hasVersiColumn || !versiParam || versiParam === 'ALL') return query;
-      if (versiParam === 'v1') {
+      if (versiParam === 'v1' && hasNullVersiRows) {
         return query.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
       }
       return query.eq('versi_anggaran', versiParam);
@@ -100,22 +111,41 @@ export async function GET(request: Request) {
     const filterOnlyClassifiedInMemory = (rows: any[]) => {
       if (onlyClassified !== 'true') return rows;
       const tfLower = (targetFormat || '').toLowerCase().trim();
+      const hasVal = (v: any) => v !== null && v !== undefined && String(v).trim() !== '';
       if (targetFormat === 'laporan_kementerian' || tfLower === 'rka kementrian' || tfLower.includes('kementr') || tfLower.includes('kementer')) {
-        return rows.filter(r => r.laporan_kementerian !== null && r.laporan_kementerian !== undefined && String(r.laporan_kementerian).trim() !== '');
+        return rows.filter(r =>
+          hasVal(r.laporan_kementerian) ||
+          (r.tags && typeof r.tags === 'object' && (
+            hasVal(r.tags['RKA Kementrian']) ||
+            hasVal(r.tags['rka kementrian']) ||
+            hasVal(r.tags['laporan_kementerian'])
+          ))
+        );
       } else if (targetFormat === 'laporan_webometrics' || tfLower.includes('webo')) {
-        return rows.filter(r => r.laporan_webometrics !== null && r.laporan_webometrics !== undefined && String(r.laporan_webometrics).trim() !== '');
+        return rows.filter(r =>
+          hasVal(r.laporan_webometrics) ||
+          (r.tags && typeof r.tags === 'object' && hasVal(r.tags['laporan_webometrics']))
+        );
       } else if (targetFormat && targetFormat !== 'ALL') {
-        return rows.filter(r => r.identifikasi_lain !== null && r.identifikasi_lain !== undefined && String(r.identifikasi_lain).trim() !== '');
+        return rows.filter(r =>
+          hasVal(r.identifikasi_lain) ||
+          (r.tags && typeof r.tags === 'object' && (
+            hasVal(r.tags[targetFormat]) ||
+            hasVal(r.tags[tfLower]) ||
+            (tfLower === 'proposal rkat' && (hasVal(r.tags['proposal rkat']) || hasVal(r.tags['Proposal RKAT'])))
+          ))
+        );
       }
       return rows.filter(r =>
-        (r.laporan_kementerian !== null && r.laporan_kementerian !== undefined) ||
-        (r.laporan_webometrics !== null && r.laporan_webometrics !== undefined) ||
-        (r.identifikasi_lain !== null && r.identifikasi_lain !== undefined)
+        hasVal(r.laporan_kementerian) ||
+        hasVal(r.laporan_webometrics) ||
+        hasVal(r.identifikasi_lain) ||
+        (r.tags && typeof r.tags === 'object' && Object.values(r.tags).some(hasVal))
       );
     };
 
     const useCompositeOrder = Boolean(
-      hasVersiColumn && versiParam && versiParam !== 'ALL' && versiParam !== 'v1' && tahun && tahun !== 'ALL'
+      hasVersiColumn && versiParam && versiParam !== 'ALL' && !(versiParam === 'v1' && hasNullVersiRows) && tahun && tahun !== 'ALL'
     );
 
     const applyIndexOrder = (q: any, ascending = true) => {

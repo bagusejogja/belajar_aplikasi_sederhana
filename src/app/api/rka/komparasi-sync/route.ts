@@ -14,74 +14,140 @@ export async function GET(request: Request) {
     const sumberVersi = searchParams.get('sumber_versi') || 'v1';
     const tahun = parseInt(tahunStr);
 
-    // 1. Fetch seluruh akun master, hitung total baris, dan ambil data statis secara paralel
-    let penCountQuery = supabaseAdmin.from('rkat_penerimaan').select('*', { count: 'exact', head: true }).eq('tahun', tahun);
-    if (sumberVersi === 'v1') {
-      penCountQuery = penCountQuery.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
-    } else if (sumberVersi !== 'ALL') {
-      penCountQuery = penCountQuery.eq('versi_anggaran', sumberVersi);
-    }
-
-    let expCountQuery = supabaseAdmin.from('rkat_pengeluaran').select('*', { count: 'exact', head: true }).eq('tahun_anggaran', tahun);
-    if (sumberVersi === 'v1') {
-      expCountQuery = expCountQuery.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
-    } else if (sumberVersi !== 'ALL') {
-      expCountQuery = expCountQuery.eq('versi_anggaran', sumberVersi);
-    }
-
-    const [akunRes, penCountRes, expCountRes, statisRes, versiDbRes] = await Promise.all([
+    // 1. Fetch akun master, data statis, daftar versi, dan probe apakah ada baris versi_anggaran IS NULL
+    const [akunRes, statisRes, versiDbRes, nullPengProbe, nullPenProbe] = await Promise.all([
       supabaseAdmin.from('app_laporan_akun').select('*').order('urutan', { ascending: true }),
-      penCountQuery,
-      expCountQuery,
       supabaseAdmin.from('app_laporan_statis').select('*').eq('tahun', tahun).eq('versi', versi),
-      supabaseAdmin.from('rka_versi_anggaran').select('kode_versi, nama_versi, is_active').order('kode_versi')
+      supabaseAdmin.from('rka_versi_anggaran').select('kode_versi, nama_versi, tahun_anggaran, status, is_default').order('kode_versi', { ascending: true }).order('id', { ascending: true }),
+      sumberVersi === 'v1'
+        ? supabaseAdmin.from('rkat_pengeluaran').select('id').is('versi_anggaran', null).limit(1)
+        : Promise.resolve({ data: [], error: null }),
+      sumberVersi === 'v1'
+        ? supabaseAdmin.from('rkat_penerimaan').select('id').is('versi_anggaran', null).limit(1)
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     if (akunRes.error) throw akunRes.error;
     const akunList = akunRes.data || [];
     const statisList = statisRes.data || [];
-    const penCount = penCountRes.count || 0;
-    const expCount = expCountRes.count || 0;
     const versiList = versiDbRes.data || [];
+    const hasNullPeng = Boolean(!nullPengProbe.error && nullPengProbe.data && nullPengProbe.data.length > 0);
+    const hasNullPen = Boolean(!nullPenProbe.error && nullPenProbe.data && nullPenProbe.data.length > 0);
 
-    // 2. Fetch seluruh data penerimaan & pengeluaran secara paralel
-    const pSize = 1000;
-    const totalPPages = penCount > 0 ? Math.ceil(penCount / pSize) : 0;
-    const pPromises = [];
-    for (let p = 0; p < totalPPages; p++) {
-      let q = supabaseAdmin
-        .from('rkat_penerimaan')
-        .select('id, format_proposal, kelompok_penerimaan, renterima_pagu, tahun')
-        .eq('tahun', tahun);
-      if (sumberVersi === 'v1') {
+    // 2. Fetch seluruh data penerimaan (keyset pagination anti-drop) & pengeluaran (4-partisi composite index anti-timeout)
+    const fetchAllPenerimaan = async () => {
+      const collected: any[] = [];
+      let lastId = 0;
+      for (let pageIdx = 0; pageIdx < 100; pageIdx++) {
+        let rows: any[] | null = null;
+        let lastErr: any = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          let q = supabaseAdmin
+            .from('rkat_penerimaan')
+            .select('id, format_proposal, kelompok_penerimaan, renterima_pagu, tahun')
+            .eq('tahun', tahun)
+            .gt('id', lastId);
+          if (sumberVersi === 'v1' && hasNullPen) {
+            q = q.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
+          } else if (sumberVersi !== 'ALL') {
+            q = q.eq('versi_anggaran', sumberVersi);
+          }
+          const res = await q.order('id', { ascending: true }).limit(1000);
+          if (!res.error) {
+            rows = res.data || [];
+            lastErr = null;
+            break;
+          }
+          lastErr = res.error;
+          await new Promise(r => setTimeout(r, 350 * (attempt + 1)));
+        }
+        if (lastErr) throw lastErr;
+        if (!rows || rows.length === 0) break;
+        collected.push(...rows);
+        lastId = rows[rows.length - 1].id;
+        if (rows.length < 1000) break;
+      }
+      return collected;
+    };
+
+    const useCompositePeng = sumberVersi !== 'ALL' && !(sumberVersi === 'v1' && hasNullPeng);
+    const applyPengFilters = (q: any) => {
+      q = q.eq('tahun_anggaran', tahun);
+      if (sumberVersi === 'v1' && hasNullPeng) {
         q = q.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
       } else if (sumberVersi !== 'ALL') {
         q = q.eq('versi_anggaran', sumberVersi);
       }
-      pPromises.push(
-        q.range(p * pSize, p * pSize + pSize - 1)
-          .then(res => res.data || [])
-      );
-    }
-
-    const eSize = 1000;
-    const totalEPages = expCount > 0 ? Math.ceil(expCount / eSize) : 0;
-    const ePromises = [];
-    for (let p = 0; p < totalEPages; p++) {
-      let q = supabaseAdmin
-        .from('rkat_pengeluaran')
-        .select('id, identifikasi_lain, tags, anggaran, tahun_anggaran')
-        .eq('tahun_anggaran', tahun);
-      if (sumberVersi === 'v1') {
-        q = q.or('versi_anggaran.eq.v1,versi_anggaran.is.null');
-      } else if (sumberVersi !== 'ALL') {
-        q = q.eq('versi_anggaran', sumberVersi);
+      return q;
+    };
+    const applyPengOrder = (q: any, ascending = true) => {
+      if (useCompositePeng) {
+        return q
+          .order('versi_anggaran', { ascending })
+          .order('tahun_anggaran', { ascending })
+          .order('id', { ascending });
       }
-      ePromises.push(
-        q.range(p * eSize, p * eSize + eSize - 1)
-          .then(res => res.data || [])
-      );
-    }
+      return q.order('id', { ascending });
+    };
+
+    const fetchPengRange = async (startExclusive: number, endInclusive: number | null) => {
+      let localPageSize = 1000;
+      let curLastId = startExclusive;
+      const collected: any[] = [];
+      for (let pageIdx = 0; pageIdx < 400; pageIdx++) {
+        let rows: any[] | null = null;
+        let lastErr: any = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          let q = applyPengFilters(
+            supabaseAdmin
+              .from('rkat_pengeluaran')
+              .select('id, identifikasi_lain, tags, anggaran, tahun_anggaran')
+              .gt('id', curLastId)
+          );
+          if (endInclusive !== null) q = q.lte('id', endInclusive);
+          const res = await applyPengOrder(q, true).limit(localPageSize);
+          if (!res.error) {
+            rows = res.data || [];
+            lastErr = null;
+            break;
+          }
+          lastErr = res.error;
+          if (localPageSize > 250) localPageSize = Math.max(250, Math.floor(localPageSize / 2));
+          await new Promise(r => setTimeout(r, 350 * (attempt + 1)));
+        }
+        if (lastErr) throw lastErr;
+        if (!rows || rows.length === 0) break;
+        collected.push(...rows);
+        curLastId = rows[rows.length - 1].id;
+        if (rows.length < localPageSize) break;
+      }
+      return collected;
+    };
+
+    const fetchAllPengeluaran = async () => {
+      if (useCompositePeng) {
+        const [minRes, maxRes] = await Promise.all([
+          applyPengOrder(applyPengFilters(supabaseAdmin.from('rkat_pengeluaran').select('id')), true).limit(1),
+          applyPengOrder(applyPengFilters(supabaseAdmin.from('rkat_pengeluaran').select('id')), false).limit(1),
+        ]);
+        if (!minRes.error && !maxRes.error && minRes.data?.length && maxRes.data?.length) {
+          const minId = Number(minRes.data[0].id);
+          const maxId = Number(maxRes.data[0].id);
+          const span = maxId - minId + 1;
+          const partitions = span > 4000 ? 4 : 1;
+          const step = Math.ceil(span / partitions);
+          const tasks: Promise<any[]>[] = [];
+          for (let p = 0; p < partitions; p++) {
+            const pStartExclusive = p === 0 ? minId - 1 : minId + p * step - 1;
+            const pEndInclusive = p === partitions - 1 ? maxId : minId + (p + 1) * step - 1;
+            tasks.push(fetchPengRange(pStartExclusive, pEndInclusive));
+          }
+          const parts = await Promise.all(tasks);
+          return parts.flat();
+        }
+      }
+      return fetchPengRange(0, null);
+    };
 
     let adjQuery = supabaseAdmin
       .from('rkat_penyesuaian')
@@ -93,14 +159,12 @@ export async function GET(request: Request) {
       adjQuery = adjQuery.eq('versi_anggaran', sumberVersi);
     }
 
-    const [pResults, eResults, adjRes] = await Promise.all([
-      Promise.all(pPromises),
-      Promise.all(ePromises),
+    const [penerimaanRows, pengeluaranRows, adjRes] = await Promise.all([
+      fetchAllPenerimaan(),
+      fetchAllPengeluaran(),
       adjQuery
     ]);
 
-    const penerimaanRows: any[] = pResults.flat();
-    const pengeluaranRows: any[] = eResults.flat();
     const adjList: any[] = adjRes.data || [];
 
     // Gabungkan penyesuaian (SK/Pimpinan) ke penerimaan dan pengeluaran
@@ -231,12 +295,20 @@ export async function GET(request: Request) {
       ...(eYearsRes.data || []).map((x: any) => x.tahun_anggaran)
     ])).filter(Boolean).sort().reverse();
 
-    const availableVersions = (versiList && versiList.length > 0)
-      ? versiList.map((v: any) => ({
-          kode: v.kode_versi,
-          nama: v.nama_versi || v.kode_versi.toUpperCase(),
-          isActive: v.is_active
-        }))
+    const matchedYearVersions = (versiList || []).filter((v: any) => Number(v.tahun_anggaran) === tahun);
+    const sourceVersionRows = matchedYearVersions.length > 0 ? matchedYearVersions : (versiList || []);
+    const uniqueVersionsMap = new Map<string, { kode: string; nama: string; isActive: boolean }>();
+    sourceVersionRows.forEach((v: any) => {
+      if (!v.kode_versi || uniqueVersionsMap.has(v.kode_versi)) return;
+      uniqueVersionsMap.set(v.kode_versi, {
+        kode: v.kode_versi,
+        nama: v.nama_versi || v.kode_versi.toUpperCase(),
+        isActive: v.status === 'aktif' || Boolean(v.is_default)
+      });
+    });
+
+    const availableVersions = uniqueVersionsMap.size > 0
+      ? Array.from(uniqueVersionsMap.values())
       : [
           { kode: 'v1', nama: 'v1 - Penetapan Awal', isActive: false },
           { kode: 'v2', nama: 'v2 - Telaah SA / Revisi', isActive: true }
