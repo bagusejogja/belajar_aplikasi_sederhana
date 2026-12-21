@@ -4466,7 +4466,7 @@ export default function RkaLaporanPage() {
       let curParent = '';
       s7Rows.forEach((it: any) => {
         const noStr = String(it.no || '').trim();
-        const ur = String(it.uraian || '').trim();
+        const ur = String(it.sumber || it.uraian || '').trim();
         const kat = String(it.kategori || '').trim();
         if (noStr && /^\d+$/.test(noStr)) {
           curParent = ur;
@@ -4622,6 +4622,7 @@ export default function RkaLaporanPage() {
     versionComparison?: {
       versions: { kode: string; nama: string; keterangan?: string }[];
       paguMaps: Record<string, Map<string, number>>;
+      baseVersiKode?: string;
     }
   ) => {
     const ws = wb.addWorksheet('RKAT Pengeluaran', {
@@ -4659,7 +4660,12 @@ export default function RkaLaporanPage() {
 
     const compVersions = versionComparison?.versions || [];
     const showComparison = compVersions.length > 1;
-    const baseVersiKode = compVersions[0]?.kode || 'v1';
+    const requestedBase = (versionComparison?.baseVersiKode || '').toLowerCase();
+    const baseVersiObj =
+      compVersions.find(v => v.kode.toLowerCase() === requestedBase) ||
+      compVersions[0];
+    const baseVersiKode = baseVersiObj?.kode || 'v1';
+    const baseVersiIdx = Math.max(0, compVersions.findIndex(v => v.kode.toLowerCase() === baseVersiKode.toLowerCase()));
 
     const infoRow = ws.addRow([
       `Sumber Data: Database rkat_pengeluaran  |  Tahun: TA ${tahunFilter}  |  Versi Aktif: ${versiFilter.toUpperCase()}  |  Total: ${rowsToExport.length.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
@@ -4794,7 +4800,7 @@ export default function RkaLaporanPage() {
           const m = versionComparison?.paguMaps?.[v.kode];
           return m ? (m.get(rowKey) ?? 0) : 0;
         });
-        const baseVal = perVersiVals[0] ?? 0;
+        const baseVal = perVersiVals[baseVersiIdx] ?? perVersiVals[0] ?? 0;
         const diffVal = pagu - baseVal;
         moneyValues = [...perVersiVals, diffVal];
       } else {
@@ -4949,21 +4955,54 @@ export default function RkaLaporanPage() {
   };
 
   // Helper reusable: ambil perbandingan antar versi lalu tambahkan sheet RKAT Penerimaan & RKAT Pengeluaran ke workbook
-  const appendRkatRawSheetsToWorkbook = async (wb: ExcelJS.Workbook, t2Data?: any) => {
+  const appendRkatRawSheetsToWorkbook = async (
+    wb: ExcelJS.Workbook,
+    t2Data?: any,
+    opts?: {
+      includePenerimaan?: boolean;
+      includePengeluaran?: boolean;
+      compareVersiCodes?: string[];
+      diffBaseVersi?: string;
+    }
+  ) => {
+    const cfg = opts || excelExportConfigRef.current;
+    const includePenerimaan = cfg?.includePenerimaan !== false;
+    const includePengeluaran = cfg?.includePengeluaran !== false;
+
+    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan)
+    if (includePenerimaan) {
+      buildPenerimaanRawWorksheet(wb, t2Data);
+    }
+
+    if (!includePengeluaran) return;
+
     let versionComparison:
-      | { versions: { kode: string; nama: string; keterangan?: string }[]; paguMaps: Record<string, Map<string, number>> }
+      | {
+          versions: { kode: string; nama: string; keterangan?: string }[];
+          paguMaps: Record<string, Map<string, number>>;
+          baseVersiKode?: string;
+        }
       | undefined = undefined;
     try {
       const vRes = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
       const vJson = await vRes.json();
       if (vJson.success && Array.isArray(vJson.data) && vJson.data.length > 0) {
-        const versions = vJson.data.map((v: any) => ({
+        const allVersions = vJson.data.map((v: any) => ({
           kode: String(v.kode_versi),
           nama: String(v.nama_versi || v.kode_versi),
           keterangan: String(v.keterangan || ''),
         }));
-        const paguMaps: Record<string, Map<string, number>> = {};
         const activeLower = versiFilter.toLowerCase();
+        const selectedCodesLower =
+          cfg?.compareVersiCodes && cfg.compareVersiCodes.length > 0
+            ? new Set(cfg.compareVersiCodes.map(c => c.toLowerCase()))
+            : null;
+
+        const versions = selectedCodesLower
+          ? allVersions.filter((v: any) => v.kode.toLowerCase() === activeLower || selectedCodesLower.has(v.kode.toLowerCase()))
+          : allVersions;
+
+        const paguMaps: Record<string, Map<string, number>> = {};
 
         // Fetch versi pembanding selain versi aktif secara berurutan + mode slim (ringan & anti-timeout Supabase)
         const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
@@ -5016,25 +5055,33 @@ export default function RkaLaporanPage() {
             }
           }
         }
-        versionComparison = { versions, paguMaps };
+        versionComparison = {
+          versions,
+          paguMaps,
+          baseVersiKode: cfg?.diffBaseVersi || versions[0]?.kode || 'v1',
+        };
       }
     } catch (e) {}
-
-    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan)
-    buildPenerimaanRawWorksheet(wb, t2Data);
 
     // Sheet: RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
     buildPengeluaranRawWorksheet(wb, versionComparison);
   };
 
-  // Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet Lengkap Sesuai Permintaan)
-  const handleExportKertasKerjaLengkap = async () => {
+  // Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet Lengkap Sesuai Permintaan / Pilihan Sheet)
+  const handleExportKertasKerjaLengkap = async (opts?: {
+    selectedSheets?: string[];
+    compareVersiCodes?: string[];
+    diffBaseVersi?: string;
+  }) => {
     if (dataList.length === 0 && penerimaanList.length === 0) {
       return toast.error('Data anggaran belum termuat. Silakan tunggu atau klik Refresh.');
     }
 
+    const chosen = opts?.selectedSheets && opts.selectedSheets.length > 0 ? opts.selectedSheets : null;
+    const inc = (name: string) => !chosen || chosen.includes(name);
+
     setIsExportingKertasKerja(true);
-    const toastId = toast.loading('Menyusun Kertas Kerja Lengkap (8 Sheet)...');
+    const toastId = toast.loading(`Menyusun Excel Proposal RKAT (${chosen ? chosen.length : 8} Sheet)...`);
 
     try {
       const wb = new ExcelJS.Workbook();
@@ -5043,10 +5090,17 @@ export default function RkaLaporanPage() {
       wb.created = new Date();
 
       // Sheet 1 & 2: RKAT Penerimaan + RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
-      await appendRkatRawSheetsToWorkbook(wb);
+      await appendRkatRawSheetsToWorkbook(wb, undefined, {
+        includePenerimaan: inc('RKAT Penerimaan'),
+        includePengeluaran: inc('RKAT Pengeluaran'),
+        compareVersiCodes: opts?.compareVersiCodes,
+        diffBaseVersi: opts?.diffBaseVersi,
+      });
 
       // Sheet 3: Ringkasan Usulan
-      buildRingkasanUsulanWorksheet(wb);
+      if (inc('Ringkasan Usulan')) {
+        buildRingkasanUsulanWorksheet(wb);
+      }
 
       // Filter grup-grup unit kerja dari groupedByOrg
       const fakultasGroups = groupedByOrg.filter(g => 
@@ -5063,61 +5117,72 @@ export default function RkaLaporanPage() {
       );
 
       // Sheet 4: Khusus Fakultas
-      buildRekapWorksheet(
-        wb,
-        'Khusus Fakultas',
-        'fakultas',
-        fakultasGroups,
-        `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS FAKULTAS (11 KOLOM) TA ${tahunFilter}`
-      );
+      if (inc('Khusus Fakultas')) {
+        buildRekapWorksheet(
+          wb,
+          'Khusus Fakultas',
+          'fakultas',
+          fakultasGroups,
+          `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS FAKULTAS (11 KOLOM) TA ${tahunFilter}`
+        );
+      }
 
       // Sheet 5: Khusus Fakultas (Alokasi)
-      buildRekapWorksheet(
-        wb,
-        'Khusus Fakultas (Alokasi)',
-        'fakultas_alokasi',
-        fakultasGroups,
-        `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
-      );
+      if (inc('Khusus Fakultas (Alokasi)')) {
+        buildRekapWorksheet(
+          wb,
+          'Khusus Fakultas (Alokasi)',
+          'fakultas_alokasi',
+          fakultasGroups,
+          `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
+        );
+      }
 
       // Sheet 6: Khusus PUSDI
-      buildRekapWorksheet(
-        wb,
-        'Khusus PUSDI',
-        'pusdi',
-        pusdiGroups,
-        `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS PUSDI (9 KOLOM) TA ${tahunFilter}`
-      );
+      if (inc('Khusus PUSDI')) {
+        buildRekapWorksheet(
+          wb,
+          'Khusus PUSDI',
+          'pusdi',
+          pusdiGroups,
+          `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS PUSDI (9 KOLOM) TA ${tahunFilter}`
+        );
+      }
 
       // Sheet 7: Khusus UPU
-      buildRekapWorksheet(
-        wb,
-        'Khusus UPU',
-        'upu',
-        upuGroups,
-        `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS UPU (10 KOLOM) TA ${tahunFilter}`
-      );
+      if (inc('Khusus UPU')) {
+        buildRekapWorksheet(
+          wb,
+          'Khusus UPU',
+          'upu',
+          upuGroups,
+          `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS UPU (10 KOLOM) TA ${tahunFilter}`
+        );
+      }
 
       // Sheet 8: Khusus KPTU
-      buildRekapWorksheet(
-        wb,
-        'Khusus KPTU',
-        'kptu',
-        kptuGroups,
-        `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS KPTU (9 KOLOM) TA ${tahunFilter}`
-      );
+      if (inc('Khusus KPTU')) {
+        buildRekapWorksheet(
+          wb,
+          'Khusus KPTU',
+          'kptu',
+          kptuGroups,
+          `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KHUSUS KPTU (9 KOLOM) TA ${tahunFilter}`
+        );
+      }
 
+      const sheetTotal = wb.worksheets.length;
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Kertas_Kerja_Lengkap_Proposal_RKAT_TA${tahunFilter}_${versiFilter.toUpperCase()}.xlsx`;
+      a.download = `Kertas_Kerja_Lengkap_Proposal_RKAT_${sheetTotal}Sheet_TA${tahunFilter}_${versiFilter.toUpperCase()}.xlsx`;
       a.click();
       window.URL.revokeObjectURL(url);
 
       toast.dismiss(toastId);
-      toast.success('Kertas Kerja Lengkap Proposal RKAT (8 Sheet) berhasil diexport!');
+      toast.success(`Kertas Kerja Proposal RKAT (${sheetTotal} Sheet) berhasil diexport!`);
     } catch (err: any) {
       console.error('Export Kertas Kerja error:', err);
       toast.dismiss(toastId);
@@ -6183,9 +6248,107 @@ export default function RkaLaporanPage() {
 
   const [t2ExportSignal, setT2ExportSignal] = useState(0);
   const [t2ExportWordSignal, setT2ExportWordSignal] = useState(0);
+  const [t2SelectedExcelSheets, setT2SelectedExcelSheets] = useState<string[] | undefined>(undefined);
   const [showEfisiensiModal, setShowEfisiensiModal] = useState(false);
   const [versiSelectorKey, setVersiSelectorKey] = useState(0);
   const [kemenVersions, setKemenVersions] = useState<{ kode_versi: string; nama_versi: string }[]>([]);
+
+  // State Modal Pengaturan Export Excel (Pilih Sheet & Versi Pembanding Selisih)
+  const PROPOSAL_EXCEL_SHEETS = [
+    'RKAT Penerimaan',
+    'RKAT Pengeluaran',
+    'Ringkasan Usulan',
+    'Khusus Fakultas',
+    'Khusus Fakultas (Alokasi)',
+    'Khusus PUSDI',
+    'Khusus UPU',
+    'Khusus KPTU',
+  ];
+  const KEMEN_EXCEL_SHEETS = [
+    '1. Pengesahan',
+    '2. Kinerja',
+    '3. Ringkasan Biaya',
+    '4. Ringkasan Sumber Pembiayaan',
+    '5. Rincian Biaya',
+    '6. Rincian Sumber Pembiayaan',
+    '7. Sarpras',
+    '8. Kajian Risiko',
+    '10. Lampiran RKA',
+    'RKAT Penerimaan',
+    'RKAT Pengeluaran',
+  ];
+  const [showExcelExportModal, setShowExcelExportModal] = useState(false);
+  const [excelExportMode, setExcelExportMode] = useState<'proposal' | 'kemen'>('proposal');
+  const [excelExportVersions, setExcelExportVersions] = useState<{ kode_versi: string; nama_versi: string }[]>([]);
+  const [excelSelectedSheets, setExcelSelectedSheets] = useState<string[]>(PROPOSAL_EXCEL_SHEETS);
+  const [excelCompareVersions, setExcelCompareVersions] = useState<string[]>([]);
+  const [excelDiffBaseVersi, setExcelDiffBaseVersi] = useState<string>('v1');
+  const excelExportConfigRef = React.useRef<{
+    includePenerimaan?: boolean;
+    includePengeluaran?: boolean;
+    compareVersiCodes?: string[];
+    diffBaseVersi?: string;
+  }>({});
+
+  const openExcelExportModal = async (mode: 'proposal' | 'kemen') => {
+    setExcelExportMode(mode);
+    setExcelSelectedSheets(mode === 'kemen' ? [...KEMEN_EXCEL_SHEETS] : [...PROPOSAL_EXCEL_SHEETS]);
+    setShowExcelExportModal(true);
+    try {
+      const res = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+        const list = json.data.map((v: any) => ({
+          kode_versi: String(v.kode_versi),
+          nama_versi: String(v.nama_versi || v.kode_versi),
+        }));
+        setExcelExportVersions(list);
+        const allCodes = list.map((v: any) => v.kode_versi);
+        setExcelCompareVersions(allCodes);
+        const activeIdx = allCodes.findIndex((c: string) => c.toLowerCase() === versiFilter.toLowerCase());
+        const defaultBase =
+          activeIdx > 0 ? allCodes[activeIdx - 1] : (allCodes.find((c: string) => c.toLowerCase() !== versiFilter.toLowerCase()) || allCodes[0] || 'v1');
+        setExcelDiffBaseVersi(defaultBase);
+      }
+    } catch {}
+  };
+
+  const handleConfirmExcelExport = async () => {
+    if (excelSelectedSheets.length === 0) {
+      toast.error('Pilih minimal 1 sheet untuk diunduh.');
+      return;
+    }
+    const activeLower = versiFilter.toLowerCase();
+    const compareList = Array.from(
+      new Set([
+        ...excelCompareVersions,
+        ...(excelExportVersions.some(v => v.kode_versi.toLowerCase() === activeLower) ? [versiFilter] : []),
+      ])
+    );
+    const chosenBase = compareList.includes(excelDiffBaseVersi)
+      ? excelDiffBaseVersi
+      : (compareList.find(c => c.toLowerCase() !== activeLower) || compareList[0] || 'v1');
+
+    excelExportConfigRef.current = {
+      includePenerimaan: excelSelectedSheets.includes('RKAT Penerimaan'),
+      includePengeluaran: excelSelectedSheets.includes('RKAT Pengeluaran'),
+      compareVersiCodes: compareList,
+      diffBaseVersi: chosenBase,
+    };
+    setShowExcelExportModal(false);
+
+    if (excelExportMode === 'kemen') {
+      setT2SelectedExcelSheets([...excelSelectedSheets]);
+      ensureTemplate2Tab();
+      setT2ExportSignal((prev) => prev + 1);
+    } else {
+      await handleExportKertasKerjaLengkap({
+        selectedSheets: excelSelectedSheets,
+        compareVersiCodes: compareList,
+        diffBaseVersi: chosenBase,
+      });
+    }
+  };
 
   const handleOpenEfisiensiModal = async () => {
     setShowEfisiensiModal(true);
@@ -6213,8 +6376,7 @@ export default function RkaLaporanPage() {
   };
 
   const handleTriggerTemplate2Export = () => {
-    ensureTemplate2Tab();
-    setT2ExportSignal((prev) => prev + 1);
+    openExcelExportModal('kemen');
   };
 
   const handleTriggerTemplate2WordExport = () => {
@@ -6715,10 +6877,10 @@ export default function RkaLaporanPage() {
                   <div className="ml-auto flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={handleExportKertasKerjaLengkap}
+                      onClick={() => openExcelExportModal('proposal')}
                       disabled={isExportingKertasKerja || loading}
                       className="px-3.5 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                      title="Export Excel Kertas Kerja Lengkap Proposal RKAT (8 Sheet: RKAT Penerimaan, RKAT Pengeluaran, Ringkasan Usulan, & 5 Format Rekap Unit)"
+                      title="Export Excel Kertas Kerja Lengkap Proposal RKAT (Pilih Sheet & Versi Pembanding)"
                     >
                       {isExportingKertasKerja ? (
                         <RefreshCw className="animate-spin" size={14} />
@@ -7985,6 +8147,7 @@ export default function RkaLaporanPage() {
             hideSubTabs={true}
             autoExportSignal={t2ExportSignal}
             autoExportWordSignal={t2ExportWordSignal}
+            selectedExcelSheets={t2SelectedExcelSheets}
             onAppendExtraExcelSheets={appendRkatRawSheetsToWorkbook}
             controlledSheet={
               activeViewTab === 't2_ringkasan_biaya' ? 'ringkasan_biaya' :
@@ -8142,7 +8305,7 @@ export default function RkaLaporanPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={handleExportKertasKerjaLengkap}
+                  onClick={() => openExcelExportModal('proposal')}
                   disabled={isExportingKertasKerja}
                   className="h-8 px-2.5 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
                   title="Export Excel Kertas Kerja Lengkap (Semua DB & 5 Format Rekap Unit)"
@@ -9976,6 +10139,179 @@ export default function RkaLaporanPage() {
                   <span>Simpan &amp; Terapkan Susunan</span>
                 </Button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PENGATURAN EXPORT EXCEL (PILIH SHEET & PEMBANDING SELISIH VERSI) */}
+      {showExcelExportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-5 py-4 bg-gradient-to-r from-emerald-700 to-teal-700 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black flex items-center gap-2">
+                  <FileSpreadsheet size={16} />
+                  <span>Pengaturan Export Excel ({excelExportMode === 'kemen' ? 'RKA Kementerian' : 'Proposal RKAT'})</span>
+                </h3>
+                <p className="text-[11px] text-emerald-100 mt-0.5">
+                  TA {tahunFilter} • Versi Aktif: <b>{versiFilter.toUpperCase()}</b>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExcelExportModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {/* 1. Pilihan Sheet */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    1. Pilih Sheet yang Akan Diunduh ({excelSelectedSheets.length}/{(excelExportMode === 'kemen' ? KEMEN_EXCEL_SHEETS : PROPOSAL_EXCEL_SHEETS).length})
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExcelSelectedSheets(excelExportMode === 'kemen' ? [...KEMEN_EXCEL_SHEETS] : [...PROPOSAL_EXCEL_SHEETS])}
+                      className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      Pilih Semua
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setExcelSelectedSheets([])}
+                      className="text-[11px] font-bold text-slate-500 hover:underline cursor-pointer"
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  {(excelExportMode === 'kemen' ? KEMEN_EXCEL_SHEETS : PROPOSAL_EXCEL_SHEETS).map(sheet => {
+                    const checked = excelSelectedSheets.includes(sheet);
+                    return (
+                      <label
+                        key={sheet}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                          checked ? 'bg-emerald-50 text-emerald-950 border border-emerald-200' : 'bg-white text-slate-600 border border-slate-200/70 hover:bg-slate-100'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setExcelSelectedSheets(prev =>
+                              prev.includes(sheet) ? prev.filter(s => s !== sheet) : [...prev, sheet]
+                            )
+                          }
+                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span className="truncate">{sheet}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Pembanding Versi & Acuan Selisih (khusus jika RKAT Pengeluaran dicentang) */}
+              {excelSelectedSheets.includes('RKAT Pengeluaran') && excelExportVersions.length > 1 && (
+                <div className="space-y-3 p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200">
+                  <div>
+                    <label className="text-xs font-black text-indigo-950 uppercase tracking-wider block mb-1.5">
+                      2. Kolom Versi Pembanding di Sheet &quot;RKAT Pengeluaran&quot;
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {excelExportVersions.map(v => {
+                        const isActive = v.kode_versi.toLowerCase() === versiFilter.toLowerCase();
+                        const checked = isActive || excelCompareVersions.includes(v.kode_versi);
+                        return (
+                          <label
+                            key={v.kode_versi}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                              isActive
+                                ? 'bg-indigo-600 text-white border-indigo-600 cursor-not-allowed'
+                                : checked
+                                  ? 'bg-white text-indigo-900 border-indigo-300 cursor-pointer'
+                                  : 'bg-slate-100 text-slate-500 border-slate-200 cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={isActive}
+                              onChange={() => {
+                                if (isActive) return;
+                                setExcelCompareVersions(prev => {
+                                  const next = prev.includes(v.kode_versi)
+                                    ? prev.filter(c => c !== v.kode_versi)
+                                    : [...prev, v.kode_versi];
+                                  if (!next.includes(excelDiffBaseVersi)) {
+                                    const alt = next.find(c => c.toLowerCase() !== versiFilter.toLowerCase()) || versiFilter;
+                                    setExcelDiffBaseVersi(alt);
+                                  }
+                                  return next;
+                                });
+                              }}
+                              className="rounded"
+                            />
+                            <span>{v.kode_versi.toUpperCase()}{isActive ? ' (Aktif)' : ''}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-bold text-indigo-900 block mb-1">
+                      Acuan Kolom SELISIH ({versiFilter.toUpperCase()} vs ...):
+                    </label>
+                    <select
+                      value={excelDiffBaseVersi}
+                      onChange={e => setExcelDiffBaseVersi(e.target.value)}
+                      className="w-full h-9 px-3 rounded-lg bg-white border border-indigo-300 text-xs font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {excelExportVersions
+                        .filter(v => excelCompareVersions.includes(v.kode_versi) || v.kode_versi.toLowerCase() === versiFilter.toLowerCase())
+                        .map(v => (
+                          <option key={v.kode_versi} value={v.kode_versi}>
+                            {v.kode_versi.toUpperCase()} — {v.nama_versi}
+                          </option>
+                        ))}
+                    </select>
+                    <p className="text-[11px] text-indigo-700 mt-1">
+                      Kolom selisih akan dihitung: <b>PAGU {versiFilter.toUpperCase()} − PAGU {excelDiffBaseVersi.toUpperCase()}</b>.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowExcelExportModal(false)}
+                className="text-xs font-bold"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={excelSelectedSheets.length === 0}
+                onClick={handleConfirmExcelExport}
+                className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 cursor-pointer"
+              >
+                <Download size={14} />
+                <span>Download Excel ({excelSelectedSheets.length} Sheet)</span>
+              </Button>
             </div>
           </div>
         </div>

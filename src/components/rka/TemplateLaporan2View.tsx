@@ -25,6 +25,7 @@ import {
 } from '@/lib/rka/templateLaporan2Data';
 import { exportTemplate2ExcelJS } from '@/lib/rka/exportTemplate2Excel';
 import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
+import { hasKajianRisikoFilled, saveKajianRisikoRows, KajianRisikoRow } from '@/lib/rka/kajianRisikoData';
 
 interface TemplateLaporan2ViewProps {
   dataList: any[];
@@ -40,6 +41,7 @@ interface TemplateLaporan2ViewProps {
   hideSubTabs?: boolean;
   autoExportSignal?: number;
   autoExportWordSignal?: number;
+  selectedExcelSheets?: string[];
   onAppendExtraExcelSheets?: (wb: any, t2Data?: any) => Promise<void> | void;
 }
 
@@ -250,6 +252,7 @@ export default function TemplateLaporan2View({
   hideSubTabs,
   autoExportSignal,
   autoExportWordSignal,
+  selectedExcelSheets,
   onAppendExtraExcelSheets
 }: TemplateLaporan2ViewProps) {
   // Parsing tahun N, N-1, N-2
@@ -307,6 +310,7 @@ export default function TemplateLaporan2View({
   const [realisasiTahunanList, setRealisasiTahunanList] = useState<any[]>([]);
   const [isTableCreated, setIsTableCreated] = useState<boolean>(true);
   const [loadingRealisasi, setLoadingRealisasi] = useState<boolean>(false);
+  const [isRealisasiLoaded, setIsRealisasiLoaded] = useState<boolean>(false);
   const [savingRealisasi, setSavingRealisasi] = useState<boolean>(false);
 
   // State nilai input di editor
@@ -323,14 +327,51 @@ export default function TemplateLaporan2View({
       const res = await fetch('/api/rka/realisasi-tahunan');
       const json = await res.json();
       if (json.success) {
-        setRealisasiTahunanList(json.data || []);
+        const rowsDb = json.data || [];
+        setRealisasiTahunanList(rowsDb);
         setIsTableCreated(json.isTableCreated ?? true);
-        initFormValues(json.data || []);
+        initFormValues(rowsDb);
+
+        // Sinkronkan juga Kajian Risiko dari DB ke localStorage agar Export Excel & Word selalu mutakhir
+        try {
+          const krDbAll = rowsDb.filter((r: any) => String(r.sheet_no) === 'kajian_risiko' && Number(r.tahun) === tahunN);
+          if (krDbAll.length > 0) {
+            const vKey = (versiFilter || 'v1').toLowerCase();
+            let krMatched = krDbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === vKey);
+            if (krMatched.length === 0) {
+              const vList = Array.from(new Set(krDbAll.map((r: any) => String(r.sumber_dana || '').toLowerCase()))).sort().reverse();
+              if (vList.length > 0) krMatched = krDbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === vList[0]);
+            }
+            const dedup = new Map<string, any>();
+            krMatched.forEach((r: any) => {
+              const k = String(r.kode_pos || '').trim();
+              const prev = dedup.get(k);
+              if (!prev || (Number(r.id) || 0) > (Number(prev.id) || 0)) dedup.set(k, r);
+            });
+            const parsedKr: KajianRisikoRow[] = Array.from(dedup.values())
+              .sort((a: any, b: any) => (Number(a.nilai) || 0) - (Number(b.nilai) || 0))
+              .map((r: any) => {
+                let extra: any = {};
+                try { extra = r.keterangan ? JSON.parse(r.keterangan) : {}; } catch {}
+                return {
+                  no: String(r.kode_pos || ''),
+                  iku: String(extra.iku || r.nama_pos || ''),
+                  uraian_risiko: String(extra.uraian_risiko || ''),
+                  level_risiko: (extra.level_risiko || r.sub_pos || '') as KajianRisikoRow['level_risiko'],
+                  rencana_penanganan: String(extra.rencana_penanganan || ''),
+                };
+              });
+            if (hasKajianRisikoFilled(parsedKr)) {
+              saveKajianRisikoRows(tahunFilter, versiFilter, parsedKr);
+            }
+          }
+        } catch {}
       }
     } catch (err) {
       console.error('Fetch rkat_realisasi_tahunan error:', err);
     } finally {
       setLoadingRealisasi(false);
+      setIsRealisasiLoaded(true);
     }
   };
 
@@ -695,8 +736,10 @@ export default function TemplateLaporan2View({
   const handleExportExcelTemplate2 = async () => {
     if (isExportingExcelRef.current) return;
     isExportingExcelRef.current = true;
-    const labelSheet = onAppendExtraExcelSheets ? '11 Sheet' : '9 Sheet';
-    const toastId = toast.loading(`Menyusun Excel ${labelSheet} RKA Kementerian...`);
+    const countSheet = selectedExcelSheets && selectedExcelSheets.length > 0
+      ? `${selectedExcelSheets.length} Sheet`
+      : (onAppendExtraExcelSheets ? '11 Sheet' : '9 Sheet');
+    const toastId = toast.loading(`Menyusun Excel ${countSheet} RKA Kementerian...`);
     try {
       await exportTemplate2ExcelJS({
         template2Data,
@@ -704,9 +747,10 @@ export default function TemplateLaporan2View({
         versiFilter,
         dataList,
         lampiranRkaData,
+        selectedSheets: selectedExcelSheets,
         appendExtraSheets: onAppendExtraExcelSheets,
       });
-      toast.success(`File Excel ${labelSheet} RKA Kementerian berhasil diexport!`, { id: toastId });
+      toast.success(`File Excel ${countSheet} RKA Kementerian berhasil diexport!`, { id: toastId });
     } catch (err: any) {
       console.error('Export Excel Template 2 error:', err);
       toast.error('Gagal export file Excel: ' + (err?.message || 'Terjadi kesalahan'), { id: toastId });
@@ -738,18 +782,20 @@ export default function TemplateLaporan2View({
   };
 
   useEffect(() => {
+    if (!isRealisasiLoaded) return;
     if (autoExportSignal && autoExportSignal > lastHandledExcelSignalRef.current) {
       lastHandledExcelSignalRef.current = autoExportSignal;
       handleExportExcelTemplate2();
     }
-  }, [autoExportSignal]);
+  }, [autoExportSignal, isRealisasiLoaded]);
 
   useEffect(() => {
+    if (!isRealisasiLoaded) return;
     if (autoExportWordSignal && autoExportWordSignal > lastHandledWordSignalRef.current) {
       lastHandledWordSignalRef.current = autoExportWordSignal;
       handleExportWordTemplate2();
     }
-  }, [autoExportWordSignal]);
+  }, [autoExportWordSignal, isRealisasiLoaded]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">

@@ -8,6 +8,7 @@ export interface ExportTemplate2Params {
   versiFilter: string;
   dataList?: any[];
   lampiranRkaData?: any;
+  selectedSheets?: string[];
   appendExtraSheets?: (wb: ExcelJS.Workbook, t2Data?: any) => Promise<void> | void;
 }
 
@@ -256,8 +257,11 @@ export async function exportTemplate2ExcelJS({
   versiFilter,
   dataList = [],
   lampiranRkaData,
+  selectedSheets,
   appendExtraSheets,
 }: ExportTemplate2Params) {
+  const includeSheet = (sheetName: string) =>
+    !selectedSheets || selectedSheets.length === 0 || selectedSheets.includes(sheetName);
   const tahunN = Number(tahunFilter) || 2026;
   const tahunN1 = tahunN - 1;
   const tahunN2 = tahunN - 2;
@@ -268,6 +272,7 @@ export async function exportTemplate2ExcelJS({
   wb.created = new Date();
 
   // 1. Sheet: 1. Pengesahan
+  if (includeSheet('1. Pengesahan')) {
   const w1 = [8, 46, 22, 22];
   const ws1 = wb.addWorksheet('1. Pengesahan', { views: [{ state: 'frozen', ySplit: 4 }] });
   addTitleBlock(ws1, 'Tabel Pengesahan Evaluasi Anggaran PTN-BH', subtitle, 4);
@@ -283,8 +288,10 @@ export async function exportTemplate2ExcelJS({
     styleDataRow(row, idx, [3, 4], [], r.sumber, r.no, w1);
   });
   ws1.columns = w1.map((width) => ({ width }));
+  }
 
   // 2. Sheet: 2. Kinerja
+  if (includeSheet('2. Kinerja')) {
   const w2 = [7, 26, 8, 52, 14, 16, 22, 16];
   const ws2 = wb.addWorksheet('2. Kinerja', { views: [{ state: 'frozen', ySplit: 5 }] });
   addTitleBlock(ws2, 'Kinerja', 'Universitas Gadjah Mada', 8);
@@ -327,8 +334,10 @@ export async function exportTemplate2ExcelJS({
     });
   });
   ws2.columns = w2.map((width) => ({ width }));
+  }
 
   // 3. Sheet: 3. Ringkasan Biaya
+  if (includeSheet('3. Ringkasan Biaya')) {
   const w3 = [8, 48, 22, 22, 22, 16];
   const ws3 = wb.addWorksheet('3. Ringkasan Biaya', { views: [{ state: 'frozen', ySplit: 4 }] });
   addTitleBlock(ws3, 'Ringkasan Biaya', subtitle, 6);
@@ -353,8 +362,10 @@ export async function exportTemplate2ExcelJS({
     styleDataRow(row, idx, [3, 4, 5], [6], r.komponen, r.no, w3);
   });
   ws3.columns = w3.map((width) => ({ width }));
+  }
 
   // 3. Sheet: 4. Ringkasan Sumber Pembiayaan
+  if (includeSheet('4. Ringkasan Sumber Pembiayaan')) {
   const w4 = [8, 48, 22, 22, 22, 16];
   const ws4 = wb.addWorksheet('4. Ringkasan Sumber Pembiayaan', {
     views: [{ state: 'frozen', ySplit: 4 }],
@@ -381,8 +392,10 @@ export async function exportTemplate2ExcelJS({
     styleDataRow(row, idx, [3, 4, 5], [6], r.sumber, r.no, w4);
   });
   ws4.columns = w4.map((width) => ({ width }));
+  }
 
   // 4. Sheet: 5. Rincian Biaya (3 Tabel: Realisasi N-2, Anggaran N-1, Anggaran N)
+  if (includeSheet('5. Rincian Biaya')) {
   const w6 = [7, 38, 18, 18, 18, 18, 18, 18, 16, 20, 22, 14];
   const ws6 = wb.addWorksheet('5. Rincian Biaya', { views: [{ state: 'frozen', ySplit: 5 }] });
   addTitleBlock(ws6, 'Rincian Biaya', subtitle, 12);
@@ -443,8 +456,10 @@ export async function exportTemplate2ExcelJS({
   );
 
   ws6.columns = w6.map((width) => ({ width }));
+  }
 
   // 5. Sheet: 6. Rincian Sumber Pembiayaan
+  if (includeSheet('6. Rincian Sumber Pembiayaan')) {
   const w7 = [8, 48, 22, 22, 22, 16];
   const ws7 = wb.addWorksheet('6. Rincian Sumber Pembiayaan', {
     views: [{ state: 'frozen', ySplit: 4 }],
@@ -471,8 +486,10 @@ export async function exportTemplate2ExcelJS({
     styleDataRow(row, idx, [3, 4, 5], [6], r.sumber, r.no, w7);
   });
   ws7.columns = w7.map((width) => ({ width }));
+  }
 
   // 6. Sheet: 7. Sarpras (Hanya 3 Kolom: No, Uraian Sarana & Prasarana, Total Anggaran)
+  if (includeSheet('7. Sarpras')) {
   const w8 = [8, 58, 24];
   const sarprasRows = computeSarprasRows(dataList);
   const ws8 = wb.addWorksheet('7. Sarpras', {
@@ -490,8 +507,10 @@ export async function exportTemplate2ExcelJS({
   const totalSarprasRow = ws8.addRow(['', 'TOTAL', totalSarprasNominal]);
   styleDataRow(totalSarprasRow, sarprasRows.length, [3], [], 'TOTAL', '', w8);
   ws8.columns = w8.map((width) => ({ width }));
+  }
 
   // 7. Sheet: 8. Kajian Risiko
+  if (includeSheet('8. Kajian Risiko')) {
   const wRisiko = [8, 52, 34, 22, 40];
   const wsRisiko = wb.addWorksheet('8. Kajian Risiko', {
     views: [{ state: 'frozen', ySplit: 5 }],
@@ -531,8 +550,10 @@ export async function exportTemplate2ExcelJS({
     row.getCell(4).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });
   wsRisiko.columns = wRisiko.map((width) => ({ width }));
+  }
 
   // 8. Sheet: 10. Lampiran RKA (100% sama dengan web + warna beda per blok + default collapse detail SELAIN APBN)
+  if (includeSheet('10. Lampiran RKA')) {
   const w10 = [10, 58, 12, 14, 20, 22];
   const ws10 = wb.addWorksheet('10. Lampiran RKA', {
     views: [{ state: 'frozen', ySplit: 4 }],
@@ -621,6 +642,7 @@ export async function exportTemplate2ExcelJS({
     }
   });
   ws10.columns = w10.map((width) => ({ width }));
+  }
 
   if (appendExtraSheets) {
     await appendExtraSheets(wb, template2Data);

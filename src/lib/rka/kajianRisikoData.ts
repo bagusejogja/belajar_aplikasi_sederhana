@@ -125,13 +125,58 @@ export function getKajianRisikoStorageKey(tahun: string | number, versi: string)
   return `rka_kemen_kajian_risiko_${tahun}_${(versi || 'awal').toLowerCase()}`;
 }
 
+export function hasKajianRisikoFilled(rows: KajianRisikoRow[] = []): boolean {
+  return rows.some(
+    (r) =>
+      Boolean(r?.uraian_risiko && r.uraian_risiko.trim()) ||
+      Boolean(r?.level_risiko && r.level_risiko.trim()) ||
+      Boolean(r?.rencana_penanganan && r.rencana_penanganan.trim())
+  );
+}
+
 export function loadKajianRisikoRows(tahun: string | number, versi: string): KajianRisikoRow[] {
   if (typeof window === 'undefined') return DEFAULT_KAJIAN_RISIKO_ROWS.map((r) => ({ ...r }));
   try {
-    const raw = localStorage.getItem(getKajianRisikoStorageKey(tahun, versi));
-    if (!raw) return DEFAULT_KAJIAN_RISIKO_ROWS.map((r) => ({ ...r }));
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    const exactKey = getKajianRisikoStorageKey(tahun, versi);
+    const raw = localStorage.getItem(exactKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0 && hasKajianRisikoFilled(parsed)) {
+        return parsed;
+      }
+    }
+
+    // Fallback lintas versi pada tahun yang sama (misal sudah diisi di v3 lalu pindah ke v4/v1)
+    const prefix = `rka_kemen_kajian_risiko_${tahun}_`;
+    const candidateKeys: string[] = [
+      `${prefix}v4`,
+      `${prefix}v3`,
+      `${prefix}v2`,
+      `${prefix}v1`,
+      `${prefix}awal`,
+    ];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix) && !candidateKeys.includes(k)) {
+        candidateKeys.push(k);
+      }
+    }
+    for (const key of candidateKeys) {
+      if (key === exactKey) continue;
+      const altRaw = localStorage.getItem(key);
+      if (!altRaw) continue;
+      try {
+        const parsedAlt = JSON.parse(altRaw);
+        if (Array.isArray(parsedAlt) && parsedAlt.length > 0 && hasKajianRisikoFilled(parsedAlt)) {
+          return parsedAlt;
+        }
+      } catch {}
+    }
+
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
   } catch (e) {
     console.warn('Gagal memuat kajian risiko dari localStorage:', e);
   }

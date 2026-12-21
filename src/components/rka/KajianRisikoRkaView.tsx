@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, Save, RotateCcw, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import {
   KajianRisikoRow,
   DEFAULT_KAJIAN_RISIKO_ROWS,
+  hasKajianRisikoFilled,
   loadKajianRisikoRows,
   saveKajianRisikoRows,
 } from '@/lib/rka/kajianRisikoData';
@@ -26,26 +27,140 @@ export default function KajianRisikoRkaView({
     loadKajianRisikoRows(tahunFilter, versiFilter)
   );
   const [hasUnsaved, setHasUnsaved] = useState(false);
+  const [savingDb, setSavingDb] = useState(false);
+  const [dbSynced, setDbSynced] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persistToSupabase = async (rowsToSave: KajianRisikoRow[], silent = true) => {
+    setSavingDb(true);
+    try {
+      const tahunNum = Number(tahunFilter) || 2027;
+      const versiKey = (versiFilter || 'v1').toLowerCase();
+      const payloadRows = rowsToSave.map((r, idx) => ({
+        tahun: tahunNum,
+        jenis: 'kajian_risiko',
+        kategori: 'kajian_risiko',
+        sheet_no: 'kajian_risiko',
+        kode_pos: String(r.no || idx + 1).trim() || String(idx + 1),
+        nama_pos: String(r.iku || '').slice(0, 250),
+        sub_pos: '',
+        sumber_dana: versiKey,
+        nilai: idx + 1,
+        keterangan: JSON.stringify({
+          iku: r.iku || '',
+          uraian_risiko: r.uraian_risiko || '',
+          level_risiko: r.level_risiko || '',
+          rencana_penanganan: r.rencana_penanganan || '',
+        }),
+      }));
+      const res = await fetch('/api/rka/realisasi-tahunan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bulk: true, rows: payloadRows }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setDbSynced(true);
+        setHasUnsaved(false);
+        if (!silent) toast.success('Data Kajian Risiko berhasil disimpan ke database!');
+      } else {
+        if (!silent) toast.error('Gagal menyimpan ke database: ' + (json?.error || `HTTP ${res.status}`));
+      }
+    } catch (err: any) {
+      if (!silent) toast.error('Gagal menyimpan ke database: ' + (err?.message || 'Koneksi terputus'));
+    } finally {
+      setSavingDb(false);
+    }
+  };
 
   useEffect(() => {
-    setRows(loadKajianRisikoRows(tahunFilter, versiFilter));
+    const localRows = loadKajianRisikoRows(tahunFilter, versiFilter);
+    setRows(localRows);
     setHasUnsaved(false);
+
+    // Sinkronisasi dari Supabase (Single Source of Truth lintas refresh, lintas versi, lintas localhost/live)
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/rka/realisasi-tahunan?sheet_no=kajian_risiko&tahun=${encodeURIComponent(tahunFilter)}`);
+        const json = await res.json();
+        if (cancelled || !json?.success || !Array.isArray(json.data)) return;
+        const dbAll = json.data;
+        if (dbAll.length === 0) return;
+
+        const versiKey = (versiFilter || 'v1').toLowerCase();
+        // Prioritaskan versi aktif; jika belum ada ambil versi terbaru yang terisi di DB
+        let dbMatched = dbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === versiKey);
+        if (dbMatched.length === 0) {
+          const versionsInDb = Array.from(new Set(dbAll.map((r: any) => String(r.sumber_dana || '').toLowerCase()))).sort().reverse();
+          if (versionsInDb.length > 0) {
+            dbMatched = dbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === versionsInDb[0]);
+          }
+        }
+        if (dbMatched.length === 0) return;
+
+        // Deduplikasi per kode_pos (ambil id terbesar jika sempat ada duplikat)
+        const dedupMap = new Map<string, any>();
+        dbMatched.forEach((r: any) => {
+          const k = String(r.kode_pos || '').trim();
+          const prev = dedupMap.get(k);
+          if (!prev || (Number(r.id) || 0) > (Number(prev.id) || 0)) {
+            dedupMap.set(k, r);
+          }
+        });
+
+        const parsedDbRows: KajianRisikoRow[] = Array.from(dedupMap.values())
+          .sort((a: any, b: any) => (Number(a.nilai) || 0) - (Number(b.nilai) || 0))
+          .map((r: any) => {
+            let extra: any = {};
+            try {
+              extra = r.keterangan ? JSON.parse(r.keterangan) : {};
+            } catch {}
+            return {
+              no: String(r.kode_pos || ''),
+              iku: String(extra.iku || r.nama_pos || ''),
+              uraian_risiko: String(extra.uraian_risiko || ''),
+              level_risiko: (extra.level_risiko || r.sub_pos || '') as KajianRisikoRow['level_risiko'],
+              rencana_penanganan: String(extra.rencana_penanganan || ''),
+            };
+          });
+
+        if (hasKajianRisikoFilled(parsedDbRows)) {
+          setRows(parsedDbRows);
+          saveKajianRisikoRows(tahunFilter, versiFilter, parsedDbRows);
+          setDbSynced(true);
+        }
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [tahunFilter, versiFilter]);
+
+  const scheduleDbAutoSave = (nextRows: KajianRisikoRow[]) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      persistToSupabase(nextRows, true);
+    }, 800);
+  };
 
   const handleChange = (idx: number, field: keyof KajianRisikoRow, value: string) => {
     setRows((prev) => {
       const next = [...prev];
       next[idx] = { ...next[idx], [field]: value };
       saveKajianRisikoRows(tahunFilter, versiFilter, next);
+      scheduleDbAutoSave(next);
       return next;
     });
-    setHasUnsaved(false);
+    setHasUnsaved(true);
   };
 
   const handleSave = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     saveKajianRisikoRows(tahunFilter, versiFilter, rows);
-    setHasUnsaved(false);
-    toast.success('Data Kajian Risiko berhasil disimpan!');
+    persistToSupabase(rows, false);
   };
 
   const handleReset = () => {
