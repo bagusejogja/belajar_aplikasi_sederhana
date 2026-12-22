@@ -13,6 +13,7 @@ import {
   Table, TableHeader, TableBody, TableRow, TableHead, TableCell 
 } from '@/components/ui/table';
 import { LampiranRkaResult, ComputedLampiranRkaRow } from '@/lib/rka/lampiranRkaTemplate';
+import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 
 interface LampiranRkaViewProps {
   data: LampiranRkaResult | null;
@@ -21,6 +22,7 @@ interface LampiranRkaViewProps {
   formatRp: (val: number) => string;
   onExportExcel: () => void;
   totalDataCount: number;
+  rules?: any[];
 }
 
 export default function LampiranRkaView({
@@ -29,7 +31,8 @@ export default function LampiranRkaView({
   versiFilter,
   formatRp,
   onExportExcel,
-  totalDataCount
+  totalDataCount,
+  rules = []
 }: LampiranRkaViewProps) {
   // Hitung struktur silsilah pohon (Induk, Anak, Cucu, Cicit)
   const { childrenMap, ancestorMap, levelItemsMap } = useMemo(() => {
@@ -548,6 +551,13 @@ export default function LampiranRkaView({
                           <TableCell className="text-slate-950 text-xs font-black pl-3">
                             <div className="flex items-center gap-2">
                               <span>{item.uraian}</span>
+                              <AkunPembentukTooltip
+                                label={item.uraian}
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                rules={rules}
+                                formatRp={formatRp}
+                                type="belanja"
+                              />
                               {hasChildren && isRowCollapsed && (
                                 <span className="text-[9px] font-normal font-mono text-slate-400 px-1 py-0.2 bg-slate-200/60 rounded">
                                   +{childrenMap.get(item.id)?.length} anak
@@ -630,6 +640,13 @@ export default function LampiranRkaView({
                           <TableCell className="text-slate-900 text-xs font-bold pl-7">
                             <div className="flex items-center gap-2">
                               <span>{item.uraian}</span>
+                              <AkunPembentukTooltip
+                                label={item.uraian}
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                rules={rules}
+                                formatRp={formatRp}
+                                type="belanja"
+                              />
                               {hasChildren && isRowCollapsed && (
                                 <span className="text-[9px] font-normal font-mono text-slate-400 px-1 py-0.2 bg-slate-200/60 rounded">
                                   +{childrenMap.get(item.id)?.length} cucu
@@ -712,6 +729,13 @@ export default function LampiranRkaView({
                           <TableCell className="text-xs pl-10 font-bold text-slate-900">
                             <div className="flex items-center gap-1.5">
                               <span>{item.uraian}</span>
+                              <AkunPembentukTooltip
+                                label={item.uraian}
+                                rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                                rules={rules}
+                                formatRp={formatRp}
+                                type="belanja"
+                              />
                               {item.totalCount > 0 && (
                                 <span className="px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded-md text-[9px] font-bold font-mono">
                                   {item.totalCount} rincian
@@ -779,6 +803,13 @@ export default function LampiranRkaView({
                         <TableCell className={`text-xs pl-14 ${hasDirect ? 'font-medium text-slate-800' : 'font-normal text-slate-600'}`}>
                           <div className="flex items-center gap-1.5">
                             <span>{item.uraian}</span>
+                            <AkunPembentukTooltip
+                              label={item.uraian}
+                              rows={item.directRows.length > 0 ? item.directRows : item.allRows}
+                              rules={rules}
+                              formatRp={formatRp}
+                              type="belanja"
+                            />
                             {hasDirect && (
                               <span className="px-1.5 py-0.2 bg-indigo-100 text-indigo-700 rounded-md text-[9px] font-bold font-mono">
                                 {item.directCount} trx

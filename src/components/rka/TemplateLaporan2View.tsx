@@ -25,6 +25,7 @@ import {
 } from '@/lib/rka/templateLaporan2Data';
 import { exportTemplate2ExcelJS } from '@/lib/rka/exportTemplate2Excel';
 import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
+import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 import { hasKajianRisikoFilled, saveKajianRisikoRows, KajianRisikoRow } from '@/lib/rka/kajianRisikoData';
 
 interface TemplateLaporan2ViewProps {
@@ -727,18 +728,18 @@ export default function TemplateLaporan2View({
     setTimeout(() => setCopiedSql(false), 2000);
   };
 
-  const lastHandledExcelSignalRef = useRef(0);
-  const lastHandledWordSignalRef = useRef(0);
+  const lastHandledExcelSignalRef = useRef(autoExportSignal || 0);
+  const lastHandledWordSignalRef = useRef(autoExportWordSignal || 0);
   const isExportingExcelRef = useRef(false);
   const isExportingWordRef = useRef(false);
 
-  // Handle Export Excel 11 Sheet Lengkap (9 Sheet RKA Kementerian + RKAT Penerimaan + RKAT Pengeluaran)
+  // Handle Export Excel 12 Sheet Lengkap (10 Sheet RKA Kementerian + RKAT Penerimaan + RKAT Pengeluaran)
   const handleExportExcelTemplate2 = async () => {
     if (isExportingExcelRef.current) return;
     isExportingExcelRef.current = true;
     const countSheet = selectedExcelSheets && selectedExcelSheets.length > 0
       ? `${selectedExcelSheets.length} Sheet`
-      : (onAppendExtraExcelSheets ? '11 Sheet' : '9 Sheet');
+      : (onAppendExtraExcelSheets ? '12 Sheet' : '10 Sheet');
     const toastId = toast.loading(`Menyusun Excel ${countSheet} RKA Kementerian...`);
     try {
       await exportTemplate2ExcelJS({
@@ -1285,7 +1286,24 @@ export default function TemplateLaporan2View({
                         >
                           <TableCell className="text-center font-bold text-gray-500">{r.no}</TableCell>
                           <TableCell className={isHeader ? 'font-black tracking-wide' : isSub ? 'pl-8 text-gray-600' : 'font-semibold text-gray-900 pl-4'}>
-                            {r.sumber}
+                            <div className="flex items-center gap-1.5">
+                              <span>{r.sumber}</span>
+                              {!isHeader && !isTotal && (
+                                <AkunPembentukTooltip
+                                  label={String(r.sumber || '').trim()}
+                                  rows={detailRows}
+                                  rules={rulesList}
+                                  formatRp={formatRp}
+                                  type={
+                                    detailRows.length > 0 &&
+                                    detailRows[0]?.nama_akun_penerimaan === undefined &&
+                                    detailRows[0]?.renterima_pagu === undefined
+                                      ? 'belanja'
+                                      : 'penerimaan'
+                                  }
+                                />
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right font-mono font-semibold text-gray-700">
                             {r.realisasiN2 > 0 ? `Rp ${formatRp(r.realisasiN2)}` : '-'}

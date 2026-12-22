@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Layers, Download, RefreshCw, Building2, Search, 
+import {
+  Layers, Download, RefreshCw, Building2, Search,
   ChevronDown, ChevronUp, FolderTree, BookOpen, Sparkles,
   PieChart, ArrowRight, Wand2, X, FileSpreadsheet, FileText, Check, RotateCcw,
   ChevronLeft, ChevronRight, Eye, EyeOff, Filter, Wallet, TrendingUp, TrendingDown,
@@ -12,14 +12,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { 
-  Table, TableHeader, TableBody, TableRow, TableHead, TableCell 
+import {
+  Table, TableHeader, TableBody, TableRow, TableHead, TableCell
 } from '@/components/ui/table';
 import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
-import { 
-  Document, Packer, Paragraph, Table as DocxTable, TableCell as DocxTableCell, 
-  TableRow as DocxTableRow, WidthType, BorderStyle, TextRun, AlignmentType, 
+import {
+  Document, Packer, Paragraph, Table as DocxTable, TableCell as DocxTableCell,
+  TableRow as DocxTableRow, WidthType, BorderStyle, TextRun, AlignmentType,
   PageOrientation, ShadingType, VerticalAlign, HeightRule
 } from 'docx';
 import toast from 'react-hot-toast';
@@ -31,6 +31,8 @@ import SarprasRkaView from '@/components/rka/SarprasRkaView';
 import TemplateLaporan2View from '@/components/rka/TemplateLaporan2View';
 import KinerjaRkaView from '@/components/rka/KinerjaRkaView';
 import KajianRisikoRkaView from '@/components/rka/KajianRisikoRkaView';
+import RktRkaView from '@/components/rka/RktRkaView';
+import { getIkuLabelByKegiatan } from '@/lib/rka/rktData';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 import EfisiensiSimulatorModal from '@/components/rka/EfisiensiSimulatorModal';
 import { computeLampiranRka, LampiranRkaResult } from '@/lib/rka/lampiranRkaTemplate';
@@ -78,7 +80,7 @@ interface PptSlideRow {
 const DEFAULT_PPT_TREE: PptSlideRow[] = [
   // PENERIMAAN (Level 0)
   { id: 'h_pen', keterangan: 'PENERIMAAN', level: 0, is_sum: false, is_bold: true, type: 'penerimaan' },
-  
+
   // 1. Dana Pemerintah
   { id: 'pen_pem', keterangan: 'Jumlah Penerimaan Dana Pemerintah', level: 1, is_sum: true, is_bold: true, type: 'penerimaan' },
   { id: 'pen_gaji', keterangan: 'Penerimaan Gaji dan Tunjangan PNS', level: 2, is_sum: false, is_bold: true, matchKeys: ['gaji', 'tunjangan pns', 'pns'], type: 'penerimaan' },
@@ -137,31 +139,31 @@ const DEFAULT_PPT_TEMPLATE: PptTemplateConfig = {
       id: 'dana_pemerintah',
       title: 'Jumlah Penerimaan Dana Pemerintah',
       items: [
-        { 
-          id: 'gaji_pns', 
-          label: 'Penerimaan Gaji dan Tunjangan PNS', 
-          matchKeys: ['gaji', 'tunjangan pns', 'pns'], 
-          is_sum: false, 
-          subItems: [] 
+        {
+          id: 'gaji_pns',
+          label: 'Penerimaan Gaji dan Tunjangan PNS',
+          matchKeys: ['gaji', 'tunjangan pns', 'pns'],
+          is_sum: false,
+          subItems: []
         },
-        { 
-          id: 'bp_ptnbh', 
-          label: 'Bantuan Pendanaan PTN Badan Hukum', 
-          matchKeys: ['bantuan pendanaan', 'ptn badan hukum', 'bp ptn bh', 'ptnbh', 'bpptnbh', '42103'], 
-          is_sum: false, 
-          subItems: [] 
+        {
+          id: 'bp_ptnbh',
+          label: 'Bantuan Pendanaan PTN Badan Hukum',
+          matchKeys: ['bantuan pendanaan', 'ptn badan hukum', 'bp ptn bh', 'ptnbh', 'bpptnbh', '42103'],
+          is_sum: false,
+          subItems: []
         },
-        { 
-          id: 'pem_lainnya', 
-          label: 'Penerimaan Pemerintah lainnya', 
-          is_sum: true, 
-          matchKeys: [], 
+        {
+          id: 'pem_lainnya',
+          label: 'Penerimaan Pemerintah lainnya',
+          is_sum: true,
+          matchKeys: [],
           subItems: [
             { id: 'penelitian', label: 'Penelitian', matchKeys: ['penelitian'], is_sum: false, subItems: [] },
             { id: 'beasiswa_pemerintah', label: 'Beasiswa dan Kontrak Kerjasama Pemerintah', matchKeys: ['beasiswa', 'kontrak kerjasama'], is_sum: false, subItems: [] },
             { id: 'stp', label: 'HIBAH SCIENCE TECHNO PARK -ADB', matchKeys: ['science techno park', 'techno park', 'stp', 'prime step', 'adb'], is_sum: false, subItems: [] },
             { id: 'equity', label: 'EQUITY', matchKeys: ['equity'], is_sum: false, subItems: [] }
-          ] 
+          ]
         }
       ]
     },
@@ -230,13 +232,13 @@ const DEFAULT_PPT_TEMPLATE: PptTemplateConfig = {
 };
 
 // Autocomplete Filter Unit Kerja Component (Input Langsung di Box tanpa klik dua kali)
-function UnitAutocompleteFilter({ 
-  units, 
-  selectedUnit, 
-  onSelect 
-}: { 
-  units: string[]; 
-  selectedUnit: string; 
+function UnitAutocompleteFilter({
+  units,
+  selectedUnit,
+  onSelect
+}: {
+  units: string[];
+  selectedUnit: string;
   onSelect: (unit: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -333,8 +335,8 @@ function UnitAutocompleteFilter({
 
       {isOpen && (
         <>
-          <div 
-            className="fixed inset-0 z-40" 
+          <div
+            className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
           <div className="absolute left-0 top-full mt-1.5 w-72 sm:w-80 max-h-72 bg-white rounded-2xl border border-gray-200 shadow-xl z-50 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100">
@@ -347,9 +349,8 @@ function UnitAutocompleteFilter({
               <div
                 onClick={() => handleSelectOption('ALL')}
                 onMouseEnter={() => setHighlightedIndex(0)}
-                className={`p-2.5 font-bold cursor-pointer transition-colors flex items-center justify-between ${
-                  isAll ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'
-                } ${highlightedIndex === 0 ? 'bg-blue-50/70 text-blue-800' : ''}`}
+                className={`p-2.5 font-bold cursor-pointer transition-colors flex items-center justify-between ${isAll ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'
+                  } ${highlightedIndex === 0 ? 'bg-blue-50/70 text-blue-800' : ''}`}
               >
                 <span>🏢 Semua Unit Kerja</span>
                 {isAll && <Check size={14} className="text-blue-600" />}
@@ -369,9 +370,8 @@ function UnitAutocompleteFilter({
                       key={unit}
                       onClick={() => handleSelectOption(unit)}
                       onMouseEnter={() => setHighlightedIndex(optIndex)}
-                      className={`p-2.5 cursor-pointer transition-colors flex items-center justify-between ${
-                        isSelected ? 'bg-blue-50 text-blue-700 font-bold' : 'text-gray-700 hover:bg-gray-50'
-                      } ${isHighlighted ? 'bg-blue-50/70 text-blue-800' : ''}`}
+                      className={`p-2.5 cursor-pointer transition-colors flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-700 font-bold' : 'text-gray-700 hover:bg-gray-50'
+                        } ${isHighlighted ? 'bg-blue-50/70 text-blue-800' : ''}`}
                     >
                       <span className="truncate">{unit}</span>
                       {isSelected && <Check size={14} className="text-blue-600 shrink-0 ml-1" />}
@@ -585,7 +585,7 @@ function HierarchicalInlineTable({
     }> = {};
 
     rows.forEach(r => {
-      const namaAkun = (type === 'penerimaan' 
+      const namaAkun = (type === 'penerimaan'
         ? (r.nama_akun_penerimaan || r.akun || 'Akun Penerimaan Tidak Terdefinisi')
         : (r.akun_detail || r.nama_akun || r.akun || 'Akun Belanja Tidak Terdefinisi')).trim();
       const unit = (type === 'penerimaan'
@@ -679,11 +679,10 @@ function HierarchicalInlineTable({
               <button
                 type="button"
                 onClick={isAllOpen ? collapseAll : expandAll}
-                className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                  isAllOpen
-                    ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
-                    : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                }`}
+                className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllOpen
+                  ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
+                  : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
+                  }`}
                 title={isAllOpen ? "Tutup Semua Rincian Akun & Unit" : "Buka Semua Rincian Akun & Unit"}
               >
                 {isAllOpen ? <Minus size={11} /> : <Plus size={11} />}
@@ -702,13 +701,13 @@ function HierarchicalInlineTable({
             return (
               <React.Fragment key={akun.namaAkun + aIdx}>
                 {/* LEVEL 1: NAMA_AKUN */}
-                <tr 
+                <tr
                   onClick={() => toggleAkun(akun.namaAkun)}
                   className="bg-[#eef5fa] hover:bg-[#e2edf5] border-b border-slate-200 cursor-pointer transition-colors font-bold text-slate-900"
                 >
                   <td className="px-3 py-2.5 text-center align-middle">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={(e) => { e.stopPropagation(); toggleAkun(akun.namaAkun); }}
                       className="w-5 h-5 rounded flex items-center justify-center bg-blue-200 hover:bg-blue-300 text-blue-900 text-xs font-bold transition-colors shadow-2xs mx-auto cursor-pointer"
                     >
@@ -739,13 +738,13 @@ function HierarchicalInlineTable({
 
                   return (
                     <React.Fragment key={unitKey + uIdx}>
-                      <tr 
+                      <tr
                         onClick={() => toggleUnit(unitKey)}
                         className="bg-white hover:bg-slate-50/80 border-b border-slate-100 cursor-pointer transition-colors text-slate-800"
                       >
                         <td className="px-3 py-2 text-center align-middle pl-6">
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); toggleUnit(unitKey); }}
                             className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-colors shadow-2xs mx-auto cursor-pointer"
                           >
@@ -1188,11 +1187,10 @@ function UnitDetailHierarchyTable({
                 <button
                   type="button"
                   onClick={isAllUnderUnitOpen ? collapseAllSections : expandAllSections}
-                  className={`px-1.5 py-0.5 mx-auto rounded flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                    isAllUnderUnitOpen
-                      ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
-                      : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                  }`}
+                  className={`px-1.5 py-0.5 mx-auto rounded flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllUnderUnitOpen
+                    ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
+                    : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
+                    }`}
                   title={isAllUnderUnitOpen ? "Tutup Semua Pos & Akun di Unit Ini" : "Buka Semua Pos & Akun di Unit Ini"}
                 >
                   {isAllUnderUnitOpen ? <Minus size={10} /> : <Plus size={10} />}
@@ -1343,7 +1341,7 @@ export default function RkaLaporanPage() {
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
   const [kategoriFilter, setKategoriFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
-  
+
   // Data Penyesuaian Anggaran
   const [penyesuaianData, setPenyesuaianData] = useState<{
     list: any[];
@@ -1355,11 +1353,11 @@ export default function RkaLaporanPage() {
     totalPenyesuaianPenerimaan: 0
   });
   const [sertakanPenyesuaian, setSertakanPenyesuaian] = useState<boolean>(true);
-  
+
   // Tampilan Tabel Seragam (Summary vs Template 2 Sheets vs Rekap Unit / Sarpras vs Detail)
   const [activeViewTab, setActiveViewTab] = useState<
     'summary' | 'template2' | 'rekap_unit' | 'detail' |
-    't2_pengesahan' | 't2_kinerja' | 't2_ringkasan_biaya' | 't2_ringkasan_sumber' | 't2_rincian_biaya' | 't2_rincian_sumber' | 'sarpras' | 't2_kajian_risiko'
+    't2_pengesahan' | 't2_kinerja' | 't2_ringkasan_biaya' | 't2_ringkasan_sumber' | 't2_rincian_biaya' | 't2_rincian_sumber' | 'sarpras' | 't2_kajian_risiko' | 't2_rkt'
   >('summary');
   const [activeDetailSubtab, setActiveDetailSubtab] = useState<'belanja' | 'penerimaan'>('belanja');
   const [currentPage, setCurrentPage] = useState(1);
@@ -1386,7 +1384,7 @@ export default function RkaLaporanPage() {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return DEFAULT_PPT_TEMPLATE;
   });
@@ -1400,7 +1398,7 @@ export default function RkaLaporanPage() {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return DEFAULT_PPT_TREE;
   });
@@ -1420,7 +1418,7 @@ export default function RkaLaporanPage() {
       if (json.success) {
         setRulesList(json.data || []);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchUnits = async () => {
@@ -1434,7 +1432,7 @@ export default function RkaLaporanPage() {
         }
         if (json.govUnits) setGovUnitsList(json.govUnits);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const fetchData = async () => {
@@ -1891,7 +1889,7 @@ export default function RkaLaporanPage() {
             });
           }
         }
-        
+
         secSubtotal += itemTotal;
         secCount += itemCount;
         return {
@@ -1987,12 +1985,12 @@ export default function RkaLaporanPage() {
     const effectivePengeluaranSections = (pptTemplate.pengeluaranSections && pptTemplate.pengeluaranSections.length > 0)
       ? pptTemplate.pengeluaranSections
       : [
-          {
-            id: 'sec_pengeluaran_default',
-            title: 'I. Belanja Pengeluaran',
-            items: pptTemplate.pengeluaranItems || []
-          }
-        ];
+        {
+          id: 'sec_pengeluaran_default',
+          title: 'I. Belanja Pengeluaran',
+          items: pptTemplate.pengeluaranItems || []
+        }
+      ];
 
     const computedPengeluaranSections = effectivePengeluaranSections.map(sec => {
       let secSubtotal = 0;
@@ -2224,7 +2222,7 @@ export default function RkaLaporanPage() {
           matchingRows = penerimaanList.filter(row => {
             if (unitFilter !== 'ALL' && unitFilter !== '*' && (row.unit_kerja || row.unit || '') !== unitFilter) return false;
             if (tahunFilter !== 'ALL' && String(row.tahun_anggaran || row.tahun || '') !== tahunFilter) return false;
-            
+
             const classification = (row.format_proposal || row.kelompok_penerimaan || '').trim();
             if (classification) {
               if (item.keterangan && classification.toLowerCase() === item.keterangan.toLowerCase().trim()) return true;
@@ -2272,7 +2270,7 @@ export default function RkaLaporanPage() {
             if (unitFilter !== 'ALL' && unitFilter !== '*' && (row.unit || row.unit_kerja || '') !== unitFilter) return false;
             if (tahunFilter !== 'ALL' && String(row.tahun_anggaran || row.tahun || '') !== tahunFilter) return false;
             if (kategoriFilter !== 'ALL' && row.kategori_belanja !== kategoriFilter) return false;
-            
+
             const classification = getRowClassification(row, 'proposal rkat') || '';
             if (classification) {
               if (item.keterangan && classification.toLowerCase() === item.keterangan.toLowerCase().trim()) return true;
@@ -2488,7 +2486,7 @@ export default function RkaLaporanPage() {
     try {
       setIsFreezing(true);
       const formatKey = modeLaporan === 'proposal rkat' ? 'proposal_rkat' : 'kementerian';
-      
+
       const rowsToFreeze = (computedTreeData?.rows || []).map((row: any, idx: number) => ({
         baris_id: row.id,
         keterangan: row.keterangan,
@@ -2763,7 +2761,7 @@ export default function RkaLaporanPage() {
     });
 
     const result: DetailGroupAkun[] = Object.values(akunMap).map(a => {
-      const units: DetailGroupUnit[] = Object.values(a.unitMap).sort((u1, u2) => 
+      const units: DetailGroupUnit[] = Object.values(a.unitMap).sort((u1, u2) =>
         u1.unit.localeCompare(u2.unit, 'id', { numeric: true, sensitivity: 'base' })
       );
       return {
@@ -2820,7 +2818,7 @@ export default function RkaLaporanPage() {
     });
 
     const result: DetailGroupAkun[] = Object.values(akunMap).map(a => {
-      const units: DetailGroupUnit[] = Object.values(a.unitMap).sort((u1, u2) => 
+      const units: DetailGroupUnit[] = Object.values(a.unitMap).sort((u1, u2) =>
         u1.unit.localeCompare(u2.unit, 'id', { numeric: true, sensitivity: 'base' })
       );
       return {
@@ -2990,14 +2988,14 @@ export default function RkaLaporanPage() {
   const getUnitGroupOrg = (unitStr: string): string => {
     if (!unitStr) return 'Lainnya';
     const uTrim = unitStr.trim();
-    
+
     // 1. Cocokkan kode unit dari gov_units
     const matchByCode = govUnitsList.find(g => g.kode_unit && uTrim.startsWith(g.kode_unit));
     if (matchByCode?.group_org) return matchByCode.group_org;
 
     // 2. Cocokkan nama unit
     const matchByName = govUnitsList.find(g => g.nama_unit && (
-      uTrim.toLowerCase().includes(g.nama_unit.toLowerCase()) || 
+      uTrim.toLowerCase().includes(g.nama_unit.toLowerCase()) ||
       g.nama_unit.toLowerCase().includes(uTrim.toLowerCase())
     ));
     if (matchByName?.group_org) return matchByName.group_org;
@@ -3034,7 +3032,7 @@ export default function RkaLaporanPage() {
       surplusDefisitOperasionalAlokasi: number; // (9) = (3) - (6) Alokasi
       surplusDefisitAnggaran: number;    // (10) = (5) - (8) = (3) + (4) - (8)
       surplusDefisitAnggaranAlokasi: number; // (10) = (5) - (8) Alokasi
-      
+
       // 8 Kolom Khusus Format KPTU & Format UPU:
       pagu: number;                        // (1) Pagu Awal dari tbl gov_pagu_anggaran
       subsidi: number;                     // (1) Subsidi UPU dari tbl gov_pagu_anggaran
@@ -3295,14 +3293,14 @@ export default function RkaLaporanPage() {
       u.sumberPembiayaanAlokasi = u.jumlahPenerimaanAlokasi + u.luncuran;
       u.surplusDefisitOperasionalAlokasi = u.jumlahPenerimaanAlokasi - u.operasional;
       u.surplusDefisitAnggaranAlokasi = u.sumberPembiayaanAlokasi - u.totalPengeluaran;
-      
+
       // Kalkulasi Kolom Khusus KPTU & Subsidi UPU (dari tbl gov_pagu_anggaran Pagu Awal):
       const uTrim = u.unit;
-      const matchedGovUnit = govUnitsList.find(g => 
+      const matchedGovUnit = govUnitsList.find(g =>
         (g.kode_unit && g.kode_unit !== '--' && uTrim.startsWith(g.kode_unit)) ||
         (g.nama_unit && (uTrim.toLowerCase().includes(g.nama_unit.toLowerCase()) || g.nama_unit.toLowerCase().includes(uTrim.toLowerCase())))
       );
-      const unitPaguAwal = matchedGovUnit 
+      const unitPaguAwal = matchedGovUnit
         ? paguAwalList.filter(p => p.unit_id === matchedGovUnit.id).reduce((sum, c) => sum + (Number(c.nominal) || 0), 0)
         : 0;
 
@@ -3489,7 +3487,7 @@ export default function RkaLaporanPage() {
       totalItems += item.count;
     });
 
-    return { 
+    return {
       grandTotalPendidikan,
       grandTotalPendidikanAlokasi,
       grandTotalNonPendidikan,
@@ -3516,7 +3514,7 @@ export default function RkaLaporanPage() {
       grandTotalPenerimaan: grandTotalSumberPembiayaan,
       grandTotalSurplusDefisit: grandTotalSurplusDefisitAnggaran,
       grandTotalBelanja: grandTotalPengeluaran,
-      grandTotalItems: totalItems 
+      grandTotalItems: totalItems
     };
   }, [unitRekapData]);
 
@@ -3709,15 +3707,15 @@ export default function RkaLaporanPage() {
     const isUpu = format === 'upu';
     const isKptu = format === 'kptu';
     const isFakultasAlokasi = format === 'fakultas_alokasi';
-    const formatTag = isKptu 
-      ? 'Format KPTU 9 Kolom' 
-      : isUpu 
-      ? 'Format UPU 10 Kolom' 
-      : isPusdi 
-      ? 'Format PUSDI 9 Kolom' 
-      : isFakultasAlokasi 
-      ? 'Format Fakultas (Alokasi) 11 Kolom' 
-      : 'Format Fakultas 11 Kolom';
+    const formatTag = isKptu
+      ? 'Format KPTU 9 Kolom'
+      : isUpu
+        ? 'Format UPU 10 Kolom'
+        : isPusdi
+          ? 'Format PUSDI 9 Kolom'
+          : isFakultasAlokasi
+            ? 'Format Fakultas (Alokasi) 11 Kolom'
+            : 'Format Fakultas 11 Kolom';
 
     const ws = wb.addWorksheet(sheetName, {
       views: [{ showGridLines: true }]
@@ -3731,12 +3729,12 @@ export default function RkaLaporanPage() {
       isKptu
         ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KANTOR PUSAT / KPTU (9 KOLOM) TA ${tahunFilter}`
         : isUpu
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT UNIT PENUNJANG UNIVERSITAS (UPU) (10 KOLOM) TA ${tahunFilter}`
-        : isPusdi
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT PUSAT STUDI / PUSDI (9 KOLOM) TA ${tahunFilter}`
-        : isFakultasAlokasi
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
-        : `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (11 KOLOM) TA ${tahunFilter}`
+          ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT UNIT PENUNJANG UNIVERSITAS (UPU) (10 KOLOM) TA ${tahunFilter}`
+          : isPusdi
+            ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT PUSAT STUDI / PUSDI (9 KOLOM) TA ${tahunFilter}`
+            : isFakultasAlokasi
+              ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
+              : `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (11 KOLOM) TA ${tahunFilter}`
     );
     const subTitleRow = ws.addRow([subTitleText]);
     subTitleRow.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF334155' } };
@@ -3757,35 +3755,35 @@ export default function RkaLaporanPage() {
     // 2. Table Headers
     const headers = isKptu
       ? [
-          'NO', 'GROUP', '0. UNIT KERJA', '1. PAGU (RP)', '2. KERJASAMA (RP)', '3. JUMLAH (1+2) (RP)',
-          '4. PENGELUARAN OPERASIONAL (RP)', '5. INVESTASI (BELANJA MODAL) (RP)', '6. TOTAL PENGELUARAN (4+5) (RP)',
-          '7. SURPLUS / (DEFISIT) OPS (3-4) (RP)', '8. SURPLUS / (DEFISIT) ANGGARAN (3-6) (RP)'
-        ]
+        'NO', 'GROUP', '0. UNIT KERJA', '1. PAGU (RP)', '2. KERJASAMA (RP)', '3. JUMLAH (1+2) (RP)',
+        '4. PENGELUARAN OPERASIONAL (RP)', '5. INVESTASI (BELANJA MODAL) (RP)', '6. TOTAL PENGELUARAN (4+5) (RP)',
+        '7. SURPLUS / (DEFISIT) OPS (3-4) (RP)', '8. SURPLUS / (DEFISIT) ANGGARAN (3-6) (RP)'
+      ]
       : isUpu
-      ? [
+        ? [
           'NO', 'GROUP', '0. UNIT KERJA', '1. SUBSIDI (RP)', '2. PENERIMAAN (RP)', '3. LUNCURAN (RP)',
           '4. JML SUMBER PEMBIAYAAN (1+2+3) (RP)', '5. PENGELUARAN OPERASIONAL (RP)', '6. INVESTASI (BELANJA MODAL) (RP)',
           '7. TOTAL PENGELUARAN (5+6) (RP)', '8. SURPLUS / (DEFISIT) OPS (1+2-5) (RP)', '9. SURPLUS / (DEFISIT) ANGGARAN (RP)'
         ]
-      : isPusdi
-      ? [
-          'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN (RP)', '2. LUNCURAN (RP)', '3. JML SUMBER PEMBIAYAAN (1+2) (RP)',
-          '4. PENGELUARAN OPERASIONAL (RP)', '5. INVESTASI (BELANJA MODAL) (RP)', '6. TOTAL PENGELUARAN (4+5) (RP)',
-          '7. SURPLUS / (DEFISIT) OPS (1-4) (RP)', '8. SURPLUS / (DEFISIT) ANGGARAN (3-6) (RP)'
-        ]
-      : isFakultasAlokasi
-      ? [
-          'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN PENDIDIKAN (ALOKASI) (RP)', '2. PENERIMAAN NON PENDIDIKAN (ALOKASI) (RP)',
-          '3. JUMLAH PENERIMAAN (1+2) (RP)', '4. LUNCURAN / SURPLUS TA LALU (RP)', '5. JML SUMBER PEMBIAYAAN (3+4) (RP)',
-          '6. PENGELUARAN OPERASIONAL (RP)', '7. INVESTASI (BELANJA MODAL) (RP)', '8. TOTAL PENGELUARAN (6+7) (RP)',
-          '9. SURPLUS / (DEFISIT) OPS (3-6) (RP)', '10. SURPLUS / (DEFISIT) ANGGARAN (3+4-8) (RP)'
-        ]
-      : [
-          'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN PENDIDIKAN (RP)', '2. PENERIMAAN NON PENDIDIKAN (RP)',
-          '3. JUMLAH PENERIMAAN (1+2) (RP)', '4. LUNCURAN / SURPLUS TA LALU (RP)', '5. JML SUMBER PEMBIAYAAN (3+4) (RP)',
-          '6. PENGELUARAN OPERASIONAL (RP)', '7. INVESTASI (BELANJA MODAL) (RP)', '8. TOTAL PENGELUARAN (6+7) (RP)',
-          '9. SURPLUS / (DEFISIT) OPS (3-6) (RP)', '10. SURPLUS / (DEFISIT) ANGGARAN (3+4-8) (RP)'
-        ];
+        : isPusdi
+          ? [
+            'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN (RP)', '2. LUNCURAN (RP)', '3. JML SUMBER PEMBIAYAAN (1+2) (RP)',
+            '4. PENGELUARAN OPERASIONAL (RP)', '5. INVESTASI (BELANJA MODAL) (RP)', '6. TOTAL PENGELUARAN (4+5) (RP)',
+            '7. SURPLUS / (DEFISIT) OPS (1-4) (RP)', '8. SURPLUS / (DEFISIT) ANGGARAN (3-6) (RP)'
+          ]
+          : isFakultasAlokasi
+            ? [
+              'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN PENDIDIKAN (ALOKASI) (RP)', '2. PENERIMAAN NON PENDIDIKAN (ALOKASI) (RP)',
+              '3. JUMLAH PENERIMAAN (1+2) (RP)', '4. LUNCURAN / SURPLUS TA LALU (RP)', '5. JML SUMBER PEMBIAYAAN (3+4) (RP)',
+              '6. PENGELUARAN OPERASIONAL (RP)', '7. INVESTASI (BELANJA MODAL) (RP)', '8. TOTAL PENGELUARAN (6+7) (RP)',
+              '9. SURPLUS / (DEFISIT) OPS (3-6) (RP)', '10. SURPLUS / (DEFISIT) ANGGARAN (3+4-8) (RP)'
+            ]
+            : [
+              'NO', 'GROUP', '0. UNIT KERJA', '1. PENERIMAAN PENDIDIKAN (RP)', '2. PENERIMAAN NON PENDIDIKAN (RP)',
+              '3. JUMLAH PENERIMAAN (1+2) (RP)', '4. LUNCURAN / SURPLUS TA LALU (RP)', '5. JML SUMBER PEMBIAYAAN (3+4) (RP)',
+              '6. PENGELUARAN OPERASIONAL (RP)', '7. INVESTASI (BELANJA MODAL) (RP)', '8. TOTAL PENGELUARAN (6+7) (RP)',
+              '9. SURPLUS / (DEFISIT) OPS (3-6) (RP)', '10. SURPLUS / (DEFISIT) ANGGARAN (3+4-8) (RP)'
+            ];
 
     const headerRow = ws.addRow(headers);
     headerRow.height = 28;
@@ -3809,10 +3807,10 @@ export default function RkaLaporanPage() {
     const colIndicators = isKptu
       ? ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)']
       : isUpu
-      ? ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)']
-      : isPusdi
-      ? ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)']
-      : ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)'];
+        ? ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)']
+        : isPusdi
+          ? ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)']
+          : ['#', '', '(0)', '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)'];
 
     const indicatorRow = ws.addRow(colIndicators);
     indicatorRow.height = 18;
@@ -3932,30 +3930,30 @@ export default function RkaLaporanPage() {
 
         const rowValues = isKptu
           ? [
-              rowNum++, group.groupOrg, u.unit, u.pagu || 0, u.kerjasama || 0, u.jumlahKptu || 0,
-              u.operasional, u.modal, u.totalPengeluaran, u.surplusDefisitOperasionalKptu || 0, u.surplusDefisitAnggaranKptu || 0
-            ]
+            rowNum++, group.groupOrg, u.unit, u.pagu || 0, u.kerjasama || 0, u.jumlahKptu || 0,
+            u.operasional, u.modal, u.totalPengeluaran, u.surplusDefisitOperasionalKptu || 0, u.surplusDefisitAnggaranKptu || 0
+          ]
           : isUpu
-          ? [
+            ? [
               rowNum++, group.groupOrg, u.unit, u.subsidi ?? u.pagu ?? 0, u.jumlahPenerimaan, u.luncuran,
               u.sumberPembiayaanUpu, u.operasional, u.modal, u.totalPengeluaran, u.surplusDefisitOperasionalUpu, u.surplusDefisitAnggaranUpu
             ]
-          : isPusdi
-          ? [
-              rowNum++, group.groupOrg, u.unit, u.jumlahPenerimaan, u.luncuran, u.sumberPembiayaan,
-              u.operasional, u.modal, u.totalPengeluaran, u.surplusDefisitOperasional, u.surplusDefisitAnggaran
-            ]
-          : isFakultasAlokasi
-          ? [
-              rowNum++, group.groupOrg, u.unit, u.pendidikanAlokasi, u.nonPendidikanAlokasi, u.jumlahPenerimaanAlokasi,
-              u.luncuran, u.sumberPembiayaanAlokasi, u.operasional, u.modal, u.totalPengeluaran,
-              u.surplusDefisitOperasionalAlokasi, u.surplusDefisitAnggaranAlokasi
-            ]
-          : [
-              rowNum++, group.groupOrg, u.unit, u.pendidikan, u.nonPendidikan, u.jumlahPenerimaan,
-              u.luncuran, u.sumberPembiayaan, u.operasional, u.modal, u.totalPengeluaran,
-              u.surplusDefisitOperasional, u.surplusDefisitAnggaran
-            ];
+            : isPusdi
+              ? [
+                rowNum++, group.groupOrg, u.unit, u.jumlahPenerimaan, u.luncuran, u.sumberPembiayaan,
+                u.operasional, u.modal, u.totalPengeluaran, u.surplusDefisitOperasional, u.surplusDefisitAnggaran
+              ]
+              : isFakultasAlokasi
+                ? [
+                  rowNum++, group.groupOrg, u.unit, u.pendidikanAlokasi, u.nonPendidikanAlokasi, u.jumlahPenerimaanAlokasi,
+                  u.luncuran, u.sumberPembiayaanAlokasi, u.operasional, u.modal, u.totalPengeluaran,
+                  u.surplusDefisitOperasionalAlokasi, u.surplusDefisitAnggaranAlokasi
+                ]
+                : [
+                  rowNum++, group.groupOrg, u.unit, u.pendidikan, u.nonPendidikan, u.jumlahPenerimaan,
+                  u.luncuran, u.sumberPembiayaan, u.operasional, u.modal, u.totalPengeluaran,
+                  u.surplusDefisitOperasional, u.surplusDefisitAnggaran
+                ];
 
         const dataRow = ws.addRow(rowValues);
         dataRow.height = 20;
@@ -4010,38 +4008,38 @@ export default function RkaLaporanPage() {
       // Group Subtotal Row
       const subtotalValues = isKptu
         ? [
-            '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
-            group.totalPagu || 0, group.totalKerjasama || 0, group.totalJumlahKptu || 0,
-            group.totalOperasional, group.totalModal, group.totalPengeluaran,
-            group.totalSurplusDefisitOperasionalKptu || 0, group.totalSurplusDefisitAnggaranKptu || 0
-          ]
+          '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
+          group.totalPagu || 0, group.totalKerjasama || 0, group.totalJumlahKptu || 0,
+          group.totalOperasional, group.totalModal, group.totalPengeluaran,
+          group.totalSurplusDefisitOperasionalKptu || 0, group.totalSurplusDefisitAnggaranKptu || 0
+        ]
         : isUpu
-        ? [
+          ? [
             '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
             group.totalSubsidi || group.totalPagu || 0, group.totalJumlahPenerimaan, group.totalLuncuran,
             group.totalSumberPembiayaanUpu, group.totalOperasional, group.totalModal, group.totalPengeluaran,
             group.totalSurplusDefisitOperasionalUpu, group.totalSurplusDefisitAnggaranUpu
           ]
-        : isPusdi
-        ? [
-            '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
-            group.totalJumlahPenerimaan, group.totalLuncuran, group.totalSumberPembiayaan,
-            group.totalOperasional, group.totalModal, group.totalPengeluaran,
-            group.totalSurplusDefisitOperasional, group.totalSurplusDefisitAnggaran
-          ]
-        : isFakultasAlokasi
-        ? [
-            '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
-            group.totalPendidikanAlokasi, group.totalNonPendidikanAlokasi, group.totalJumlahPenerimaanAlokasi,
-            group.totalLuncuran, group.totalSumberPembiayaanAlokasi, group.totalOperasional, group.totalModal, group.totalPengeluaran,
-            group.totalSurplusDefisitOperasionalAlokasi, group.totalSurplusDefisitAnggaranAlokasi
-          ]
-        : [
-            '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
-            group.totalPendidikan, group.totalNonPendidikan, group.totalJumlahPenerimaan,
-            group.totalLuncuran, group.totalSumberPembiayaan, group.totalOperasional, group.totalModal, group.totalPengeluaran,
-            group.totalSurplusDefisitOperasional, group.totalSurplusDefisitAnggaran
-          ];
+          : isPusdi
+            ? [
+              '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
+              group.totalJumlahPenerimaan, group.totalLuncuran, group.totalSumberPembiayaan,
+              group.totalOperasional, group.totalModal, group.totalPengeluaran,
+              group.totalSurplusDefisitOperasional, group.totalSurplusDefisitAnggaran
+            ]
+            : isFakultasAlokasi
+              ? [
+                '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
+                group.totalPendidikanAlokasi, group.totalNonPendidikanAlokasi, group.totalJumlahPenerimaanAlokasi,
+                group.totalLuncuran, group.totalSumberPembiayaanAlokasi, group.totalOperasional, group.totalModal, group.totalPengeluaran,
+                group.totalSurplusDefisitOperasionalAlokasi, group.totalSurplusDefisitAnggaranAlokasi
+              ]
+              : [
+                '', `SUBTOTAL ${group.groupOrg}`, `TOTAL ${group.groupOrg.toUpperCase()} (${group.units.length} Unit)`,
+                group.totalPendidikan, group.totalNonPendidikan, group.totalJumlahPenerimaan,
+                group.totalLuncuran, group.totalSumberPembiayaan, group.totalOperasional, group.totalModal, group.totalPengeluaran,
+                group.totalSurplusDefisitOperasional, group.totalSurplusDefisitAnggaran
+              ];
 
       const subRow = ws.addRow(subtotalValues);
       subRow.height = 22;
@@ -4073,38 +4071,38 @@ export default function RkaLaporanPage() {
     if (displayGroups.length > 0) {
       const grandTotalValues = isKptu
         ? [
-            '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
-            grandTotal.pagu, grandTotal.kerjasama, grandTotal.jumlahKptu,
-            grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
-            grandTotal.surplusDefisitOperasionalKptu, grandTotal.surplusDefisitAnggaranKptu
-          ]
+          '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
+          grandTotal.pagu, grandTotal.kerjasama, grandTotal.jumlahKptu,
+          grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
+          grandTotal.surplusDefisitOperasionalKptu, grandTotal.surplusDefisitAnggaranKptu
+        ]
         : isUpu
-        ? [
+          ? [
             '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
             grandTotal.subsidi, grandTotal.jumlahPenerimaan, grandTotal.luncuran,
             grandTotal.sumberPembiayaanUpu, grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
             grandTotal.surplusDefisitOperasionalUpu, grandTotal.surplusDefisitAnggaranUpu
           ]
-        : isPusdi
-        ? [
-            '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
-            grandTotal.jumlahPenerimaan, grandTotal.luncuran, grandTotal.sumberPembiayaan,
-            grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
-            grandTotal.surplusDefisitOperasional, grandTotal.surplusDefisitAnggaran
-          ]
-        : isFakultasAlokasi
-        ? [
-            '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
-            grandTotal.pendidikanAlokasi, grandTotal.nonPendidikanAlokasi, grandTotal.jumlahPenerimaanAlokasi,
-            grandTotal.luncuran, grandTotal.sumberPembiayaanAlokasi, grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
-            grandTotal.surplusDefisitOperasionalAlokasi, grandTotal.surplusDefisitAnggaranAlokasi
-          ]
-        : [
-            '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
-            grandTotal.pendidikan, grandTotal.nonPendidikan, grandTotal.jumlahPenerimaan,
-            grandTotal.luncuran, grandTotal.sumberPembiayaan, grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
-            grandTotal.surplusDefisitOperasional, grandTotal.surplusDefisitAnggaran
-          ];
+          : isPusdi
+            ? [
+              '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
+              grandTotal.jumlahPenerimaan, grandTotal.luncuran, grandTotal.sumberPembiayaan,
+              grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
+              grandTotal.surplusDefisitOperasional, grandTotal.surplusDefisitAnggaran
+            ]
+            : isFakultasAlokasi
+              ? [
+                '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
+                grandTotal.pendidikanAlokasi, grandTotal.nonPendidikanAlokasi, grandTotal.jumlahPenerimaanAlokasi,
+                grandTotal.luncuran, grandTotal.sumberPembiayaanAlokasi, grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
+                grandTotal.surplusDefisitOperasionalAlokasi, grandTotal.surplusDefisitAnggaranAlokasi
+              ]
+              : [
+                '', 'TOTAL KESELURUHAN', `TOTAL (${grandTotal.totalUnits} UNIT KERJA)`,
+                grandTotal.pendidikan, grandTotal.nonPendidikan, grandTotal.jumlahPenerimaan,
+                grandTotal.luncuran, grandTotal.sumberPembiayaan, grandTotal.operasional, grandTotal.modal, grandTotal.totalPengeluaran,
+                grandTotal.surplusDefisitOperasional, grandTotal.surplusDefisitAnggaran
+              ];
 
       const grandRow = ws.addRow(grandTotalValues);
       grandRow.height = 26;
@@ -4228,8 +4226,8 @@ export default function RkaLaporanPage() {
     });
 
     (pptProposalData.penerimaan.sections || []).forEach(sec => {
-      const secPct = pptProposalData.penerimaan.totalPenerimaan > 0 
-        ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%' 
+      const secPct = pptProposalData.penerimaan.totalPenerimaan > 0
+        ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
         : '0%';
       const secRow = ws.addRow([sec.title + ' (Sub Total)', sec.count > 0 ? `${sec.count} Akun` : '', sec.subtotal, secPct]);
       styleRow(secRow, true, true);
@@ -4400,8 +4398,16 @@ export default function RkaLaporanPage() {
     ];
   };
 
-  // Helper 3: Build Sheet RKAT Penerimaan (Raw DB Source)
-  const buildPenerimaanRawWorksheet = (wb: ExcelJS.Workbook, t2Data?: any) => {
+  // Helper 3: Build Sheet RKAT Penerimaan (Raw DB Source + Sandingan Multi-Versi untuk RKA Kemen)
+  const buildPenerimaanRawWorksheet = (
+    wb: ExcelJS.Workbook,
+    t2Data?: any,
+    versionComparison?: {
+      versions: { kode: string; nama: string; keterangan?: string }[];
+      paguMaps: Record<string, Map<string, number>>;
+      baseVersiKode?: string;
+    }
+  ) => {
     const ws = wb.addWorksheet('RKAT Penerimaan', {
       views: [{ showGridLines: true }]
     });
@@ -4412,15 +4418,32 @@ export default function RkaLaporanPage() {
     const subTitleRow = ws.addRow([`DATABASE SUMBER RKAT PENERIMAAN TA ${tahunFilter}`]);
     subTitleRow.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF065F46' } };
 
+    const compVersions = isKemen ? (versionComparison?.versions || []) : [];
+    const showComparison = isKemen && compVersions.length > 1;
+    const requestedBase = (versionComparison?.baseVersiKode || '').toLowerCase();
+    const baseVersiObj =
+      compVersions.find(v => v.kode.toLowerCase() === requestedBase) ||
+      compVersions[0];
+    const baseVersiKode = baseVersiObj?.kode || 'v1';
+    const baseVersiIdx = Math.max(0, compVersions.findIndex(v => v.kode.toLowerCase() === baseVersiKode.toLowerCase()));
+
     const countRows = allDetailPenerimaanRows.length;
     const infoRow = ws.addRow([
-      `Sumber Data: Database rkat_penerimaan  |  Tahun: TA ${tahunFilter}  |  Versi: ${versiFilter.toUpperCase()}  |  Total: ${countRows.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
+      `Sumber Data: Database rkat_penerimaan  |  Tahun: TA ${tahunFilter}  |  Versi Aktif: ${versiFilter.toUpperCase()}  |  Total: ${countRows.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
     ]);
     infoRow.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF64748B' } };
 
+    if (compVersions.length > 0) {
+      const notesSummary = compVersions
+        .map(v => `${v.kode.toUpperCase()}: ${v.keterangan?.trim() || v.nama}`)
+        .join('  ||  ');
+      const noteRow = ws.addRow([`Catatan Versi: ${notesSummary}`]);
+      noteRow.font = { name: 'Calibri', size: 8.5, italic: true, color: { argb: 'FF334155' } };
+    }
+
     ws.addRow([]); // Blank spacer
 
-    const headers = [
+    const baseHeadersPen = [
       'NO',
       'UNIT KERJA',
       'KODE / NAMA AKUN',
@@ -4433,8 +4456,15 @@ export default function RkaLaporanPage() {
       '% ALOKASI UNIT',
       'STATUS',
       'TAHUN',
-      'PAGU PENERIMAAN (RP)'
     ];
+    const versionHeadersPen = showComparison
+      ? [
+        ...compVersions.map(v => `PAGU ${v.kode.toUpperCase()} (RP)`),
+        `SELISIH (${versiFilter.toUpperCase()} vs ${baseVersiKode.toUpperCase()})`
+      ]
+      : ['PAGU PENERIMAAN (RP)'];
+    const headers = [...baseHeadersPen, ...versionHeadersPen];
+    const firstMoneyColIdxPen = baseHeadersPen.length + 1; // 13
 
     const headerRow = ws.addRow(headers);
     headerRow.height = 28;
@@ -4464,12 +4494,17 @@ export default function RkaLaporanPage() {
     if (isKemen && t2Data?.sheet7) {
       const s7Rows = Array.isArray(t2Data.sheet7) ? t2Data.sheet7 : (t2Data.sheet7.items || []);
       let curParent = '';
-      s7Rows.forEach((it: any) => {
+      s7Rows.forEach((it: any, sIdx: number) => {
+        if (it.isHeader) return; // Skip header APBN / SELAIN APBN / TOTAL agar tidak menimpa distribusi anak!
         const noStr = String(it.no || '').trim();
         const ur = String(it.sumber || it.uraian || '').trim();
         const kat = String(it.kategori || '').trim();
         if (noStr && /^\d+$/.test(noStr)) {
           curParent = ur;
+          const nextRow = s7Rows[sIdx + 1];
+          if (nextRow && nextRow.isSubItem) {
+            return; // Skip baris induk yang punya sub-item agar anak (leaf) yang memetakan detailRows
+          }
         }
         if (Array.isArray(it.detailRows) && it.detailRows.length > 0) {
           const parts = [kat];
@@ -4515,12 +4550,19 @@ export default function RkaLaporanPage() {
       });
     }
 
-    let totalPaguPenerimaan = 0;
+    const makePenVersionKey = (r: any) => {
+      if (r?.renterima_id && String(r.renterima_id).trim() !== '' && String(r.renterima_id).trim() !== '0') {
+        return `rid:${String(r.renterima_id).trim()}`;
+      }
+      return `txt:${String(r?.unit_kerja || '').trim()}|${String(r?.nama_akun_penerimaan || r?.akun || '').trim()}|${String(r?.keterangan || '').trim()}`;
+    };
+
+    const versionTotalsPen: number[] = versionHeadersPen.map(() => 0);
+
     allDetailPenerimaanRows.forEach((r, idx) => {
       const pagu = Number(r.renterima_pagu) || 0;
       const tarif = Number(r.renterima_tarif) || 0;
       const vol = Number(r.renterima_volume) || 0;
-      totalPaguPenerimaan += pagu;
 
       const rowProp = r.prop_alokasi_prosentase_unit ?? r.propAlokasiProsentaseUnit;
       let propStr = '-';
@@ -4536,11 +4578,45 @@ export default function RkaLaporanPage() {
         r.kelompok_penerimaan ||
         'Belum Terpetakan';
 
+      const kelompokBase = String(r.kelompok_penerimaan || r.format_proposal || '').trim();
+      let kelompokPenerimaanDisplay = kelompokBase || '-';
+      if (isKemen) {
+        const distParts = String(jenisDistribusi || '').split('>>').map(s => s.trim()).filter(Boolean);
+        const subDetail = distParts.length > 0 ? distParts[distParts.length - 1] : '';
+        if (
+          subDetail &&
+          subDetail !== 'Belum Terpetakan' &&
+          subDetail.toLowerCase() !== kelompokBase.toLowerCase()
+        ) {
+          kelompokPenerimaanDisplay = kelompokBase ? `${kelompokBase} >> ${subDetail}` : subDetail;
+        }
+      }
+
+      let moneyValuesPen: number[] = [];
+      if (showComparison) {
+        const activeKodeLower = versiFilter.toLowerCase();
+        const rowVerKey = makePenVersionKey(r);
+        const perVersiVals = compVersions.map(v => {
+          if (v.kode.toLowerCase() === activeKodeLower) return pagu;
+          const m = versionComparison?.paguMaps?.[v.kode];
+          return m ? (m.get(rowVerKey) ?? 0) : 0;
+        });
+        const baseVal = perVersiVals[baseVersiIdx] ?? perVersiVals[0] ?? 0;
+        const diffVal = pagu - baseVal;
+        moneyValuesPen = [...perVersiVals, diffVal];
+      } else {
+        moneyValuesPen = [pagu];
+      }
+
+      moneyValuesPen.forEach((mv, mi) => {
+        versionTotalsPen[mi] += mv;
+      });
+
       const dataRow = ws.addRow([
         idx + 1,
         r.unit_kerja || '-',
         r.nama_akun_penerimaan || r.akun || '-',
-        r.kelompok_penerimaan || r.format_proposal || '-',
+        kelompokPenerimaanDisplay,
         jenisDistribusi,
         r.keterangan || '-',
         vol,
@@ -4549,7 +4625,7 @@ export default function RkaLaporanPage() {
         propStr,
         r.status || 'Aktif',
         r.tahun || tahunFilter || '-',
-        pagu
+        ...moneyValuesPen
       ]);
 
       dataRow.height = 20;
@@ -4576,10 +4652,21 @@ export default function RkaLaporanPage() {
           cell.numFmt = '#,##0';
         } else if (colIndex === 10 || colIndex === 11 || colIndex === 12) {
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        } else if (colIndex === 13) {
+        } else if (colIndex >= firstMoneyColIdxPen) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
           cell.numFmt = '#,##0';
-          cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } };
+          const isDiffCol = showComparison && colIndex === headers.length;
+          const numVal = Number(cell.value) || 0;
+          cell.font = {
+            name: 'Calibri',
+            size: 9.5,
+            bold: true,
+            color: {
+              argb: isDiffCol
+                ? (numVal < 0 ? 'FFBE123C' : numVal > 0 ? 'FF047857' : 'FF64748B')
+                : 'FF065F46'
+            }
+          };
         } else {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
         }
@@ -4590,7 +4677,7 @@ export default function RkaLaporanPage() {
     const totalRow = ws.addRow([
       '', 'TOTAL KESELURUHAN PENERIMAAN', '', '', '', '', '', '', '',
       `TOTAL (${allDetailPenerimaanRows.length.toLocaleString('id-ID')} BARIS DATA)`,
-      '', '', totalPaguPenerimaan
+      '', '', ...versionTotalsPen
     ]);
     totalRow.height = 26;
     totalRow.eachCell((cell, colIndex) => {
@@ -4602,7 +4689,7 @@ export default function RkaLaporanPage() {
         left: { style: 'thin', color: { argb: 'FFA7F3D0' } },
         right: { style: 'thin', color: { argb: 'FFA7F3D0' } }
       };
-      if (colIndex === 13) {
+      if (colIndex >= firstMoneyColIdxPen) {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.numFmt = '#,##0';
       } else {
@@ -4610,9 +4697,16 @@ export default function RkaLaporanPage() {
       }
     });
 
+    ws.autoFilter = {
+      from: { row: headerRow.number, column: 1 },
+      to: { row: headerRow.number, column: headers.length }
+    };
+    ws.views = [{ showGridLines: true, state: 'frozen', ySplit: headerRow.number }];
+
     ws.columns = [
-      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 40 },
-      { width: 14 }, { width: 18 }, { width: 22 }, { width: 16 }, { width: 12 }, { width: 10 }, { width: 25 }
+      { width: 6 }, { width: 35 }, { width: 30 }, { width: isKemen ? 46 : 28 }, { width: 42 }, { width: 40 },
+      { width: 14 }, { width: 18 }, { width: 22 }, { width: 16 }, { width: 12 }, { width: 10 },
+      ...versionHeadersPen.map(() => ({ width: 22 }))
     ];
   };
 
@@ -4683,26 +4777,43 @@ export default function RkaLaporanPage() {
 
     ws.addRow([]); // Blank spacer
 
-    const baseHeaders = [
-      'NO',
-      'UNIT KERJA',
-      'KODE / NAMA AKUN',
-      'KLASIFIKASI / FORMAT LAPORAN',
-      'JENIS PENGELUARAN (DISTRIBUSI LAPORAN)',
-      'PROGRAM',
-      'KEGIATAN',
-      'LINGKUP KEGIATAN',
-      'URAIAN BELANJA',
-      'SUMBER DANA',
-      'PRIORITAS',
-      'TAHUN',
-    ];
+    const baseHeaders = isKemen
+      ? [
+        'NO',
+        'UNIT KERJA',
+        'KODE / NAMA AKUN',
+        'KLASIFIKASI / FORMAT LAPORAN',
+        'JENIS PENGELUARAN (DISTRIBUSI LAPORAN)',
+        'IKU',
+        'PROGRAM',
+        'KEGIATAN',
+        'LINGKUP KEGIATAN',
+        'URAIAN BELANJA',
+        'SUMBER DANA',
+        'PRIORITAS',
+        'TAHUN',
+      ]
+      : [
+        'NO',
+        'UNIT KERJA',
+        'KODE / NAMA AKUN',
+        'KLASIFIKASI / FORMAT LAPORAN',
+        'JENIS PENGELUARAN (DISTRIBUSI LAPORAN)',
+        'PROGRAM',
+        'KEGIATAN',
+        'LINGKUP KEGIATAN',
+        'URAIAN BELANJA',
+        'SUMBER DANA',
+        'PRIORITAS',
+        'TAHUN',
+      ];
+    const colShiftPeng = isKemen ? 1 : 0;
 
     const versionHeaders = showComparison
       ? [
-          ...compVersions.map(v => `PAGU ${v.kode.toUpperCase()} (RP)`),
-          `SELISIH (${versiFilter.toUpperCase()} vs ${baseVersiKode.toUpperCase()})`
-        ]
+        ...compVersions.map(v => `PAGU ${v.kode.toUpperCase()} (RP)`),
+        `SELISIH (${versiFilter.toUpperCase()} vs ${baseVersiKode.toUpperCase()})`
+      ]
       : ['PAGU ANGGARAN (RP)'];
 
     const headers = [...baseHeaders, ...versionHeaders];
@@ -4811,21 +4922,39 @@ export default function RkaLaporanPage() {
         versionTotals[mi] += mv;
       });
 
-      const dataRow = ws.addRow([
-        idx + 1,
-        r.unit || '-',
-        namaAkun,
-        classification,
-        jenisDistribusi,
-        r.program || '-',
-        r.kegiatan || '-',
-        r.lingkup_kegiatan || '-',
-        r.uraian_belanja || '-',
-        sumberDana,
-        r.prioritas || '-',
-        r.tahun_anggaran || tahunFilter || '-',
-        ...moneyValues
-      ]);
+      const pengRowCells = isKemen
+        ? [
+          idx + 1,
+          r.unit || '-',
+          namaAkun,
+          classification,
+          jenisDistribusi,
+          getIkuLabelByKegiatan(r.kegiatan || ''),
+          r.program || '-',
+          r.kegiatan || '-',
+          r.lingkup_kegiatan || '-',
+          r.uraian_belanja || '-',
+          sumberDana,
+          r.prioritas || '-',
+          r.tahun_anggaran || tahunFilter || '-',
+          ...moneyValues
+        ]
+        : [
+          idx + 1,
+          r.unit || '-',
+          namaAkun,
+          classification,
+          jenisDistribusi,
+          r.program || '-',
+          r.kegiatan || '-',
+          r.lingkup_kegiatan || '-',
+          r.uraian_belanja || '-',
+          sumberDana,
+          r.prioritas || '-',
+          r.tahun_anggaran || tahunFilter || '-',
+          ...moneyValues
+        ];
+      const dataRow = ws.addRow(pengRowCells);
 
       dataRow.height = 20;
       const isZebra = idx % 2 === 1;
@@ -4846,7 +4975,7 @@ export default function RkaLaporanPage() {
         } else if (colIndex === 2) {
           cell.alignment = { horizontal: 'left', vertical: 'middle' };
           cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
-        } else if (colIndex === 11 || colIndex === 12) {
+        } else if (colIndex === 11 + colShiftPeng || colIndex === 12 + colShiftPeng) {
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
         } else if (colIndex >= firstMoneyColIdx) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
@@ -4870,11 +4999,19 @@ export default function RkaLaporanPage() {
     });
 
     // Total Row Belanja
-    const totalRow = ws.addRow([
-      '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '', '',
-      `TOTAL (${rowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
-      '', '', '', ...versionTotals
-    ]);
+    const totalRow = ws.addRow(
+      isKemen
+        ? [
+          '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '', '', '',
+          `TOTAL (${rowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
+          '', '', '', ...versionTotals
+        ]
+        : [
+          '', 'TOTAL KESELURUHAN BELANJA', '', '', '', '', '', '',
+          `TOTAL (${rowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
+          '', '', '', ...versionTotals
+        ]
+    );
     totalRow.height = 26;
     totalRow.eachCell((cell, colIndex) => {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
@@ -4889,15 +5026,27 @@ export default function RkaLaporanPage() {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.numFmt = '#,##0';
       } else {
-        cell.alignment = { horizontal: colIndex === 9 ? 'right' : 'left', vertical: 'middle' };
+        cell.alignment = { horizontal: colIndex === 9 + colShiftPeng ? 'right' : 'left', vertical: 'middle' };
       }
     });
 
-    ws.columns = [
-      { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 25 },
-      { width: 30 }, { width: 25 }, { width: 45 }, { width: 26 }, { width: 14 }, { width: 10 },
-      ...versionHeaders.map(() => ({ width: 22 }))
-    ];
+    ws.autoFilter = {
+      from: { row: headerRow.number, column: 1 },
+      to: { row: headerRow.number, column: headers.length }
+    };
+    ws.views = [{ showGridLines: true, state: 'frozen', ySplit: headerRow.number }];
+
+    ws.columns = isKemen
+      ? [
+        { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 42 }, { width: 25 },
+        { width: 30 }, { width: 25 }, { width: 45 }, { width: 26 }, { width: 14 }, { width: 10 },
+        ...versionHeaders.map(() => ({ width: 22 }))
+      ]
+      : [
+        { width: 6 }, { width: 35 }, { width: 30 }, { width: 28 }, { width: 42 }, { width: 25 },
+        { width: 30 }, { width: 25 }, { width: 45 }, { width: 26 }, { width: 14 }, { width: 10 },
+        ...versionHeaders.map(() => ({ width: 22 }))
+      ];
   };
 
   // Export Excel Rekap Unit Kerja Satuan (Menggunakan ExcelJS)
@@ -4917,8 +5066,8 @@ export default function RkaLaporanPage() {
       const formatTag = isKptu ? 'Format KPTU 9 Kolom' : isUpu ? 'Format UPU 10 Kolom' : isPusdi ? 'Format PUSDI 9 Kolom' : isFakultasAlokasi ? 'Format Fakultas (Alokasi) 11 Kolom' : 'Format Fakultas 11 Kolom';
       const sheetName = isKptu ? 'Rekap_KPTU' : isUpu ? 'Rekap_UPU' : isPusdi ? 'Rekap_PUSDI' : isFakultasAlokasi ? 'Rekap_Fakultas_Alokasi' : 'Rekap_Fakultas';
 
-      const displayGroups = (rekapGroupFilter === 'ALL' 
-        ? groupedByOrg 
+      const displayGroups = (rekapGroupFilter === 'ALL'
+        ? groupedByOrg
         : groupedByOrg.filter(g => g.groupOrg.toLowerCase() === rekapGroupFilter.toLowerCase())
       ).filter(g => g.units.length > 0);
 
@@ -4938,12 +5087,12 @@ export default function RkaLaporanPage() {
       const fileName = isKptu
         ? `Rekap_Proposal_RKAT_KPTU_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
         : isUpu
-        ? `Rekap_Proposal_RKAT_UPU_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
-        : isPusdi
-        ? `Rekap_Proposal_RKAT_PUSDI_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
-        : isFakultasAlokasi
-        ? `Rekap_Proposal_RKAT_Fakultas_Alokasi_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
-        : `Rekap_Proposal_RKAT_Fakultas_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`;
+          ? `Rekap_Proposal_RKAT_UPU_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
+          : isPusdi
+            ? `Rekap_Proposal_RKAT_PUSDI_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
+            : isFakultasAlokasi
+              ? `Rekap_Proposal_RKAT_Fakultas_Alokasi_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`
+              : `Rekap_Proposal_RKAT_Fakultas_${tahunFilter}${groupSuffix}${unitSuffix}.xlsx`;
       a.download = fileName;
       a.click();
       window.URL.revokeObjectURL(url);
@@ -4968,100 +5117,178 @@ export default function RkaLaporanPage() {
     const cfg = opts || excelExportConfigRef.current;
     const includePenerimaan = cfg?.includePenerimaan !== false;
     const includePengeluaran = cfg?.includePengeluaran !== false;
+    if (!includePenerimaan && !includePengeluaran) return;
 
-    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan)
-    if (includePenerimaan) {
-      buildPenerimaanRawWorksheet(wb, t2Data);
+    let versions: { kode: string; nama: string; keterangan?: string }[] = [];
+    const activeLower = versiFilter.toLowerCase();
+    const needVersions = includePengeluaran || (includePenerimaan && isKemen);
+
+    if (needVersions) {
+      try {
+        const vRes = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
+        const vJson = await vRes.json();
+        if (vJson.success && Array.isArray(vJson.data) && vJson.data.length > 0) {
+          const allVersions = vJson.data.map((v: any) => ({
+            kode: String(v.kode_versi),
+            nama: String(v.nama_versi || v.kode_versi),
+            keterangan: String(v.keterangan || ''),
+          }));
+          const selectedCodesLower =
+            cfg?.compareVersiCodes && cfg.compareVersiCodes.length > 0
+              ? new Set(cfg.compareVersiCodes.map(c => c.toLowerCase()))
+              : null;
+
+          versions = selectedCodesLower
+            ? allVersions.filter((v: any) => v.kode.toLowerCase() === activeLower || selectedCodesLower.has(v.kode.toLowerCase()))
+            : allVersions;
+        }
+      } catch (e) { }
     }
 
-    if (!includePengeluaran) return;
+    const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
+    const baseVersiKodeChoice = cfg?.diffBaseVersi || versions[0]?.kode || 'v1';
 
-    let versionComparison:
-      | {
+    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan + Sandingan Multi-Versi khusus RKA Kemen)
+    if (includePenerimaan) {
+      let penVersionComparison:
+        | {
           versions: { kode: string; nama: string; keterangan?: string }[];
           paguMaps: Record<string, Map<string, number>>;
           baseVersiKode?: string;
         }
-      | undefined = undefined;
-    try {
-      const vRes = await fetch(`/api/rka/versi?tahun=${encodeURIComponent(tahunFilter)}`);
-      const vJson = await vRes.json();
-      if (vJson.success && Array.isArray(vJson.data) && vJson.data.length > 0) {
-        const allVersions = vJson.data.map((v: any) => ({
-          kode: String(v.kode_versi),
-          nama: String(v.nama_versi || v.kode_versi),
-          keterangan: String(v.keterangan || ''),
-        }));
-        const activeLower = versiFilter.toLowerCase();
-        const selectedCodesLower =
-          cfg?.compareVersiCodes && cfg.compareVersiCodes.length > 0
-            ? new Set(cfg.compareVersiCodes.map(c => c.toLowerCase()))
-            : null;
+        | undefined = undefined;
 
-        const versions = selectedCodesLower
-          ? allVersions.filter((v: any) => v.kode.toLowerCase() === activeLower || selectedCodesLower.has(v.kode.toLowerCase()))
-          : allVersions;
-
-        const paguMaps: Record<string, Map<string, number>> = {};
-
-        // Fetch versi pembanding selain versi aktif secara berurutan + mode slim (ringan & anti-timeout Supabase)
-        const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
+      if (isKemen && versions.length > 1) {
+        const penPaguMaps: Record<string, Map<string, number>> = {};
         for (const v of otherVersions) {
           for (let attempt = 0; attempt < 2; attempt++) {
             try {
-              let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
-              if (unitFilter !== 'ALL') u += `&unit=${encodeURIComponent(unitFilter)}`;
+              let uPen = `/api/rka/penerimaan?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
+              if (unitFilter !== 'ALL') uPen += `&unit=${encodeURIComponent(unitFilter)}`;
               let uAdj = `/api/rka/penyesuaian?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
               if (unitFilter !== 'ALL') uAdj += `&unit=${encodeURIComponent(unitFilter)}`;
 
-              const [r, rAdj] = await Promise.all([
-                fetch(u),
+              const [rPen, rAdj] = await Promise.all([
+                fetch(uPen),
                 sertakanPenyesuaian ? fetch(uAdj).catch(() => null) : Promise.resolve(null),
               ]);
-              const [j, jAdj] = await Promise.all([
-                r.json(),
+              const [jPen, jAdj] = await Promise.all([
+                rPen.json(),
                 rAdj ? rAdj.json().catch(() => null) : Promise.resolve(null),
               ]);
 
-              if (!j?.success || !Array.isArray(j.data)) {
+              if (!jPen?.success || !Array.isArray(jPen.data)) {
                 if (attempt === 0) continue;
                 break;
               }
 
               const m = new Map<string, number>();
-              j.data.forEach((row: any) => {
+              jPen.data.forEach((row: any) => {
+                if (row?.renterima_is_aktif === 0) return;
                 const key =
-                  row?.db_id && String(row.db_id).trim() !== '' && String(row.db_id).trim() !== '0'
-                    ? `db:${String(row.db_id).trim()}`
-                    : `txt:${String(row?.unit || '').trim()}|${String(row?.akun_detail || '').trim()}|${String(row?.kegiatan || '').trim()}|${String(row?.uraian_belanja || '').trim()}`;
-                m.set(key, (m.get(key) || 0) + (Number(row?.anggaran) || 0));
+                  row?.renterima_id && String(row.renterima_id).trim() !== '' && String(row.renterima_id).trim() !== '0'
+                    ? `rid:${String(row.renterima_id).trim()}`
+                    : `txt:${String(row?.unit_kerja || '').trim()}|${String(row?.nama_akun_penerimaan || '').trim()}|${String(row?.keterangan || '').trim()}`;
+                const val = Number(row?.renterima_pagu) || Number(row?.renterima_jumlah) || 0;
+                m.set(key, (m.get(key) || 0) + val);
               });
               if (sertakanPenyesuaian && jAdj?.success && Array.isArray(jAdj.data)) {
                 jAdj.data.forEach((adj: any) => {
-                  if (adj.modul !== 'pengeluaran') return;
+                  if (adj.modul !== 'penerimaan') return;
                   const val = (adj.jenis_penyesuaian === 'kurang' ? -1 : 1) * Math.abs(Number(adj.nilai_penyesuaian) || 0);
                   const unitStr = String(adj.unit_kerja || 'Direktorat Keuangan').trim();
-                  const akunStr = String(adj.nama_akun || 'Penyesuaian Belanja').trim();
-                  const kegStr = `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-) KURANG' : '(+) TAMBAH'}]`;
-                  const urStr = String(adj.keterangan || adj.uraian || adj.nama_akun || '').trim();
-                  const key = `txt:${unitStr}|${akunStr}|${kegStr}|${urStr}`;
+                  const akunStr = String(adj.nama_akun || 'Penyesuaian Penerimaan').trim();
+                  const ketStr = String(adj.keterangan || adj.uraian || adj.nama_akun || '').trim();
+                  const key = `txt:${unitStr}|${akunStr}|${ketStr}`;
                   m.set(key, (m.get(key) || 0) + val);
                 });
               }
-              paguMaps[v.kode] = m;
+              penPaguMaps[v.kode] = m;
               break;
             } catch (e) {
               if (attempt === 0) continue;
             }
           }
         }
-        versionComparison = {
+        penVersionComparison = {
           versions,
-          paguMaps,
-          baseVersiKode: cfg?.diffBaseVersi || versions[0]?.kode || 'v1',
+          paguMaps: penPaguMaps,
+          baseVersiKode: baseVersiKodeChoice,
         };
       }
-    } catch (e) {}
+
+      buildPenerimaanRawWorksheet(wb, t2Data, penVersionComparison);
+    }
+
+    if (!includePengeluaran) return;
+
+    let versionComparison:
+      | {
+        versions: { kode: string; nama: string; keterangan?: string }[];
+        paguMaps: Record<string, Map<string, number>>;
+        baseVersiKode?: string;
+      }
+      | undefined = undefined;
+
+    if (versions.length > 0) {
+      const paguMaps: Record<string, Map<string, number>> = {};
+
+      // Fetch versi pembanding selain versi aktif secara berurutan + mode slim (ringan & anti-timeout Supabase)
+      for (const v of otherVersions) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
+            if (unitFilter !== 'ALL') u += `&unit=${encodeURIComponent(unitFilter)}`;
+            let uAdj = `/api/rka/penyesuaian?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}`;
+            if (unitFilter !== 'ALL') uAdj += `&unit=${encodeURIComponent(unitFilter)}`;
+
+            const [r, rAdj] = await Promise.all([
+              fetch(u),
+              sertakanPenyesuaian ? fetch(uAdj).catch(() => null) : Promise.resolve(null),
+            ]);
+            const [j, jAdj] = await Promise.all([
+              r.json(),
+              rAdj ? rAdj.json().catch(() => null) : Promise.resolve(null),
+            ]);
+
+            if (!j?.success || !Array.isArray(j.data)) {
+              if (attempt === 0) continue;
+              break;
+            }
+
+            const m = new Map<string, number>();
+            j.data.forEach((row: any) => {
+              const key =
+                row?.db_id && String(row.db_id).trim() !== '' && String(row.db_id).trim() !== '0'
+                  ? `db:${String(row.db_id).trim()}`
+                  : `txt:${String(row?.unit || '').trim()}|${String(row?.akun_detail || '').trim()}|${String(row?.kegiatan || '').trim()}|${String(row?.uraian_belanja || '').trim()}`;
+              m.set(key, (m.get(key) || 0) + (Number(row?.anggaran) || 0));
+            });
+            if (sertakanPenyesuaian && jAdj?.success && Array.isArray(jAdj.data)) {
+              jAdj.data.forEach((adj: any) => {
+                if (adj.modul !== 'pengeluaran') return;
+                const val = (adj.jenis_penyesuaian === 'kurang' ? -1 : 1) * Math.abs(Number(adj.nilai_penyesuaian) || 0);
+                const unitStr = String(adj.unit_kerja || 'Direktorat Keuangan').trim();
+                const akunStr = String(adj.nama_akun || 'Penyesuaian Belanja').trim();
+                const kegStr = `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-) KURANG' : '(+) TAMBAH'}]`;
+                const urStr = String(adj.keterangan || adj.uraian || adj.nama_akun || '').trim();
+                const key = `txt:${unitStr}|${akunStr}|${kegStr}|${urStr}`;
+                m.set(key, (m.get(key) || 0) + val);
+              });
+            }
+            paguMaps[v.kode] = m;
+            break;
+          } catch (e) {
+            if (attempt === 0) continue;
+          }
+        }
+      }
+      versionComparison = {
+        versions,
+        paguMaps,
+        baseVersiKode: baseVersiKodeChoice,
+      };
+    }
 
     // Sheet: RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
     buildPengeluaranRawWorksheet(wb, versionComparison);
@@ -5103,16 +5330,16 @@ export default function RkaLaporanPage() {
       }
 
       // Filter grup-grup unit kerja dari groupedByOrg
-      const fakultasGroups = groupedByOrg.filter(g => 
+      const fakultasGroups = groupedByOrg.filter(g =>
         g.groupOrg.toLowerCase() === 'fakultas' || g.groupOrg.toLowerCase() === 'sekolah' || g.groupOrg.toLowerCase().includes('fakultas')
       );
-      const pusdiGroups = groupedByOrg.filter(g => 
+      const pusdiGroups = groupedByOrg.filter(g =>
         g.groupOrg.toLowerCase().includes('pusat studi') || g.groupOrg.toLowerCase().includes('pusdi')
       );
-      const upuGroups = groupedByOrg.filter(g => 
+      const upuGroups = groupedByOrg.filter(g =>
         g.groupOrg.toLowerCase().includes('penunjang') || g.groupOrg.toLowerCase().includes('upu')
       );
-      const kptuGroups = groupedByOrg.filter(g => 
+      const kptuGroups = groupedByOrg.filter(g =>
         g.groupOrg.toLowerCase().includes('kptu') || g.groupOrg.toLowerCase() === 'kptu'
       );
 
@@ -5206,29 +5433,29 @@ export default function RkaLaporanPage() {
       const formatSubtitle = isKptu
         ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT KANTOR PUSAT / KPTU (9 KOLOM) TA ${tahunFilter}`
         : isUpu
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT UNIT PENUNJANG UNIVERSITAS (UPU) (10 KOLOM) TA ${tahunFilter}`
-        : isPusdi
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT PUSAT STUDI / PUSDI (9 KOLOM) TA ${tahunFilter}`
-        : isFakultasAlokasi
-        ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
-        : `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (11 KOLOM) TA ${tahunFilter}`;
+          ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT UNIT PENUNJANG UNIVERSITAS (UPU) (10 KOLOM) TA ${tahunFilter}`
+          : isPusdi
+            ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT PUSAT STUDI / PUSDI (9 KOLOM) TA ${tahunFilter}`
+            : isFakultasAlokasi
+              ? `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (ALOKASI) (11 KOLOM) TA ${tahunFilter}`
+              : `REKAPITULASI USULAN PROPOSAL RKAT - FORMAT FAKULTAS (11 KOLOM) TA ${tahunFilter}`;
 
       // Kolom Word (Kolom Group dihilangkan sesuai permintaan user agar muat rapi 1 halaman lebar)
       const headers = isKptu
         ? [
-            'NO',
-            '0. UNIT KERJA',
-            '1. PAGU',
-            '2. KERJASAMA',
-            '3. JUMLAH (1+2)',
-            '4. PENGELUARAN OPS',
-            '5. INVESTASI (MODAL)',
-            '6. TOTAL PENGELUARAN (4+5)',
-            '7. SURPLUS/(DEFISIT) OPS (3-4)',
-            '8. S/D ANGGARAN (3-6)'
-          ]
+          'NO',
+          '0. UNIT KERJA',
+          '1. PAGU',
+          '2. KERJASAMA',
+          '3. JUMLAH (1+2)',
+          '4. PENGELUARAN OPS',
+          '5. INVESTASI (MODAL)',
+          '6. TOTAL PENGELUARAN (4+5)',
+          '7. SURPLUS/(DEFISIT) OPS (3-4)',
+          '8. S/D ANGGARAN (3-6)'
+        ]
         : isUpu
-        ? [
+          ? [
             'NO',
             '0. UNIT KERJA',
             '1. SUBSIDI',
@@ -5241,48 +5468,48 @@ export default function RkaLaporanPage() {
             '8. SURPLUS/(DEFISIT) OPS (1+2-5)',
             '9. S/D ANGGARAN'
           ]
-        : isPusdi
-        ? [
-            'NO',
-            '0. UNIT KERJA',
-            '1. PENERIMAAN',
-            '2. LUNCURAN',
-            '3. JML PEMBIAYAAN (1+2)',
-            '4. PENGELUARAN OPS',
-            '5. INVESTASI (MODAL)',
-            '6. TOTAL PENGELUARAN (4+5)',
-            '7. SURPLUS/(DEFISIT) OPS (1-4)',
-            '8. S/D ANGGARAN (3-6)'
-          ]
-        : isFakultasAlokasi
-        ? [
-            'NO',
-            '0. UNIT KERJA',
-            '1. PEN. PENDIDIKAN (ALOKASI)',
-            '2. PEN. NON PENDIDIKAN (ALOKASI)',
-            '3. JML PENERIMAAN (1+2)',
-            '4. LUNCURAN',
-            '5. JML PEMBIAYAAN (3+4)',
-            '6. PENGELUARAN OPS',
-            '7. INVESTASI (MODAL)',
-            '8. TOTAL PENGELUARAN (6+7)',
-            '9. SURPLUS/(DEFISIT) OPS (3-6)',
-            '10. S/D ANGGARAN'
-          ]
-        : [
-            'NO',
-            '0. UNIT KERJA',
-            '1. PEN. PENDIDIKAN',
-            '2. PEN. NON PENDIDIKAN',
-            '3. JML PENERIMAAN (1+2)',
-            '4. LUNCURAN',
-            '5. JML PEMBIAYAAN (3+4)',
-            '6. PENGELUARAN OPS',
-            '7. INVESTASI (MODAL)',
-            '8. TOTAL PENGELUARAN (6+7)',
-            '9. SURPLUS/(DEFISIT) OPS (3-6)',
-            '10. S/D ANGGARAN'
-          ];
+          : isPusdi
+            ? [
+              'NO',
+              '0. UNIT KERJA',
+              '1. PENERIMAAN',
+              '2. LUNCURAN',
+              '3. JML PEMBIAYAAN (1+2)',
+              '4. PENGELUARAN OPS',
+              '5. INVESTASI (MODAL)',
+              '6. TOTAL PENGELUARAN (4+5)',
+              '7. SURPLUS/(DEFISIT) OPS (1-4)',
+              '8. S/D ANGGARAN (3-6)'
+            ]
+            : isFakultasAlokasi
+              ? [
+                'NO',
+                '0. UNIT KERJA',
+                '1. PEN. PENDIDIKAN (ALOKASI)',
+                '2. PEN. NON PENDIDIKAN (ALOKASI)',
+                '3. JML PENERIMAAN (1+2)',
+                '4. LUNCURAN',
+                '5. JML PEMBIAYAAN (3+4)',
+                '6. PENGELUARAN OPS',
+                '7. INVESTASI (MODAL)',
+                '8. TOTAL PENGELUARAN (6+7)',
+                '9. SURPLUS/(DEFISIT) OPS (3-6)',
+                '10. S/D ANGGARAN'
+              ]
+              : [
+                'NO',
+                '0. UNIT KERJA',
+                '1. PEN. PENDIDIKAN',
+                '2. PEN. NON PENDIDIKAN',
+                '3. JML PENERIMAAN (1+2)',
+                '4. LUNCURAN',
+                '5. JML PEMBIAYAAN (3+4)',
+                '6. PENGELUARAN OPS',
+                '7. INVESTASI (MODAL)',
+                '8. TOTAL PENGELUARAN (6+7)',
+                '9. SURPLUS/(DEFISIT) OPS (3-6)',
+                '10. S/D ANGGARAN'
+              ];
 
       const numCols = isKptu ? 10 : isUpu ? 11 : isPusdi ? 10 : 12;
 
@@ -5290,10 +5517,10 @@ export default function RkaLaporanPage() {
       const colWidths: number[] = isKptu
         ? [500, 3200, 1300, 1300, 1400, 1400, 1400, 1400, 1700, 1798]
         : isUpu
-        ? [500, 3200, 1150, 1200, 1150, 1400, 1300, 1350, 1350, 1350, 1448]
-        : isPusdi
-        ? [500, 3200, 1300, 1200, 1400, 1400, 1400, 1400, 1750, 1848]
-        : [450, 3050, 1080, 1400, 1080, 1050, 1200, 1200, 1250, 1150, 1250, 1268];
+          ? [500, 3200, 1150, 1200, 1150, 1400, 1300, 1350, 1350, 1350, 1448]
+          : isPusdi
+            ? [500, 3200, 1300, 1200, 1400, 1400, 1400, 1400, 1750, 1848]
+            : [450, 3050, 1080, 1400, 1080, 1050, 1200, 1200, 1250, 1150, 1250, 1268];
 
       // Header Fill Color and Cell Borders (Light Blue #9DC3E6 dengan border hitam solid)
       const headerFill = '9DC3E6';
@@ -5441,8 +5668,8 @@ export default function RkaLaporanPage() {
         headerRowsList = [uHeaderRow1];
       }
 
-      const displayGroups = rekapGroupFilter === 'ALL' 
-        ? groupedByOrg 
+      const displayGroups = rekapGroupFilter === 'ALL'
+        ? groupedByOrg
         : groupedByOrg.filter(g => g.groupOrg.toLowerCase() === rekapGroupFilter.toLowerCase());
 
       const tableRows: DocxTableRow[] = [...headerRowsList];
@@ -5456,19 +5683,19 @@ export default function RkaLaporanPage() {
         group.units.forEach(u => {
           const cellsData = isKptu
             ? [
-                { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
-                { text: u.unit, align: AlignmentType.LEFT, bold: true },
-                { text: formatRp(u.pagu || 0), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.kerjasama || 0), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.jumlahKptu || 0), align: AlignmentType.RIGHT, bold: true },
-                { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
-                { text: `${(u.surplusDefisitOperasionalKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasionalKptu || 0))}`, align: AlignmentType.RIGHT, bold: false },
-                { text: `${(u.surplusDefisitAnggaranKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaranKptu || 0))}`, align: AlignmentType.RIGHT, bold: true }
-              ]
+              { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
+              { text: u.unit, align: AlignmentType.LEFT, bold: true },
+              { text: formatRp(u.pagu || 0), align: AlignmentType.RIGHT, bold: false },
+              { text: formatRp(u.kerjasama || 0), align: AlignmentType.RIGHT, bold: false },
+              { text: formatRp(u.jumlahKptu || 0), align: AlignmentType.RIGHT, bold: true },
+              { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
+              { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
+              { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
+              { text: `${(u.surplusDefisitOperasionalKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasionalKptu || 0))}`, align: AlignmentType.RIGHT, bold: false },
+              { text: `${(u.surplusDefisitAnggaranKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaranKptu || 0))}`, align: AlignmentType.RIGHT, bold: true }
+            ]
             : isUpu
-            ? [
+              ? [
                 { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
                 { text: u.unit, align: AlignmentType.LEFT, bold: true },
                 { text: formatRp(u.subsidi ?? u.pagu ?? 0), align: AlignmentType.RIGHT, bold: false },
@@ -5481,48 +5708,48 @@ export default function RkaLaporanPage() {
                 { text: `${(u.surplusDefisitOperasionalUpu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasionalUpu || 0))}`, align: AlignmentType.RIGHT, bold: false },
                 { text: `${(u.surplusDefisitAnggaranUpu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaranUpu || 0))}`, align: AlignmentType.RIGHT, bold: true }
               ]
-            : isPusdi
-            ? [
-                { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
-                { text: u.unit, align: AlignmentType.LEFT, bold: true },
-                { text: formatRp(u.jumlahPenerimaan), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.sumberPembiayaan), align: AlignmentType.RIGHT, bold: true },
-                { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
-                { text: `${u.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasional))}`, align: AlignmentType.RIGHT, bold: false },
-                { text: `${u.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaran))}`, align: AlignmentType.RIGHT, bold: true }
-              ]
-            : isFakultasAlokasi
-            ? [
-                { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
-                { text: u.unit, align: AlignmentType.LEFT, bold: true },
-                { text: formatRp(u.pendidikanAlokasi), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.nonPendidikanAlokasi), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.jumlahPenerimaanAlokasi), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.sumberPembiayaanAlokasi), align: AlignmentType.RIGHT, bold: true },
-                { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
-                { text: `${(u.surplusDefisitOperasionalAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasionalAlokasi || 0))}`, align: AlignmentType.RIGHT, bold: false },
-                { text: `${(u.surplusDefisitAnggaranAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaranAlokasi || 0))}`, align: AlignmentType.RIGHT, bold: true }
-              ]
-            : [
-                { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
-                { text: u.unit, align: AlignmentType.LEFT, bold: true },
-                { text: formatRp(u.pendidikan), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.nonPendidikan), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.jumlahPenerimaan), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.sumberPembiayaan), align: AlignmentType.RIGHT, bold: true },
-                { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
-                { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
-                { text: `${u.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasional))}`, align: AlignmentType.RIGHT, bold: false },
-                { text: `${u.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaran))}`, align: AlignmentType.RIGHT, bold: true }
-              ];
+              : isPusdi
+                ? [
+                  { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
+                  { text: u.unit, align: AlignmentType.LEFT, bold: true },
+                  { text: formatRp(u.jumlahPenerimaan), align: AlignmentType.RIGHT, bold: false },
+                  { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
+                  { text: formatRp(u.sumberPembiayaan), align: AlignmentType.RIGHT, bold: true },
+                  { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
+                  { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
+                  { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
+                  { text: `${u.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasional))}`, align: AlignmentType.RIGHT, bold: false },
+                  { text: `${u.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaran))}`, align: AlignmentType.RIGHT, bold: true }
+                ]
+                : isFakultasAlokasi
+                  ? [
+                    { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
+                    { text: u.unit, align: AlignmentType.LEFT, bold: true },
+                    { text: formatRp(u.pendidikanAlokasi), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.nonPendidikanAlokasi), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.jumlahPenerimaanAlokasi), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.sumberPembiayaanAlokasi), align: AlignmentType.RIGHT, bold: true },
+                    { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
+                    { text: `${(u.surplusDefisitOperasionalAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasionalAlokasi || 0))}`, align: AlignmentType.RIGHT, bold: false },
+                    { text: `${(u.surplusDefisitAnggaranAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaranAlokasi || 0))}`, align: AlignmentType.RIGHT, bold: true }
+                  ]
+                  : [
+                    { text: String(rowNum++), align: AlignmentType.CENTER, bold: false },
+                    { text: u.unit, align: AlignmentType.LEFT, bold: true },
+                    { text: formatRp(u.pendidikan), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.nonPendidikan), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.jumlahPenerimaan), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.luncuran), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.sumberPembiayaan), align: AlignmentType.RIGHT, bold: true },
+                    { text: formatRp(u.operasional), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.modal), align: AlignmentType.RIGHT, bold: false },
+                    { text: formatRp(u.totalPengeluaran), align: AlignmentType.RIGHT, bold: true },
+                    { text: `${u.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitOperasional))}`, align: AlignmentType.RIGHT, bold: false },
+                    { text: `${u.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(u.surplusDefisitAnggaran))}`, align: AlignmentType.RIGHT, bold: true }
+                  ];
 
           const dRow = new DocxTableRow({
             cantSplit: true,
@@ -5546,17 +5773,17 @@ export default function RkaLaporanPage() {
       // Grand Total row
       const grandTotalCells = isKptu
         ? [
-            formatRp(displayedRekapTotals.pagu || 0),
-            formatRp(displayedRekapTotals.kerjasama || 0),
-            formatRp(displayedRekapTotals.jumlahKptu || 0),
-            formatRp(displayedRekapTotals.operasional),
-            formatRp(displayedRekapTotals.modal),
-            formatRp(displayedRekapTotals.totalPengeluaran),
-            `${(displayedRekapTotals.surplusDefisitOperasionalKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalKptu || 0))}`,
-            `${(displayedRekapTotals.surplusDefisitAnggaranKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranKptu || 0))}`
-          ]
+          formatRp(displayedRekapTotals.pagu || 0),
+          formatRp(displayedRekapTotals.kerjasama || 0),
+          formatRp(displayedRekapTotals.jumlahKptu || 0),
+          formatRp(displayedRekapTotals.operasional),
+          formatRp(displayedRekapTotals.modal),
+          formatRp(displayedRekapTotals.totalPengeluaran),
+          `${(displayedRekapTotals.surplusDefisitOperasionalKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalKptu || 0))}`,
+          `${(displayedRekapTotals.surplusDefisitAnggaranKptu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranKptu || 0))}`
+        ]
         : isUpu
-        ? [
+          ? [
             formatRp(displayedRekapTotals.subsidi || displayedRekapTotals.pagu || 0),
             formatRp(displayedRekapTotals.jumlahPenerimaan),
             formatRp(displayedRekapTotals.luncuran),
@@ -5567,42 +5794,42 @@ export default function RkaLaporanPage() {
             `${(displayedRekapTotals.surplusDefisitOperasionalUpu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalUpu || 0))}`,
             `${(displayedRekapTotals.surplusDefisitAnggaranUpu || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranUpu || 0))}`
           ]
-        : isPusdi
-        ? [
-            formatRp(displayedRekapTotals.jumlahPenerimaan),
-            formatRp(displayedRekapTotals.luncuran),
-            formatRp(displayedRekapTotals.sumberPembiayaan),
-            formatRp(displayedRekapTotals.operasional),
-            formatRp(displayedRekapTotals.modal),
-            formatRp(displayedRekapTotals.totalPengeluaran),
-            `${displayedRekapTotals.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}`,
-            `${displayedRekapTotals.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}`
-          ]
-        : isFakultasAlokasi
-        ? [
-            formatRp(displayedRekapTotals.pendidikanAlokasi),
-            formatRp(displayedRekapTotals.nonPendidikanAlokasi),
-            formatRp(displayedRekapTotals.jumlahPenerimaanAlokasi),
-            formatRp(displayedRekapTotals.luncuran),
-            formatRp(displayedRekapTotals.sumberPembiayaanAlokasi),
-            formatRp(displayedRekapTotals.operasional),
-            formatRp(displayedRekapTotals.modal),
-            formatRp(displayedRekapTotals.totalPengeluaran),
-            `${(displayedRekapTotals.surplusDefisitOperasionalAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalAlokasi || 0))}`,
-            `${(displayedRekapTotals.surplusDefisitAnggaranAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranAlokasi || 0))}`
-          ]
-        : [
-            formatRp(displayedRekapTotals.pendidikan),
-            formatRp(displayedRekapTotals.nonPendidikan),
-            formatRp(displayedRekapTotals.jumlahPenerimaan),
-            formatRp(displayedRekapTotals.luncuran),
-            formatRp(displayedRekapTotals.sumberPembiayaan),
-            formatRp(displayedRekapTotals.operasional),
-            formatRp(displayedRekapTotals.modal),
-            formatRp(displayedRekapTotals.totalPengeluaran),
-            `${displayedRekapTotals.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}`,
-            `${displayedRekapTotals.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}`
-          ];
+          : isPusdi
+            ? [
+              formatRp(displayedRekapTotals.jumlahPenerimaan),
+              formatRp(displayedRekapTotals.luncuran),
+              formatRp(displayedRekapTotals.sumberPembiayaan),
+              formatRp(displayedRekapTotals.operasional),
+              formatRp(displayedRekapTotals.modal),
+              formatRp(displayedRekapTotals.totalPengeluaran),
+              `${displayedRekapTotals.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}`,
+              `${displayedRekapTotals.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}`
+            ]
+            : isFakultasAlokasi
+              ? [
+                formatRp(displayedRekapTotals.pendidikanAlokasi),
+                formatRp(displayedRekapTotals.nonPendidikanAlokasi),
+                formatRp(displayedRekapTotals.jumlahPenerimaanAlokasi),
+                formatRp(displayedRekapTotals.luncuran),
+                formatRp(displayedRekapTotals.sumberPembiayaanAlokasi),
+                formatRp(displayedRekapTotals.operasional),
+                formatRp(displayedRekapTotals.modal),
+                formatRp(displayedRekapTotals.totalPengeluaran),
+                `${(displayedRekapTotals.surplusDefisitOperasionalAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalAlokasi || 0))}`,
+                `${(displayedRekapTotals.surplusDefisitAnggaranAlokasi || 0) < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranAlokasi || 0))}`
+              ]
+              : [
+                formatRp(displayedRekapTotals.pendidikan),
+                formatRp(displayedRekapTotals.nonPendidikan),
+                formatRp(displayedRekapTotals.jumlahPenerimaan),
+                formatRp(displayedRekapTotals.luncuran),
+                formatRp(displayedRekapTotals.sumberPembiayaan),
+                formatRp(displayedRekapTotals.operasional),
+                formatRp(displayedRekapTotals.modal),
+                formatRp(displayedRekapTotals.totalPengeluaran),
+                `${displayedRekapTotals.surplusDefisitOperasional < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}`,
+                `${displayedRekapTotals.surplusDefisitAnggaran < 0 ? '- ' : ''}${formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}`
+              ];
 
       const grandRow = new DocxTableRow({
         cantSplit: true,
@@ -5688,10 +5915,10 @@ export default function RkaLaporanPage() {
             }),
             new Paragraph({
               children: [
-                new TextRun({ 
-                  text: `Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}  |  Filter: ${rekapGroupFilter === 'ALL' ? 'Semua Group Unit Kerja' : rekapGroupFilter}`, 
-                  italics: true, 
-                  size: 16, 
+                new TextRun({
+                  text: `Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}  |  Filter: ${rekapGroupFilter === 'ALL' ? 'Semua Group Unit Kerja' : rekapGroupFilter}`,
+                  italics: true,
+                  size: 16,
                   color: '64748B',
                   font: 'Times New Roman'
                 })
@@ -5732,11 +5959,11 @@ export default function RkaLaporanPage() {
     // 1. Bagian Penerimaan
     aoa.push([pptProposalData.penerimaan.title, '', '', '']);
     (pptProposalData.penerimaan.sections || []).forEach(sec => {
-      const secPct = pptProposalData.penerimaan.totalPenerimaan > 0 
-        ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%' 
+      const secPct = pptProposalData.penerimaan.totalPenerimaan > 0
+        ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
         : '0%';
       aoa.push([sec.title + ' (Sub Total)', sec.count > 0 ? `${sec.count} Akun` : '', sec.subtotal, secPct]);
-      
+
       sec.items.forEach(item => {
         const itemPct = pptProposalData.penerimaan.totalPenerimaan > 0
           ? ((item.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
@@ -6238,10 +6465,10 @@ export default function RkaLaporanPage() {
     if (!isKemen) return null;
     const penyesuaianBelanja = (sertakanPenyesuaian && penyesuaianData.list)
       ? penyesuaianData.list.filter(p => {
-          if (p.modul !== 'pengeluaran') return false;
-          const tgt = (p.target_laporan || 'semua').toLowerCase();
-          return tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kement');
-        })
+        if (p.modul !== 'pengeluaran') return false;
+        const tgt = (p.target_laporan || 'semua').toLowerCase();
+        return tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kement');
+      })
       : [];
     return computeLampiranRka(dataList, getRowClassification, penyesuaianBelanja);
   }, [isKemen, dataList, sertakanPenyesuaian, penyesuaianData]);
@@ -6273,6 +6500,7 @@ export default function RkaLaporanPage() {
     '6. Rincian Sumber Pembiayaan',
     '7. Sarpras',
     '8. Kajian Risiko',
+    '9. RKT',
     '10. Lampiran RKA',
     'RKAT Penerimaan',
     'RKAT Pengeluaran',
@@ -6310,7 +6538,7 @@ export default function RkaLaporanPage() {
           activeIdx > 0 ? allCodes[activeIdx - 1] : (allCodes.find((c: string) => c.toLowerCase() !== versiFilter.toLowerCase()) || allCodes[0] || 'v1');
         setExcelDiffBaseVersi(defaultBase);
       }
-    } catch {}
+    } catch { }
   };
 
   const handleConfirmExcelExport = async () => {
@@ -6358,7 +6586,7 @@ export default function RkaLaporanPage() {
       if (json.success && Array.isArray(json.data)) {
         setKemenVersions(json.data);
       }
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const ensureTemplate2Tab = () => {
@@ -6413,7 +6641,7 @@ export default function RkaLaporanPage() {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-300">
-      
+
       {/* HEADER UTAMA (SERAGAM DENGAN RKA PENGELUARAN & RULES) */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200/80 pb-4">
         <div className="flex items-center gap-3">
@@ -6470,11 +6698,10 @@ export default function RkaLaporanPage() {
               setSertakanPenyesuaian(!sertakanPenyesuaian);
               toast.success(!sertakanPenyesuaian ? 'Penyesuaian anggaran disertakan' : 'Penyesuaian anggaran dinonaktifkan');
             }}
-            className={`h-9 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
-              sertakanPenyesuaian 
-                ? 'bg-blue-50 border-blue-300 text-blue-800 shadow-2xs' 
-                : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-            }`}
+            className={`h-9 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${sertakanPenyesuaian
+              ? 'bg-blue-50 border-blue-300 text-blue-800 shadow-2xs'
+              : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
+              }`}
             title="Sertakan mutasi penyesuaian anggaran di laporan"
           >
             <Edit3 size={13} className={sertakanPenyesuaian ? 'text-blue-600' : 'text-gray-400'} />
@@ -6525,7 +6752,7 @@ export default function RkaLaporanPage() {
 
       {/* KPI METRIC CARDS (FOKUS TOTAL PENERIMAAN, PENGELUARAN & SURPLUS/DEFISIT) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
+
         {/* Card 1: Total Usulan Penerimaan */}
         <Card className="rounded-2xl shadow-xs border-emerald-200 bg-gradient-to-b from-white to-emerald-50/40">
           <CardContent className="p-5 space-y-2">
@@ -6587,38 +6814,33 @@ export default function RkaLaporanPage() {
         </Card>
 
         {/* Card 3: Posisi Surplus / Defisit Anggaran Riil */}
-        <Card className={`rounded-2xl shadow-xs border ${
-          unitRekapTotals.grandTotalSurplusDefisit >= 0 
-            ? 'border-teal-200 bg-gradient-to-b from-white to-teal-50/40' 
-            : 'border-rose-200 bg-gradient-to-b from-white to-rose-50/40'
-        }`}>
+        <Card className={`rounded-2xl shadow-xs border ${unitRekapTotals.grandTotalSurplusDefisit >= 0
+          ? 'border-teal-200 bg-gradient-to-b from-white to-teal-50/40'
+          : 'border-rose-200 bg-gradient-to-b from-white to-rose-50/40'
+          }`}>
           <CardContent className="p-5 space-y-2">
             <span className="text-[10px] font-bold uppercase tracking-wider block flex items-center justify-between">
-              <span className={`flex items-center gap-1 ${
-                unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'text-teal-700' : 'text-rose-700'
-              }`}>
+              <span className={`flex items-center gap-1 ${unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'text-teal-700' : 'text-rose-700'
+                }`}>
                 {unitRekapTotals.grandTotalSurplusDefisit >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 <span>Surplus / (Defisit)</span>
               </span>
-              <Badge 
-                variant="outline" 
-                className={`text-[9px] font-mono font-bold ${
-                  unitRekapTotals.grandTotalSurplusDefisit >= 0 
-                    ? 'bg-teal-100 text-teal-800 border-teal-300' 
-                    : 'bg-rose-100 text-rose-800 border-rose-300'
-                }`}
+              <Badge
+                variant="outline"
+                className={`text-[9px] font-mono font-bold ${unitRekapTotals.grandTotalSurplusDefisit >= 0
+                  ? 'bg-teal-100 text-teal-800 border-teal-300'
+                  : 'bg-rose-100 text-rose-800 border-rose-300'
+                  }`}
               >
                 {unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'SURPLUS' : 'DEFISIT'}
               </Badge>
             </span>
-            <div className={`text-xl sm:text-2xl font-black font-mono ${
-              unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'text-teal-950' : 'text-rose-950'
-            }`}>
+            <div className={`text-xl sm:text-2xl font-black font-mono ${unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'text-teal-950' : 'text-rose-950'
+              }`}>
               {unitRekapTotals.grandTotalSurplusDefisit < 0 && '- '}Rp {formatRp(Math.abs(unitRekapTotals.grandTotalSurplusDefisit))}
             </div>
-            <div className={`text-xs font-semibold flex items-center justify-between pt-1 border-t ${
-              unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'border-teal-200/60 text-teal-800' : 'border-rose-200/60 text-rose-800'
-            }`}>
+            <div className={`text-xs font-semibold flex items-center justify-between pt-1 border-t ${unitRekapTotals.grandTotalSurplusDefisit >= 0 ? 'border-teal-200/60 text-teal-800' : 'border-rose-200/60 text-rose-800'
+              }`}>
               <span>Penerimaan vs Pengeluaran</span>
               <span className="text-[10px] font-mono font-bold">Posisi Kas</span>
             </div>
@@ -6650,7 +6872,7 @@ export default function RkaLaporanPage() {
       {/* FILTER CONTROL SECTION (SERAGAM DENGAN MODUL LAIN) */}
       <Card className="rounded-2xl border-gray-200/80 shadow-xs">
         <CardContent className="p-4 sm:p-5 space-y-4">
-          
+
           {/* Baris 1: Mode Switcher Tab Laporan Dinamis */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div className="flex items-center gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 overflow-x-auto max-w-full">
@@ -6660,17 +6882,15 @@ export default function RkaLaporanPage() {
                   <button
                     key={tab.id}
                     onClick={() => setModeLaporan(tab.id)}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-indigo-600 text-white shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${isActive
+                      ? 'bg-indigo-600 text-white shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <span>{tab.icon}</span>
                     <span>{tab.label}</span>
-                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-                      isActive ? 'bg-white/20 text-white font-black' : 'bg-gray-200 text-gray-700 font-bold'
-                    }`}>
+                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono ${isActive ? 'bg-white/20 text-white font-black' : 'bg-gray-200 text-gray-700 font-bold'
+                      }`}>
                       {tab.count}
                     </span>
                   </button>
@@ -6687,11 +6907,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_pengesahan')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_pengesahan' || activeViewTab === 'template2'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_pengesahan' || activeViewTab === 'template2'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <FileText size={14} className="text-indigo-600" />
                     <span>1. Pengesahan</span>
@@ -6700,11 +6919,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_kinerja')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_kinerja'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_kinerja'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Target size={14} className="text-indigo-600" />
                     <span>2. Kinerja</span>
@@ -6713,11 +6931,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_ringkasan_biaya')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_ringkasan_biaya'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_ringkasan_biaya'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Layers size={14} className="text-indigo-600" />
                     <span>3. Ringkasan Biaya</span>
@@ -6726,11 +6943,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_ringkasan_sumber')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_ringkasan_sumber'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_ringkasan_sumber'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Wallet size={14} className="text-indigo-600" />
                     <span>4. Ringkasan Sumber Pembiayaan</span>
@@ -6739,11 +6955,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_rincian_biaya')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_rincian_biaya'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_rincian_biaya'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <DollarSign size={14} className="text-indigo-600" />
                     <span>5. Rincian Biaya</span>
@@ -6752,11 +6967,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_rincian_sumber')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_rincian_sumber'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_rincian_sumber'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Landmark size={14} className="text-indigo-600" />
                     <span>6. Rincian Sumber Pembiayaan</span>
@@ -6765,11 +6979,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('sarpras')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'sarpras' || activeViewTab === 'rekap_unit'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'sarpras' || activeViewTab === 'rekap_unit'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Building2 size={14} className="text-indigo-600" />
                     <span>7. Sarpras</span>
@@ -6778,11 +6991,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('t2_kajian_risiko')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 't2_kajian_risiko'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_kajian_risiko'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <ShieldAlert size={14} className="text-indigo-600" />
                     <span>8. Kajian Risiko</span>
@@ -6790,12 +7002,23 @@ export default function RkaLaporanPage() {
 
                   <button
                     type="button"
+                    onClick={() => setActiveViewTab('t2_rkt')}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 't2_rkt'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
+                  >
+                    <FileSpreadsheet size={14} className="text-indigo-600" />
+                    <span>9. RKT</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setActiveViewTab('summary')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'summary'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'summary'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <FileSpreadsheet size={14} className="text-indigo-600" />
                     <span>10. Lampiran RKA</span>
@@ -6804,11 +7027,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('detail')}
-                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'detail'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'detail'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <BookOpen size={14} className="text-indigo-600" />
                     <span>Tabel Rincian Data ({allDetailRows.length.toLocaleString('id-ID')})</span>
@@ -6819,10 +7041,10 @@ export default function RkaLaporanPage() {
                       type="button"
                       onClick={handleTriggerTemplate2Export}
                       className="px-3 py-2 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                      title="Export Excel 11 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 10. Lampiran RKA, RKAT Penerimaan, RKAT Pengeluaran)"
+                      title="Export Excel 12 Sheet RKA Kementerian (1, 2. Kinerja, 3, 4, 5, 6, 7. Sarpras, 8. Kajian Risiko, 9. RKT, 10. Lampiran RKA, RKAT Penerimaan, RKAT Pengeluaran)"
                     >
                       <Download size={14} />
-                      <span>Export Excel 11 Sheet</span>
+                      <span>Export Excel 12 Sheet</span>
                     </button>
                     <button
                       type="button"
@@ -6840,11 +7062,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('summary')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'summary'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'summary'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <FileSpreadsheet size={14} className="text-indigo-600" />
                     <span>Ringkasan Usulan</span>
@@ -6852,11 +7073,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('rekap_unit')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'rekap_unit' || activeViewTab === 'sarpras'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'rekap_unit' || activeViewTab === 'sarpras'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <Building2 size={14} className="text-indigo-600" />
                     <span>Rekap Group Unit Kerja</span>
@@ -6864,11 +7084,10 @@ export default function RkaLaporanPage() {
                   <button
                     type="button"
                     onClick={() => setActiveViewTab('detail')}
-                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                      activeViewTab === 'detail'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
-                    }`}
+                    className={`px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${activeViewTab === 'detail'
+                      ? 'bg-white text-gray-900 shadow-xs font-black'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-200/60'
+                      }`}
                   >
                     <BookOpen size={14} className="text-indigo-600" />
                     <span>Tabel Rincian Data ({allDetailRows.length.toLocaleString('id-ID')})</span>
@@ -6924,7 +7143,7 @@ export default function RkaLaporanPage() {
 
           {/* Baris 3: Filter Tahun, Fakultas Autocomplete, dan Search Bar (Versi Anggaran terpusat di Top Bar) */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            
+
             {/* Filter Tahun */}
             <div className="sm:col-span-2">
               <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
@@ -7031,335 +7250,401 @@ export default function RkaLaporanPage() {
                 formatRp={formatRp}
                 onExportExcel={handleExportLampiranRka}
                 totalDataCount={dataList.length}
+                rules={rulesList}
               />
             ) : (
               <>
                 {/* SWITCHER TAMPILAN KHUSUS PROPOSAL RKAT */}
                 {modeLaporan === 'proposal rkat' && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-blue-200 shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200 text-xs font-bold font-mono">
-                    PROPOSAL RKAT
-                  </Badge>
-                  <span className="text-xs font-bold text-gray-800">
-                    Pilihan Gaya Tampilan Proposal:
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
-                  <button
-                    type="button"
-                    onClick={() => setSummaryStyle('ppt')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      summaryStyle === 'ppt'
-                        ? 'bg-blue-600 text-white shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <span>🖥️</span>
-                    <span>Format Proposal</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSummaryStyle('standard')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                      summaryStyle === 'standard'
-                        ? 'bg-white text-gray-900 shadow-xs font-black'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <span>📊</span>
-                    <span>Format Standar</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {modeLaporan === 'proposal rkat' && summaryStyle === 'ppt' ? (
-              /* ========================================================================= */
-              /* TAMPILAN KHUSUS: FORMAT PRESENTASI SLIDE / PPT PROPOSAL RKAT (SESUAI GAMBAR) */
-              /* ========================================================================= */
-              <Card className="rounded-2xl border-slate-300 shadow-xs overflow-hidden">
-                <CardHeader className="bg-slate-50 p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
-                      <span>🏛️</span>
-                      <span>Format Usulan Proposal RKAT (Standar Slide Presentasi / PPT)</span>
-                    </CardTitle>
-                    <CardDescription className="text-xs text-slate-600 font-medium mt-0.5">
-                      Struktur hierarkis Penerimaan Dana Masyarakat &amp; Pengeluaran Belanja Usulan RKAT Universitas
-                    </CardDescription>
-                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-blue-200 shadow-2xs">
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-blue-700 border-blue-300">
-                        TA {tahunFilter}
+                      <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200 text-xs font-bold font-mono">
+                        PROPOSAL RKAT
                       </Badge>
+                      <span className="text-xs font-bold text-gray-800">
+                        Pilihan Gaya Tampilan Proposal:
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+                      <button
+                        type="button"
+                        onClick={() => setSummaryStyle('ppt')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${summaryStyle === 'ppt'
+                          ? 'bg-blue-600 text-white shadow-xs font-black'
+                          : 'text-gray-600 hover:text-gray-900'
+                          }`}
+                      >
+                        <span>🖥️</span>
+                        <span>Format Proposal</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSummaryStyle('standard')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${summaryStyle === 'standard'
+                          ? 'bg-white text-gray-900 shadow-xs font-black'
+                          : 'text-gray-600 hover:text-gray-900'
+                          }`}
+                      >
+                        <span>📊</span>
+                        <span>Format Standar</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-                      {/* Status Snapshot & Tombol Bekukan Laporan */}
-                      {snapshotInfo.hasSnapshot ? (
-                        <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 px-2.5 py-1 rounded-xl text-xs font-bold shadow-2xs">
-                          <Lock size={12} className="text-emerald-600 shrink-0" />
-                          <span>Snapshot {versiFilter} Aktif ({snapshotInfo.count} pos)</span>
-                          <button
-                            type="button"
-                            onClick={handleBukaSnapshot}
-                            className="ml-1 text-[10px] text-red-600 hover:text-red-800 underline font-semibold cursor-pointer"
-                            title="Buka kembali kunci snapshot"
+                {modeLaporan === 'proposal rkat' && summaryStyle === 'ppt' ? (
+                  /* ========================================================================= */
+                  /* TAMPILAN KHUSUS: FORMAT PRESENTASI SLIDE / PPT PROPOSAL RKAT (SESUAI GAMBAR) */
+                  /* ========================================================================= */
+                  <Card className="rounded-2xl border-slate-300 shadow-xs overflow-hidden">
+                    <CardHeader className="bg-slate-50 p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
+                          <span>🏛️</span>
+                          <span>Format Usulan Proposal RKAT (Standar Slide Presentasi / PPT)</span>
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-600 font-medium mt-0.5">
+                          Struktur hierarkis Penerimaan Dana Masyarakat &amp; Pengeluaran Belanja Usulan RKAT Universitas
+                        </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-blue-700 border-blue-300">
+                          TA {tahunFilter}
+                        </Badge>
+
+                        {/* Status Snapshot & Tombol Bekukan Laporan */}
+                        {snapshotInfo.hasSnapshot ? (
+                          <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-300 text-emerald-800 px-2.5 py-1 rounded-xl text-xs font-bold shadow-2xs">
+                            <Lock size={12} className="text-emerald-600 shrink-0" />
+                            <span>Snapshot {versiFilter} Aktif ({snapshotInfo.count} pos)</span>
+                            <button
+                              type="button"
+                              onClick={handleBukaSnapshot}
+                              className="ml-1 text-[10px] text-red-600 hover:text-red-800 underline font-semibold cursor-pointer"
+                              title="Buka kembali kunci snapshot"
+                            >
+                              Buka
+                            </button>
+                          </div>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isFreezing}
+                            onClick={handleBekukanLaporan}
+                            className="h-8 rounded-xl border-amber-300 bg-amber-50/80 text-amber-900 hover:bg-amber-100 text-xs font-bold gap-1.5 shadow-2xs cursor-pointer"
+                            title="Bekukan laporan versi ini ke rkat_laporan_snapshot agar angka fix permanen"
                           >
-                            Buka
-                          </button>
-                        </div>
-                      ) : (
+                            <Lock size={12} className="text-amber-700" />
+                            <span>{isFreezing ? 'Membekukan...' : `Bekukan Laporan (${versiFilter})`}</span>
+                          </Button>
+                        )}
+
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={isFreezing}
-                          onClick={handleBekukanLaporan}
-                          className="h-8 rounded-xl border-amber-300 bg-amber-50/80 text-amber-900 hover:bg-amber-100 text-xs font-bold gap-1.5 shadow-2xs cursor-pointer"
-                          title="Bekukan laporan versi ini ke rkat_laporan_snapshot agar angka fix permanen"
+                          onClick={() => {
+                            setTempTemplate(JSON.parse(JSON.stringify(pptTemplate)));
+                            setIsTemplateModalOpen(true);
+                          }}
+                          className="h-8 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-xs font-bold gap-1.5 shadow-2xs cursor-pointer"
                         >
-                          <Lock size={12} className="text-amber-700" />
-                          <span>{isFreezing ? 'Membekukan...' : `Bekukan Laporan (${versiFilter})`}</span>
+                          <Settings2 size={13} className="text-indigo-600" />
+                          <span>Atur Susunan Slide</span>
                         </Button>
-                      )}
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setTempTemplate(JSON.parse(JSON.stringify(pptTemplate)));
-                          setIsTemplateModalOpen(true);
-                        }}
-                        className="h-8 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-xs font-bold gap-1.5 shadow-2xs cursor-pointer"
-                      >
-                        <Settings2 size={13} className="text-indigo-600" />
-                        <span>Atur Susunan Slide</span>
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader className="bg-slate-100 border-b-2 border-slate-300 text-slate-800 font-black uppercase text-[10px] tracking-wider">
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead className="text-slate-900 text-xs uppercase font-black min-w-[340px] pl-4">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={isAllSummaryExpanded ? collapseAllSummary : expandAllSummary}
-                                className={`px-1.5 py-1 rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                                  isAllSummaryExpanded
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                      <Table>
+                        <TableHeader className="bg-slate-100 border-b-2 border-slate-300 text-slate-800 font-black uppercase text-[10px] tracking-wider">
+                          <TableRow className="hover:bg-transparent">
+                            <TableHead className="text-slate-900 text-xs uppercase font-black min-w-[340px] pl-4">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={isAllSummaryExpanded ? collapseAllSummary : expandAllSummary}
+                                  className={`px-1.5 py-1 rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllSummaryExpanded
                                     ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
                                     : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                                }`}
-                                title={isAllSummaryExpanded ? "Tutup Semua Rincian Pos RKAT" : "Buka Semua Rincian Pos RKAT"}
-                              >
-                                {isAllSummaryExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                                <span>#</span>
-                              </button>
-                              <span>Uraian / Format Proposal RKAT</span>
-                            </div>
-                          </TableHead>
-                        <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-32">
-                          Jumlah Data
-                        </TableHead>
-                        <TableHead className="text-right text-slate-900 text-xs uppercase font-black min-w-[190px] pr-4">
-                          Pagu Usulan (Rp)
-                        </TableHead>
-                        <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-28">
-                          % Proporsi
-                        </TableHead>
-                        <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-20">
-                          Aksi
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {/* 1. SECTION PENERIMAAN */}
-                      {/* Header Utama: Judul Penerimaan */}
-                      <TableRow className="bg-slate-100/90 font-black border-b border-slate-200">
-                        <TableCell colSpan={5} className="py-2.5 px-4 text-xs font-black text-slate-950 uppercase tracking-wide">
-                          {pptProposalData.penerimaan.title}
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Kelompok-Kelompok Penerimaan Dinamis (Jenjang 1) */}
-                      {pptProposalData.penerimaan.sections.map((sec) => (
-                        <React.Fragment key={sec.id}>
-                          {/* Jenjang 1: Sub-Header Kelompok (Sub Total) */}
-                          <TableRow className="bg-slate-100/90 font-black border-y border-slate-200">
-                            <TableCell className="py-2.5 pl-8 font-black text-xs text-slate-900 flex items-center gap-2">
-                              <span>{sec.title}</span>
-                              <Badge variant="outline" className="text-[9px] bg-slate-50 text-slate-600 border-slate-300 font-bold px-1.5 py-0">
-                                Sub Total
-                              </Badge>
+                                    }`}
+                                  title={isAllSummaryExpanded ? "Tutup Semua Rincian Pos RKAT" : "Buka Semua Rincian Pos RKAT"}
+                                >
+                                  {isAllSummaryExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                                  <span>#</span>
+                                </button>
+                                <span>Uraian / Format Proposal RKAT</span>
+                              </div>
+                            </TableHead>
+                            <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-32">
+                              Jumlah Data
+                            </TableHead>
+                            <TableHead className="text-right text-slate-900 text-xs uppercase font-black min-w-[190px] pr-4">
+                              Pagu Usulan (Rp)
+                            </TableHead>
+                            <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-28">
+                              % Proporsi
+                            </TableHead>
+                            <TableHead className="text-center text-slate-900 text-xs uppercase font-black w-20">
+                              Aksi
+                            </TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {/* 1. SECTION PENERIMAAN */}
+                          {/* Header Utama: Judul Penerimaan */}
+                          <TableRow className="bg-slate-100/90 font-black border-b border-slate-200">
+                            <TableCell colSpan={5} className="py-2.5 px-4 text-xs font-black text-slate-950 uppercase tracking-wide">
+                              {pptProposalData.penerimaan.title}
                             </TableCell>
-                            <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
-                              {sec.count.toLocaleString('id-ID')} Akun
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right font-black font-mono text-xs text-slate-950 pr-4">
-                              Rp {formatRp(sec.subtotal)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
-                              {pptProposalData.penerimaan.totalPenerimaan > 0 
-                                ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%' 
-                                : '0%'}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-center text-gray-400">-</TableCell>
                           </TableRow>
 
-                          {/* Jenjang 2: Pos-Pos dalam Kelompok */}
-                          {sec.items.map((item, idx) => {
-                            const itemKey = item.id || item.label || `sec_item_${idx}`;
-                            const isExpanded = expandedPptPenerimaanSet.has(itemKey);
-                            const pct = pptProposalData.penerimaan.totalPenerimaan > 0
-                              ? ((item.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1)
-                              : '0';
+                          {/* Kelompok-Kelompok Penerimaan Dinamis (Jenjang 1) */}
+                          {pptProposalData.penerimaan.sections.map((sec) => (
+                            <React.Fragment key={sec.id}>
+                              {/* Jenjang 1: Sub-Header Kelompok (Sub Total) */}
+                              <TableRow className="bg-slate-100/90 font-black border-y border-slate-200">
+                                <TableCell className="py-2.5 pl-8 font-black text-xs text-slate-900 flex items-center gap-2">
+                                  <span>{sec.title}</span>
+                                  <Badge variant="outline" className="text-[9px] bg-slate-50 text-slate-600 border-slate-300 font-bold px-1.5 py-0">
+                                    Sub Total
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
+                                  {sec.count.toLocaleString('id-ID')} Akun
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right font-black font-mono text-xs text-slate-950 pr-4">
+                                  Rp {formatRp(sec.subtotal)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
+                                  {pptProposalData.penerimaan.totalPenerimaan > 0
+                                    ? ((sec.subtotal / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
+                                    : '0%'}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-gray-400">-</TableCell>
+                              </TableRow>
 
-                            // Kasus 2A: Pos adalah Sub Total dari Anaknya (is_sum true dengan subItems)
-                            if (item.is_sum && item.subItems && item.subItems.length > 0) {
-                              return (
-                                <React.Fragment key={itemKey}>
-                                  {/* Baris Jenjang 2: Sub Total Pos Induk */}
-                                  <TableRow className="border-b border-slate-200 bg-slate-50/60 font-bold">
-                                    <TableCell className="py-2 pl-12 text-xs font-bold text-slate-900 flex items-center gap-2">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-                                      <span>{item.label}</span>
-                                      <Badge variant="outline" className="text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200 font-bold px-1.5 py-0">
-                                        Sub Total Pos ({item.subItems.length} Sub)
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-xs font-mono text-slate-600 font-semibold">
-                                      {item.count.toLocaleString('id-ID')} Akun
-                                    </TableCell>
-                                    <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-900 pr-4">
-                                      Rp {formatRp(item.totalPagu)}
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-xs font-mono font-semibold text-slate-600">
-                                      {pct}%
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-gray-300">-</TableCell>
-                                  </TableRow>
+                              {/* Jenjang 2: Pos-Pos dalam Kelompok */}
+                              {sec.items.map((item, idx) => {
+                                const itemKey = item.id || item.label || `sec_item_${idx}`;
+                                const isExpanded = expandedPptPenerimaanSet.has(itemKey);
+                                const pct = pptProposalData.penerimaan.totalPenerimaan > 0
+                                  ? ((item.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1)
+                                  : '0';
 
-                                  {/* Baris-baris Anak dari Jenjang 2 -> Membuka Jenjang 3 (Data) */}
-                                  {item.subItems.map((sub: any, sIdx: number) => {
-                                    const subKey = sub.id || `${itemKey}_sub_${sIdx}`;
-                                    const isSubExpanded = expandedPptPenerimaanSet.has(subKey);
-                                    const subPct = pptProposalData.penerimaan.totalPenerimaan > 0
-                                      ? ((sub.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1)
-                                      : '0';
-                                    return (
-                                      <React.Fragment key={subKey}>
-                                        <TableRow
-                                          onClick={() => togglePptPenerimaan(subKey)}
-                                          className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isSubExpanded ? 'bg-blue-50/50' : ''}`}
-                                        >
-                                          <TableCell className="py-2 pl-18 text-xs font-medium text-slate-700 flex items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={(e) => { e.stopPropagation(); togglePptPenerimaan(subKey); }}
-                                              className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
-                                            >
-                                              {isSubExpanded ? <Minus size={10} /> : <Plus size={10} />}
-                                            </button>
-                                            <span className="text-slate-800 font-medium">{sub.label}</span>
-                                            <AkunPembentukTooltip label={sub.label} rows={sub.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                            {sub.count.toLocaleString('id-ID')} Akun
-                                          </TableCell>
-                                          <TableCell className="py-2 text-right font-mono font-semibold text-xs text-slate-800 pr-4">
-                                            Rp {formatRp(sub.totalPagu)}
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                            {subPct}%
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                                            <Button
-                                              variant="outline"
-                                              size="sm"
+                                // Kasus 2A: Pos adalah Sub Total dari Anaknya (is_sum true dengan subItems)
+                                if (item.is_sum && item.subItems && item.subItems.length > 0) {
+                                  return (
+                                    <React.Fragment key={itemKey}>
+                                      {/* Baris Jenjang 2: Sub Total Pos Induk */}
+                                      <TableRow className="border-b border-slate-200 bg-slate-50/60 font-bold">
+                                        <TableCell className="py-2 pl-12 text-xs font-bold text-slate-900 flex items-center gap-2">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                                          <span>{item.label}</span>
+                                          <Badge variant="outline" className="text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200 font-bold px-1.5 py-0">
+                                            Sub Total Pos ({item.subItems.length} Sub)
+                                          </Badge>
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-xs font-mono text-slate-600 font-semibold">
+                                          {item.count.toLocaleString('id-ID')} Akun
+                                        </TableCell>
+                                        <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-900 pr-4">
+                                          Rp {formatRp(item.totalPagu)}
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-xs font-mono font-semibold text-slate-600">
+                                          {pct}%
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-gray-300">-</TableCell>
+                                      </TableRow>
+
+                                      {/* Baris-baris Anak dari Jenjang 2 -> Membuka Jenjang 3 (Data) */}
+                                      {item.subItems.map((sub: any, sIdx: number) => {
+                                        const subKey = sub.id || `${itemKey}_sub_${sIdx}`;
+                                        const isSubExpanded = expandedPptPenerimaanSet.has(subKey);
+                                        const subPct = pptProposalData.penerimaan.totalPenerimaan > 0
+                                          ? ((sub.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1)
+                                          : '0';
+                                        return (
+                                          <React.Fragment key={subKey}>
+                                            <TableRow
                                               onClick={() => togglePptPenerimaan(subKey)}
-                                              className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${
-                                                isSubExpanded 
-                                                  ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' 
-                                                  : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
-                                              }`}
-                                              title={isSubExpanded ? `Tutup rincian ${sub.label}` : `Buka rincian ${sub.label}`}
+                                              className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isSubExpanded ? 'bg-blue-50/50' : ''}`}
                                             >
-                                              {isSubExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                              <span className="text-[10px] hidden sm:inline">{isSubExpanded ? 'Tutup' : 'Rincian'}</span>
-                                            </Button>
-                                          </TableCell>
-                                        </TableRow>
+                                              <TableCell className="py-2 pl-18 text-xs font-medium text-slate-700 flex items-center gap-2">
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => { e.stopPropagation(); togglePptPenerimaan(subKey); }}
+                                                  className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                                                >
+                                                  {isSubExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                                </button>
+                                                <span className="text-slate-800 font-medium">{sub.label}</span>
+                                                <AkunPembentukTooltip label={sub.label} rows={sub.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                                {sub.count.toLocaleString('id-ID')} Akun
+                                              </TableCell>
+                                              <TableCell className="py-2 text-right font-mono font-semibold text-xs text-slate-800 pr-4">
+                                                Rp {formatRp(sub.totalPagu)}
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                                {subPct}%
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                                                <Button
+                                                  variant="outline"
+                                                  size="sm"
+                                                  onClick={() => togglePptPenerimaan(subKey)}
+                                                  className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${isSubExpanded
+                                                    ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                                                    : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
+                                                    }`}
+                                                  title={isSubExpanded ? `Tutup rincian ${sub.label}` : `Buka rincian ${sub.label}`}
+                                                >
+                                                  {isSubExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                                  <span className="text-[10px] hidden sm:inline">{isSubExpanded ? 'Tutup' : 'Rincian'}</span>
+                                                </Button>
+                                              </TableCell>
+                                            </TableRow>
 
-                                        {/* Jenjang 3: Inline Hierarchical Table Rincian Data Penerimaan */}
-                                        {isSubExpanded && (
-                                          <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
-                                            <TableCell colSpan={5} className="p-2 sm:p-4">
-                                              <HierarchicalInlineTable
-                                                rows={sub.rows}
-                                                type="penerimaan"
-                                                formatRp={formatRp}
-                                              />
-                                            </TableCell>
-                                          </TableRow>
-                                        )}
-                                      </React.Fragment>
-                                    );
-                                  })}
-                                </React.Fragment>
-                              );
-                            }
+                                            {/* Jenjang 3: Inline Hierarchical Table Rincian Data Penerimaan */}
+                                            {isSubExpanded && (
+                                              <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
+                                                <TableCell colSpan={5} className="p-2 sm:p-4">
+                                                  <HierarchicalInlineTable
+                                                    rows={sub.rows}
+                                                    type="penerimaan"
+                                                    formatRp={formatRp}
+                                                  />
+                                                </TableCell>
+                                              </TableRow>
+                                            )}
+                                          </React.Fragment>
+                                        );
+                                      })}
+                                    </React.Fragment>
+                                  );
+                                }
 
-                            // Kasus 2B: Pos Berdiri Sendiri (Jumlah Jenjang Itu Sendiri) -> Langsung Membuka Jenjang 3 (Data)
+                                // Kasus 2B: Pos Berdiri Sendiri (Jumlah Jenjang Itu Sendiri) -> Langsung Membuka Jenjang 3 (Data)
+                                return (
+                                  <React.Fragment key={itemKey}>
+                                    <TableRow
+                                      onClick={() => togglePptPenerimaan(itemKey)}
+                                      className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isExpanded ? 'bg-blue-50/50' : ''}`}
+                                    >
+                                      <TableCell className="py-2 pl-12 text-xs font-medium text-slate-700 flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => { e.stopPropagation(); togglePptPenerimaan(itemKey); }}
+                                          className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                                        >
+                                          {isExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                        </button>
+                                        <span className="font-semibold text-slate-900">{item.label}</span>
+                                        <AkunPembentukTooltip label={item.label} rows={item.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                        {item.count.toLocaleString('id-ID')} Akun
+                                      </TableCell>
+                                      <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-900 pr-4">
+                                        Rp {formatRp(item.totalPagu)}
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                        {pct}%
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => togglePptPenerimaan(itemKey)}
+                                          className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${isExpanded
+                                            ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                                            : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
+                                            }`}
+                                          title={isExpanded ? `Tutup rincian ${item.label}` : `Buka rincian ${item.label}`}
+                                        >
+                                          {isExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          <span className="text-[10px] hidden sm:inline">{isExpanded ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
+                                      </TableCell>
+                                    </TableRow>
+
+                                    {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
+                                    {isExpanded && (
+                                      <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
+                                        <TableCell colSpan={5} className="p-2 sm:p-4">
+                                          <HierarchicalInlineTable
+                                            rows={item.rows}
+                                            type="penerimaan"
+                                            formatRp={formatRp}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </React.Fragment>
+                          ))}
+
+                          {/* Penerimaan Lainnya / Surplus TA Lalu jika ada */}
+                          {pptProposalData.penerimaan.lainnya.totalPagu > 0 && (() => {
+                            const isLainnyaOpen = expandedPptPenerimaanSet.has('p_lainnya');
                             return (
-                              <React.Fragment key={itemKey}>
-                                <TableRow 
-                                  onClick={() => togglePptPenerimaan(itemKey)}
-                                  className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isExpanded ? 'bg-blue-50/50' : ''}`}
+                              <React.Fragment>
+                                <TableRow
+                                  onClick={() => togglePptPenerimaan('p_lainnya')}
+                                  className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isLainnyaOpen ? 'bg-blue-50/50' : ''}`}
                                 >
-                                  <TableCell className="py-2 pl-12 text-xs font-medium text-slate-700 flex items-center gap-2">
-                                    <button 
-                                      type="button" 
-                                      onClick={(e) => { e.stopPropagation(); togglePptPenerimaan(itemKey); }}
+                                  <TableCell className="py-2 pl-8 text-xs font-bold text-slate-800 flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); togglePptPenerimaan('p_lainnya'); }}
                                       className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
                                     >
-                                      {isExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                      {isLainnyaOpen ? <Minus size={10} /> : <Plus size={10} />}
                                     </button>
-                                    <span className="font-semibold text-slate-900">{item.label}</span>
-                                    <AkunPembentukTooltip label={item.label} rows={item.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
+                                    <span>{pptProposalData.penerimaan.lainnya.label}</span>
+                                    <AkunPembentukTooltip
+                                      label={pptProposalData.penerimaan.lainnya.label}
+                                      rows={pptProposalData.penerimaan.lainnya.rows}
+                                      rules={rulesList}
+                                      formatRp={formatRp}
+                                      type="penerimaan"
+                                    />
                                   </TableCell>
                                   <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                    {item.count.toLocaleString('id-ID')} Akun
+                                    {pptProposalData.penerimaan.lainnya.count.toLocaleString('id-ID')} Akun
                                   </TableCell>
                                   <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-900 pr-4">
-                                    Rp {formatRp(item.totalPagu)}
+                                    Rp {formatRp(pptProposalData.penerimaan.lainnya.totalPagu)}
                                   </TableCell>
                                   <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                    {pct}%
+                                    {pptProposalData.penerimaan.totalPenerimaan > 0
+                                      ? ((pptProposalData.penerimaan.lainnya.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
+                                      : '0%'}
                                   </TableCell>
                                   <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      onClick={() => togglePptPenerimaan(itemKey)}
-                                      className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${
-                                        isExpanded 
-                                          ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' 
-                                          : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
-                                      }`}
-                                      title={isExpanded ? `Tutup rincian ${item.label}` : `Buka rincian ${item.label}`}
+                                      onClick={() => togglePptPenerimaan('p_lainnya')}
+                                      className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${isLainnyaOpen
+                                        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                                        : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
+                                        }`}
+                                      title={isLainnyaOpen ? 'Tutup rincian' : 'Buka rincian'}
                                     >
-                                      {isExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                      <span className="text-[10px] hidden sm:inline">{isExpanded ? 'Tutup' : 'Rincian'}</span>
+                                      {isLainnyaOpen ? <EyeOff size={13} /> : <Eye size={13} />}
+                                      <span className="text-[10px] hidden sm:inline">{isLainnyaOpen ? 'Tutup' : 'Rincian'}</span>
                                     </Button>
                                   </TableCell>
                                 </TableRow>
-
-                                {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
-                                {isExpanded && (
+                                {isLainnyaOpen && (
                                   <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
                                     <TableCell colSpan={5} className="p-2 sm:p-4">
                                       <HierarchicalInlineTable
-                                        rows={item.rows}
+                                        rows={pptProposalData.penerimaan.lainnya.rows}
                                         type="penerimaan"
                                         formatRp={formatRp}
                                       />
@@ -7368,287 +7653,284 @@ export default function RkaLaporanPage() {
                                 )}
                               </React.Fragment>
                             );
-                          })}
-                        </React.Fragment>
-                      ))}
+                          })()}
 
-                      {/* Penerimaan Lainnya / Surplus TA Lalu jika ada */}
-                      {pptProposalData.penerimaan.lainnya.totalPagu > 0 && (() => {
-                        const isLainnyaOpen = expandedPptPenerimaanSet.has('p_lainnya');
-                        return (
-                          <React.Fragment>
-                            <TableRow 
-                              onClick={() => togglePptPenerimaan('p_lainnya')}
-                              className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isLainnyaOpen ? 'bg-blue-50/50' : ''}`}
-                            >
-                              <TableCell className="py-2 pl-8 text-xs font-bold text-slate-800 flex items-center gap-2">
-                                <button 
-                                  type="button" 
-                                  onClick={(e) => { e.stopPropagation(); togglePptPenerimaan('p_lainnya'); }}
-                                  className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
-                                >
-                                  {isLainnyaOpen ? <Minus size={10} /> : <Plus size={10} />}
-                                </button>
-                                <span>{pptProposalData.penerimaan.lainnya.label}</span>
-                                <AkunPembentukTooltip
-                                  label={pptProposalData.penerimaan.lainnya.label}
-                                  rows={pptProposalData.penerimaan.lainnya.rows}
-                                  rules={rulesList}
-                                  formatRp={formatRp}
-                                  type="penerimaan"
-                                />
-                              </TableCell>
-                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                {pptProposalData.penerimaan.lainnya.count.toLocaleString('id-ID')} Akun
-                              </TableCell>
-                              <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-900 pr-4">
-                                Rp {formatRp(pptProposalData.penerimaan.lainnya.totalPagu)}
-                              </TableCell>
-                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                {pptProposalData.penerimaan.totalPenerimaan > 0
-                                  ? ((pptProposalData.penerimaan.lainnya.totalPagu / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
-                                  : '0%'}
-                              </TableCell>
-                              <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => togglePptPenerimaan('p_lainnya')}
-                                  className={`h-7 px-2 rounded-lg border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer ${
-                                    isLainnyaOpen 
-                                      ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' 
-                                      : 'border-slate-200 hover:bg-blue-50 text-slate-700 hover:text-blue-700'
-                                  }`}
-                                  title={isLainnyaOpen ? 'Tutup rincian' : 'Buka rincian'}
-                                >
-                                  {isLainnyaOpen ? <EyeOff size={13} /> : <Eye size={13} />}
-                                  <span className="text-[10px] hidden sm:inline">{isLainnyaOpen ? 'Tutup' : 'Rincian'}</span>
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                            {isLainnyaOpen && (
-                              <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
-                                <TableCell colSpan={5} className="p-2 sm:p-4">
-                                  <HierarchicalInlineTable
-                                    rows={pptProposalData.penerimaan.lainnya.rows}
-                                    type="penerimaan"
-                                    formatRp={formatRp}
-                                  />
-                                </TableCell>
-                              </TableRow>
-                            )}
-                          </React.Fragment>
-                        );
-                      })()}
-
-                      {/* BANNER BIRU JUMLAH PENERIMAAN (PERSIS SEPERTI GAMBAR) */}
-                      <TableRow className="bg-[#2563eb] text-white hover:bg-[#1d4ed8] transition-colors border-y-2 border-blue-700">
-                        <TableCell className="py-3 px-4 text-xs font-black uppercase tracking-wider text-white">
-                          JUMLAH PENERIMAAN
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
-                          {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Akun
-                        </TableCell>
-                        <TableCell className="py-3 text-right font-black font-mono text-sm text-white pr-4">
-                          Rp {formatRp(pptProposalData.penerimaan.totalPenerimaan)}
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
-                          100%
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-blue-200">-</TableCell>
-                      </TableRow>
-
-                      {/* SPACER ROW KOSONG SESUAI GAMBAR */}
-                      <TableRow className="bg-white hover:bg-white border-b border-slate-200">
-                        <TableCell colSpan={5} className="py-2"></TableCell>
-                      </TableRow>
-
-                      {/* 2. SECTION PENGELUARAN */}
-                      <TableRow className="bg-slate-100/90 font-black border-b border-slate-200">
-                        <TableCell colSpan={5} className="py-2.5 px-4 text-xs font-black text-slate-950 uppercase tracking-wide">
-                          {pptProposalData.pengeluaran.title}
-                        </TableCell>
-                      </TableRow>
-
-                      {/* Kelompok-Kelompok Pengeluaran Dinamis (Jenjang 1) */}
-                      {(pptProposalData.pengeluaran.sections || []).map((sec) => (
-                        <React.Fragment key={sec.id}>
-                          {/* Jenjang 1: Sub-Header Kelompok (Sub Total) */}
-                          <TableRow className="bg-slate-100/90 font-black border-y border-slate-200">
-                            <TableCell className="py-2.5 pl-8 font-black text-xs text-slate-900 flex items-center gap-2">
-                              <span>{sec.title}</span>
-                              <Badge variant="outline" className="text-[9px] bg-slate-50 text-slate-600 border-slate-300 font-bold px-1.5 py-0">
-                                Sub Total
-                              </Badge>
+                          {/* BANNER BIRU JUMLAH PENERIMAAN (PERSIS SEPERTI GAMBAR) */}
+                          <TableRow className="bg-[#2563eb] text-white hover:bg-[#1d4ed8] transition-colors border-y-2 border-blue-700">
+                            <TableCell className="py-3 px-4 text-xs font-black uppercase tracking-wider text-white">
+                              JUMLAH PENERIMAAN
                             </TableCell>
-                            <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
-                              {sec.count.toLocaleString('id-ID')} Baris
+                            <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
+                              {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Akun
                             </TableCell>
-                            <TableCell className="py-2.5 text-right font-black font-mono text-xs text-slate-950 pr-4">
-                              Rp {formatRp(sec.subtotal)}
+                            <TableCell className="py-3 text-right font-black font-mono text-sm text-white pr-4">
+                              Rp {formatRp(pptProposalData.penerimaan.totalPenerimaan)}
                             </TableCell>
-                            <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
-                              {pptProposalData.pengeluaran.totalPengeluaran > 0
-                                ? ((sec.subtotal / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1) + '%'
-                                : '0%'}
+                            <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
+                              100%
                             </TableCell>
-                            <TableCell className="py-2.5 text-center text-gray-400">-</TableCell>
+                            <TableCell className="py-3 text-center text-blue-200">-</TableCell>
                           </TableRow>
 
-                          {/* Jenjang 2: Pos-Pos Belanja dalam Kelompok */}
-                          {sec.items.map((item, idx) => {
-                            const itemKey = item.id || item.label || `sec_b_${idx}`;
-                            const isExpanded = expandedPptPengeluaranSet.has(itemKey);
-                            const pct = pptProposalData.pengeluaran.totalPengeluaran > 0
-                              ? ((item.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1)
-                              : '0';
+                          {/* SPACER ROW KOSONG SESUAI GAMBAR */}
+                          <TableRow className="bg-white hover:bg-white border-b border-slate-200">
+                            <TableCell colSpan={5} className="py-2"></TableCell>
+                          </TableRow>
 
-                            // Kasus 2A: Pos adalah Sub Total dari Anaknya
-                            if (item.is_sum && item.subItems && item.subItems.length > 0) {
-                              return (
-                                <React.Fragment key={itemKey}>
-                                  {/* Baris Jenjang 2: Sub Total Pos Induk */}
-                                  <TableRow className="border-b border-slate-200 bg-slate-50/60 font-bold">
-                                    <TableCell className="py-2 pl-12 text-xs font-bold text-slate-900 flex items-center gap-2">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
-                                      <span>{item.label}</span>
-                                      <Badge variant="outline" className="text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200 font-bold px-1.5 py-0">
-                                        Sub Total Pos ({item.subItems.length} Sub)
-                                      </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-xs font-mono text-slate-600 font-semibold">
-                                      {item.count.toLocaleString('id-ID')} Baris
-                                    </TableCell>
-                                    <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-950 pr-4">
-                                      Rp {formatRp(item.totalAnggaran)}
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-xs font-mono font-semibold text-slate-600">
-                                      {pct}%
-                                    </TableCell>
-                                    <TableCell className="py-2 text-center text-gray-300">-</TableCell>
-                                  </TableRow>
+                          {/* 2. SECTION PENGELUARAN */}
+                          <TableRow className="bg-slate-100/90 font-black border-b border-slate-200">
+                            <TableCell colSpan={5} className="py-2.5 px-4 text-xs font-black text-slate-950 uppercase tracking-wide">
+                              {pptProposalData.pengeluaran.title}
+                            </TableCell>
+                          </TableRow>
 
-                                  {/* Baris-baris Anak dari Jenjang 2 -> Membuka Jenjang 3 (Data) */}
-                                  {item.subItems.map((sub: any, sIdx: number) => {
-                                    const subKey = sub.id || `${itemKey}_sub_${sIdx}`;
-                                    const isSubExpanded = expandedPptPengeluaranSet.has(subKey);
-                                    const subPct = pptProposalData.pengeluaran.totalPengeluaran > 0
-                                      ? ((sub.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1)
-                                      : '0';
-                                    return (
-                                      <React.Fragment key={subKey}>
-                                        <TableRow
-                                          onClick={() => togglePptPengeluaran(subKey)}
-                                          className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isSubExpanded ? 'bg-indigo-50/50' : ''}`}
-                                        >
-                                          <TableCell className="py-2 pl-18 text-xs font-medium text-slate-700 flex items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={(e) => { e.stopPropagation(); togglePptPengeluaran(subKey); }}
-                                              className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
-                                            >
-                                              {isSubExpanded ? <Minus size={10} /> : <Plus size={10} />}
-                                            </button>
-                                            <span className="text-slate-800 font-medium">{sub.label}</span>
-                                            <AkunPembentukTooltip label={sub.label} rows={sub.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                            {sub.count.toLocaleString('id-ID')} Baris
-                                          </TableCell>
-                                          <TableCell className="py-2 text-right font-mono font-semibold text-xs text-slate-800 pr-4">
-                                            Rp {formatRp(sub.totalAnggaran)}
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                            {subPct}%
-                                          </TableCell>
-                                          <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                                            <Button
-                                              variant="outline"
-                                              size="sm"
+                          {/* Kelompok-Kelompok Pengeluaran Dinamis (Jenjang 1) */}
+                          {(pptProposalData.pengeluaran.sections || []).map((sec) => (
+                            <React.Fragment key={sec.id}>
+                              {/* Jenjang 1: Sub-Header Kelompok (Sub Total) */}
+                              <TableRow className="bg-slate-100/90 font-black border-y border-slate-200">
+                                <TableCell className="py-2.5 pl-8 font-black text-xs text-slate-900 flex items-center gap-2">
+                                  <span>{sec.title}</span>
+                                  <Badge variant="outline" className="text-[9px] bg-slate-50 text-slate-600 border-slate-300 font-bold px-1.5 py-0">
+                                    Sub Total
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
+                                  {sec.count.toLocaleString('id-ID')} Baris
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right font-black font-mono text-xs text-slate-950 pr-4">
+                                  Rp {formatRp(sec.subtotal)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-xs font-mono font-bold text-slate-700">
+                                  {pptProposalData.pengeluaran.totalPengeluaran > 0
+                                    ? ((sec.subtotal / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1) + '%'
+                                    : '0%'}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-center text-gray-400">-</TableCell>
+                              </TableRow>
+
+                              {/* Jenjang 2: Pos-Pos Belanja dalam Kelompok */}
+                              {sec.items.map((item, idx) => {
+                                const itemKey = item.id || item.label || `sec_b_${idx}`;
+                                const isExpanded = expandedPptPengeluaranSet.has(itemKey);
+                                const pct = pptProposalData.pengeluaran.totalPengeluaran > 0
+                                  ? ((item.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1)
+                                  : '0';
+
+                                // Kasus 2A: Pos adalah Sub Total dari Anaknya
+                                if (item.is_sum && item.subItems && item.subItems.length > 0) {
+                                  return (
+                                    <React.Fragment key={itemKey}>
+                                      {/* Baris Jenjang 2: Sub Total Pos Induk */}
+                                      <TableRow className="border-b border-slate-200 bg-slate-50/60 font-bold">
+                                        <TableCell className="py-2 pl-12 text-xs font-bold text-slate-900 flex items-center gap-2">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                                          <span>{item.label}</span>
+                                          <Badge variant="outline" className="text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200 font-bold px-1.5 py-0">
+                                            Sub Total Pos ({item.subItems.length} Sub)
+                                          </Badge>
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-xs font-mono text-slate-600 font-semibold">
+                                          {item.count.toLocaleString('id-ID')} Baris
+                                        </TableCell>
+                                        <TableCell className="py-2 text-right font-mono font-bold text-xs text-slate-950 pr-4">
+                                          Rp {formatRp(item.totalAnggaran)}
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-xs font-mono font-semibold text-slate-600">
+                                          {pct}%
+                                        </TableCell>
+                                        <TableCell className="py-2 text-center text-gray-300">-</TableCell>
+                                      </TableRow>
+
+                                      {/* Baris-baris Anak dari Jenjang 2 -> Membuka Jenjang 3 (Data) */}
+                                      {item.subItems.map((sub: any, sIdx: number) => {
+                                        const subKey = sub.id || `${itemKey}_sub_${sIdx}`;
+                                        const isSubExpanded = expandedPptPengeluaranSet.has(subKey);
+                                        const subPct = pptProposalData.pengeluaran.totalPengeluaran > 0
+                                          ? ((sub.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1)
+                                          : '0';
+                                        return (
+                                          <React.Fragment key={subKey}>
+                                            <TableRow
                                               onClick={() => togglePptPengeluaran(subKey)}
-                                              className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                                isSubExpanded
-                                                  ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-                                                  : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                              }`}
-                                              title={isSubExpanded ? `Tutup rincian ${sub.label}` : `Buka rincian ${sub.label}`}
+                                              className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isSubExpanded ? 'bg-indigo-50/50' : ''}`}
                                             >
-                                              {isSubExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                              <span className="text-[10px] hidden sm:inline">{isSubExpanded ? 'Tutup' : 'Rincian'}</span>
-                                            </Button>
-                                          </TableCell>
-                                        </TableRow>
+                                              <TableCell className="py-2 pl-18 text-xs font-medium text-slate-700 flex items-center gap-2">
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => { e.stopPropagation(); togglePptPengeluaran(subKey); }}
+                                                  className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                                                >
+                                                  {isSubExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                                </button>
+                                                <span className="text-slate-800 font-medium">{sub.label}</span>
+                                                <AkunPembentukTooltip label={sub.label} rows={sub.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                                {sub.count.toLocaleString('id-ID')} Baris
+                                              </TableCell>
+                                              <TableCell className="py-2 text-right font-mono font-semibold text-xs text-slate-800 pr-4">
+                                                Rp {formatRp(sub.totalAnggaran)}
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                                {subPct}%
+                                              </TableCell>
+                                              <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                                                <Button
+                                                  variant="outline"
+                                                  size="sm"
+                                                  onClick={() => togglePptPengeluaran(subKey)}
+                                                  className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isSubExpanded
+                                                    ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                                    : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                                    }`}
+                                                  title={isSubExpanded ? `Tutup rincian ${sub.label}` : `Buka rincian ${sub.label}`}
+                                                >
+                                                  {isSubExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                                  <span className="text-[10px] hidden sm:inline">{isSubExpanded ? 'Tutup' : 'Rincian'}</span>
+                                                </Button>
+                                              </TableCell>
+                                            </TableRow>
 
-                                        {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
-                                        {isSubExpanded && (
-                                          <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
-                                            <TableCell colSpan={5} className="p-2 sm:p-4">
-                                              <HierarchicalInlineTable
-                                                rows={sub.rows}
-                                                type="belanja"
-                                                formatRp={formatRp}
-                                              />
-                                            </TableCell>
-                                          </TableRow>
-                                        )}
-                                      </React.Fragment>
-                                    );
-                                  })}
-                                </React.Fragment>
-                              );
-                            }
+                                            {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
+                                            {isSubExpanded && (
+                                              <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
+                                                <TableCell colSpan={5} className="p-2 sm:p-4">
+                                                  <HierarchicalInlineTable
+                                                    rows={sub.rows}
+                                                    type="belanja"
+                                                    formatRp={formatRp}
+                                                  />
+                                                </TableCell>
+                                              </TableRow>
+                                            )}
+                                          </React.Fragment>
+                                        );
+                                      })}
+                                    </React.Fragment>
+                                  );
+                                }
 
-                            // Kasus 2B: Pos Berdiri Sendiri (Jumlah Jenjang Itu Sendiri)
+                                // Kasus 2B: Pos Berdiri Sendiri (Jumlah Jenjang Itu Sendiri)
+                                return (
+                                  <React.Fragment key={itemKey}>
+                                    <TableRow
+                                      onClick={() => togglePptPengeluaran(itemKey)}
+                                      className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isExpanded ? 'bg-indigo-50/50' : ''}`}
+                                    >
+                                      <TableCell className="py-2 pl-12 text-xs font-bold text-slate-800 flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => { e.stopPropagation(); togglePptPengeluaran(itemKey); }}
+                                          className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                                        >
+                                          {isExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                        </button>
+                                        <span>{item.label}</span>
+                                        <AkunPembentukTooltip label={item.label} rows={item.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                        {item.count.toLocaleString('id-ID')} Baris
+                                      </TableCell>
+                                      <TableCell className="py-2 text-right font-mono font-black text-xs text-slate-950 pr-4">
+                                        Rp {formatRp(item.totalAnggaran)}
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
+                                        {pct}%
+                                      </TableCell>
+                                      <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => togglePptPengeluaran(itemKey)}
+                                          className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isExpanded
+                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                            }`}
+                                          title={isExpanded ? `Tutup rincian ${item.label}` : `Buka rincian ${item.label}`}
+                                        >
+                                          {isExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          <span className="text-[10px] hidden sm:inline">{isExpanded ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
+                                      </TableCell>
+                                    </TableRow>
+
+                                    {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
+                                    {isExpanded && (
+                                      <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
+                                        <TableCell colSpan={5} className="p-2 sm:p-4">
+                                          <HierarchicalInlineTable
+                                            rows={item.rows}
+                                            type="belanja"
+                                            formatRp={formatRp}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })}
+                            </React.Fragment>
+                          ))}
+
+                          {/* Belanja Lainnya jika ada */}
+                          {pptProposalData.pengeluaran.lainnya.totalAnggaran > 0 && (() => {
+                            const isBLainnyaOpen = expandedPptPengeluaranSet.has('b_lainnya');
                             return (
-                              <React.Fragment key={itemKey}>
+                              <React.Fragment>
                                 <TableRow
-                                  onClick={() => togglePptPengeluaran(itemKey)}
-                                  className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isExpanded ? 'bg-indigo-50/50' : ''}`}
+                                  onClick={() => togglePptPengeluaran('b_lainnya')}
+                                  className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isBLainnyaOpen ? 'bg-indigo-50/50' : ''}`}
                                 >
-                                  <TableCell className="py-2 pl-12 text-xs font-bold text-slate-800 flex items-center gap-2">
+                                  <TableCell className="py-2 pl-8 text-xs font-bold text-slate-800 flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={(e) => { e.stopPropagation(); togglePptPengeluaran(itemKey); }}
+                                      onClick={(e) => { e.stopPropagation(); togglePptPengeluaran('b_lainnya'); }}
                                       className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
                                     >
-                                      {isExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                      {isBLainnyaOpen ? <Minus size={10} /> : <Plus size={10} />}
                                     </button>
-                                    <span>{item.label}</span>
-                                    <AkunPembentukTooltip label={item.label} rows={item.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
+                                    <span>{pptProposalData.pengeluaran.lainnya.label}</span>
+                                    <AkunPembentukTooltip
+                                      label={pptProposalData.pengeluaran.lainnya.label}
+                                      rows={pptProposalData.pengeluaran.lainnya.rows}
+                                      rules={rulesList}
+                                      formatRp={formatRp}
+                                      type="belanja"
+                                    />
                                   </TableCell>
                                   <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                    {item.count.toLocaleString('id-ID')} Baris
+                                    {pptProposalData.pengeluaran.lainnya.count.toLocaleString('id-ID')} Baris
                                   </TableCell>
                                   <TableCell className="py-2 text-right font-mono font-black text-xs text-slate-950 pr-4">
-                                    Rp {formatRp(item.totalAnggaran)}
+                                    Rp {formatRp(pptProposalData.pengeluaran.lainnya.totalAnggaran)}
                                   </TableCell>
                                   <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                    {pct}%
+                                    {pptProposalData.pengeluaran.totalPengeluaran > 0
+                                      ? ((pptProposalData.pengeluaran.lainnya.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1) + '%'
+                                      : '0%'}
                                   </TableCell>
                                   <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      onClick={() => togglePptPengeluaran(itemKey)}
-                                      className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                        isExpanded
-                                          ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-                                          : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                      }`}
-                                      title={isExpanded ? `Tutup rincian ${item.label}` : `Buka rincian ${item.label}`}
+                                      onClick={() => togglePptPengeluaran('b_lainnya')}
+                                      className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isBLainnyaOpen
+                                        ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                        : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                        }`}
+                                      title={isBLainnyaOpen ? 'Tutup rincian' : 'Buka rincian'}
                                     >
-                                      {isExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                      <span className="text-[10px] hidden sm:inline">{isExpanded ? 'Tutup' : 'Rincian'}</span>
+                                      {isBLainnyaOpen ? <EyeOff size={13} /> : <Eye size={13} />}
+                                      <span className="text-[10px] hidden sm:inline">{isBLainnyaOpen ? 'Tutup' : 'Rincian'}</span>
                                     </Button>
                                   </TableCell>
                                 </TableRow>
-
-                                {/* Jenjang 3: INLINE HIERARCHICAL TABLE DATA */}
-                                {isExpanded && (
+                                {isBLainnyaOpen && (
                                   <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
                                     <TableCell colSpan={5} className="p-2 sm:p-4">
                                       <HierarchicalInlineTable
-                                        rows={item.rows}
+                                        rows={pptProposalData.pengeluaran.lainnya.rows}
                                         type="belanja"
                                         formatRp={formatRp}
                                       />
@@ -7657,460 +7939,384 @@ export default function RkaLaporanPage() {
                                 )}
                               </React.Fragment>
                             );
-                          })}
-                        </React.Fragment>
-                      ))}
+                          })()}
 
-                      {/* Belanja Lainnya jika ada */}
-                      {pptProposalData.pengeluaran.lainnya.totalAnggaran > 0 && (() => {
-                        const isBLainnyaOpen = expandedPptPengeluaranSet.has('b_lainnya');
-                        return (
-                          <React.Fragment>
-                            <TableRow 
-                              onClick={() => togglePptPengeluaran('b_lainnya')}
-                              className={`border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer ${isBLainnyaOpen ? 'bg-indigo-50/50' : ''}`}
-                            >
-                              <TableCell className="py-2 pl-8 text-xs font-bold text-slate-800 flex items-center gap-2">
-                                <button 
-                                  type="button" 
-                                  onClick={(e) => { e.stopPropagation(); togglePptPengeluaran('b_lainnya'); }}
-                                  className="w-4 h-4 rounded flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0 cursor-pointer shadow-2xs"
+                          {/* BANNER BIRU JUMLAH PENGELUARAN (PERSIS SEPERTI GAMBAR) */}
+                          <TableRow className="bg-[#2563eb] text-white hover:bg-[#1d4ed8] transition-colors border-y-2 border-blue-700">
+                            <TableCell className="py-3 px-4 text-xs font-black uppercase tracking-wider text-white">
+                              JUMLAH PENGELUARAN
+                            </TableCell>
+                            <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
+                              {grandTotal.totalItems.toLocaleString('id-ID')} Baris
+                            </TableCell>
+                            <TableCell className="py-3 text-right font-black font-mono text-sm text-white pr-4">
+                              Rp {formatRp(pptProposalData.pengeluaran.totalPengeluaran)}
+                            </TableCell>
+                            <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
+                              100%
+                            </TableCell>
+                            <TableCell className="py-3 text-center text-blue-200">-</TableCell>
+                          </TableRow>
+
+                          {/* SURPLUS / (DEFISIT) ANGGARAN (BARIS POSISI KEUANGAN AKHIR) */}
+                          <TableRow className={`${pptProposalData.surplusDefisit >= 0
+                            ? 'bg-emerald-700 hover:bg-emerald-800'
+                            : 'bg-rose-700 hover:bg-rose-800'
+                            } text-white transition-colors border-t-2 border-white`}>
+                            <TableCell className="py-3.5 px-4 text-xs font-black uppercase tracking-wider text-white">
+                              POSISI SURPLUS / (DEFISIT) ANGGARAN
+                            </TableCell>
+                            <TableCell className="py-3.5 text-center text-xs font-mono font-bold text-white/90">
+                              {pptProposalData.surplusDefisit >= 0 ? 'SURPLUS' : 'DEFISIT'}
+                            </TableCell>
+                            <TableCell className="py-3.5 text-right font-black font-mono text-sm text-white pr-4">
+                              {pptProposalData.surplusDefisit < 0 && '- '}Rp {formatRp(Math.abs(pptProposalData.surplusDefisit))}
+                            </TableCell>
+                            <TableCell className="py-3.5 text-center text-xs font-mono font-bold text-white/90">
+                              {pptProposalData.penerimaan.totalPenerimaan > 0
+                                ? ((pptProposalData.surplusDefisit / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%'
+                                : '0%'}
+                            </TableCell>
+                            <TableCell className="py-3.5 text-center text-white/70">-</TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  /* ========================================================================= */
+                  /* TAMPILAN STANDAR ATAS-BAWAH (UNTUK FORMAT LAPORAN STANDAR / LAINNYA)     */
+                  /* ========================================================================= */
+                  <>
+                    {/* BAGIAN ATAS: RINGKASAN USULAN PENERIMAAN / PENDAPATAN */}
+                    <Card className="rounded-2xl border-emerald-200/90 shadow-xs overflow-hidden">
+                      <CardHeader className="bg-emerald-50/70 p-4 sm:p-5 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <CardTitle className="text-sm sm:text-base font-black text-emerald-950 flex items-center gap-2">
+                            <Wallet size={18} className="text-emerald-600" />
+                            <span>1. Ringkasan Alokasi Usulan Penerimaan / Pendapatan</span>
+                          </CardTitle>
+                          <CardDescription className="text-xs text-emerald-800 font-medium mt-0.5">
+                            Akumulasi alokasi usulan pagu penerimaan per format / kelompok pendapatan
+                          </CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-emerald-800 border-emerald-200">
+                            {groupedPenerimaan.length} Kelompok Penerimaan
+                          </Badge>
+                          <Badge className="bg-emerald-600 text-white text-xs font-bold font-mono">
+                            {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Total Baris
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table>
+                          <TableHeader className="bg-emerald-50/40 border-b border-emerald-100 text-emerald-800 font-black uppercase text-[10px] tracking-wider">
+                            <TableRow className="hover:bg-transparent">
+                              <TableHead className="w-12 text-center text-emerald-800 text-xs uppercase font-bold py-1 px-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0) {
+                                      setExpandedStdPenerimaanSet(new Set());
+                                    } else {
+                                      setExpandedStdPenerimaanSet(new Set(groupedPenerimaan.map(g => g.label)));
+                                    }
+                                  }}
+                                  className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0
+                                    ? 'bg-emerald-700 text-white border-emerald-800 hover:bg-emerald-800'
+                                    : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300'
+                                    }`}
+                                  title={expandedStdPenerimaanSet.size === groupedPenerimaan.length ? "Tutup Semua Kelompok Penerimaan" : "Buka Semua Kelompok Penerimaan"}
                                 >
-                                  {isBLainnyaOpen ? <Minus size={10} /> : <Plus size={10} />}
+                                  {expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0 ? <Minus size={11} /> : <Plus size={11} />}
+                                  <span>#</span>
                                 </button>
-                                <span>{pptProposalData.pengeluaran.lainnya.label}</span>
-                                <AkunPembentukTooltip
-                                  label={pptProposalData.pengeluaran.lainnya.label}
-                                  rows={pptProposalData.pengeluaran.lainnya.rows}
-                                  rules={rulesList}
-                                  formatRp={formatRp}
-                                  type="belanja"
-                                />
-                              </TableCell>
-                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                {pptProposalData.pengeluaran.lainnya.count.toLocaleString('id-ID')} Baris
-                              </TableCell>
-                              <TableCell className="py-2 text-right font-mono font-black text-xs text-slate-950 pr-4">
-                                Rp {formatRp(pptProposalData.pengeluaran.lainnya.totalAnggaran)}
-                              </TableCell>
-                              <TableCell className="py-2 text-center text-xs font-mono text-slate-500">
-                                {pptProposalData.pengeluaran.totalPengeluaran > 0 
-                                  ? ((pptProposalData.pengeluaran.lainnya.totalAnggaran / pptProposalData.pengeluaran.totalPengeluaran) * 100).toFixed(1) + '%'
-                                  : '0%'}
-                              </TableCell>
-                              <TableCell className="py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => togglePptPengeluaran('b_lainnya')}
-                                  className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                    isBLainnyaOpen 
-                                      ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' 
-                                      : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                  }`}
-                                  title={isBLainnyaOpen ? 'Tutup rincian' : 'Buka rincian'}
-                                >
-                                  {isBLainnyaOpen ? <EyeOff size={13} /> : <Eye size={13} />}
-                                  <span className="text-[10px] hidden sm:inline">{isBLainnyaOpen ? 'Tutup' : 'Rincian'}</span>
-                                </Button>
-                              </TableCell>
+                              </TableHead>
+                              <TableHead className="text-emerald-800 text-xs uppercase font-bold min-w-[280px]">Format / Kelompok Penerimaan</TableHead>
+                              <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-36">Jumlah Baris</TableHead>
+                              <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[180px]">Total Pagu Penerimaan</TableHead>
+                              <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-36">% Proporsi Penerimaan</TableHead>
+                              <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-24">Aksi</TableHead>
                             </TableRow>
-                            {isBLainnyaOpen && (
-                              <TableRow className="bg-slate-50/70 border-b border-slate-200 p-0">
-                                <TableCell colSpan={5} className="p-2 sm:p-4">
-                                  <HierarchicalInlineTable
-                                    rows={pptProposalData.pengeluaran.lainnya.rows}
-                                    type="belanja"
-                                    formatRp={formatRp}
-                                  />
+                          </TableHeader>
+                          <TableBody>
+                            {groupedPenerimaan.length === 0 ? (
+                              <TableRow>
+                                <TableCell colSpan={6} className="text-center py-10 text-gray-400 font-medium">
+                                  Tidak ada data penerimaan yang sesuai kriteria filter.
                                 </TableCell>
                               </TableRow>
-                            )}
-                          </React.Fragment>
-                        );
-                      })()}
+                            ) : (
+                              groupedPenerimaan.map((group, gIdx) => {
+                                const isGroupOpen = expandedStdPenerimaanSet.has(group.label);
+                                const proporsiPct = grandTotalPenerimaan.totalPagu > 0
+                                  ? ((group.totalPagu / grandTotalPenerimaan.totalPagu) * 100).toFixed(1)
+                                  : '0';
 
-                      {/* BANNER BIRU JUMLAH PENGELUARAN (PERSIS SEPERTI GAMBAR) */}
-                      <TableRow className="bg-[#2563eb] text-white hover:bg-[#1d4ed8] transition-colors border-y-2 border-blue-700">
-                        <TableCell className="py-3 px-4 text-xs font-black uppercase tracking-wider text-white">
-                          JUMLAH PENGELUARAN
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
-                          {grandTotal.totalItems.toLocaleString('id-ID')} Baris
-                        </TableCell>
-                        <TableCell className="py-3 text-right font-black font-mono text-sm text-white pr-4">
-                          Rp {formatRp(pptProposalData.pengeluaran.totalPengeluaran)}
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-xs font-mono font-bold text-blue-100">
-                          100%
-                        </TableCell>
-                        <TableCell className="py-3 text-center text-blue-200">-</TableCell>
-                      </TableRow>
-
-                      {/* SURPLUS / (DEFISIT) ANGGARAN (BARIS POSISI KEUANGAN AKHIR) */}
-                      <TableRow className={`${
-                        pptProposalData.surplusDefisit >= 0 
-                          ? 'bg-emerald-700 hover:bg-emerald-800' 
-                          : 'bg-rose-700 hover:bg-rose-800'
-                      } text-white transition-colors border-t-2 border-white`}>
-                        <TableCell className="py-3.5 px-4 text-xs font-black uppercase tracking-wider text-white">
-                          POSISI SURPLUS / (DEFISIT) ANGGARAN
-                        </TableCell>
-                        <TableCell className="py-3.5 text-center text-xs font-mono font-bold text-white/90">
-                          {pptProposalData.surplusDefisit >= 0 ? 'SURPLUS' : 'DEFISIT'}
-                        </TableCell>
-                        <TableCell className="py-3.5 text-right font-black font-mono text-sm text-white pr-4">
-                          {pptProposalData.surplusDefisit < 0 && '- '}Rp {formatRp(Math.abs(pptProposalData.surplusDefisit))}
-                        </TableCell>
-                        <TableCell className="py-3.5 text-center text-xs font-mono font-bold text-white/90">
-                          {pptProposalData.penerimaan.totalPenerimaan > 0 
-                            ? ((pptProposalData.surplusDefisit / pptProposalData.penerimaan.totalPenerimaan) * 100).toFixed(1) + '%' 
-                            : '0%'}
-                        </TableCell>
-                        <TableCell className="py-3.5 text-center text-white/70">-</TableCell>
-                      </TableRow>
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            ) : (
-              /* ========================================================================= */
-              /* TAMPILAN STANDAR ATAS-BAWAH (UNTUK FORMAT LAPORAN STANDAR / LAINNYA)     */
-              /* ========================================================================= */
-              <>
-                {/* BAGIAN ATAS: RINGKASAN USULAN PENERIMAAN / PENDAPATAN */}
-                <Card className="rounded-2xl border-emerald-200/90 shadow-xs overflow-hidden">
-                  <CardHeader className="bg-emerald-50/70 p-4 sm:p-5 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <CardTitle className="text-sm sm:text-base font-black text-emerald-950 flex items-center gap-2">
-                        <Wallet size={18} className="text-emerald-600" />
-                        <span>1. Ringkasan Alokasi Usulan Penerimaan / Pendapatan</span>
-                      </CardTitle>
-                      <CardDescription className="text-xs text-emerald-800 font-medium mt-0.5">
-                        Akumulasi alokasi usulan pagu penerimaan per format / kelompok pendapatan
-                      </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-emerald-800 border-emerald-200">
-                        {groupedPenerimaan.length} Kelompok Penerimaan
-                      </Badge>
-                      <Badge className="bg-emerald-600 text-white text-xs font-bold font-mono">
-                        {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Total Baris
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader className="bg-emerald-50/40 border-b border-emerald-100 text-emerald-800 font-black uppercase text-[10px] tracking-wider">
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead className="w-12 text-center text-emerald-800 text-xs uppercase font-bold py-1 px-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0) {
-                                  setExpandedStdPenerimaanSet(new Set());
-                                } else {
-                                  setExpandedStdPenerimaanSet(new Set(groupedPenerimaan.map(g => g.label)));
-                                }
-                              }}
-                              className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                                expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0
-                                  ? 'bg-emerald-700 text-white border-emerald-800 hover:bg-emerald-800'
-                                  : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300'
-                              }`}
-                              title={expandedStdPenerimaanSet.size === groupedPenerimaan.length ? "Tutup Semua Kelompok Penerimaan" : "Buka Semua Kelompok Penerimaan"}
-                            >
-                              {expandedStdPenerimaanSet.size === groupedPenerimaan.length && groupedPenerimaan.length > 0 ? <Minus size={11} /> : <Plus size={11} />}
-                              <span>#</span>
-                            </button>
-                          </TableHead>
-                          <TableHead className="text-emerald-800 text-xs uppercase font-bold min-w-[280px]">Format / Kelompok Penerimaan</TableHead>
-                          <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-36">Jumlah Baris</TableHead>
-                          <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[180px]">Total Pagu Penerimaan</TableHead>
-                          <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-36">% Proporsi Penerimaan</TableHead>
-                          <TableHead className="text-center text-emerald-800 text-xs uppercase font-bold w-24">Aksi</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {groupedPenerimaan.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={6} className="text-center py-10 text-gray-400 font-medium">
-                              Tidak ada data penerimaan yang sesuai kriteria filter.
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          groupedPenerimaan.map((group, gIdx) => {
-                            const isGroupOpen = expandedStdPenerimaanSet.has(group.label);
-                            const proporsiPct = grandTotalPenerimaan.totalPagu > 0 
-                              ? ((group.totalPagu / grandTotalPenerimaan.totalPagu) * 100).toFixed(1)
-                              : '0';
-
-                            return (
-                              <React.Fragment key={group.label || gIdx}>
-                                <TableRow 
-                                  onClick={() => toggleStdPenerimaan(group.label)}
-                                  className={`border-b border-gray-100 hover:bg-emerald-50/40 transition-colors cursor-pointer ${isGroupOpen ? 'bg-emerald-50/50' : ''}`}
-                                >
-                                  <TableCell className="text-center font-mono font-bold text-gray-400 text-xs">
-                                    <button 
-                                      type="button" 
-                                      onClick={(e) => { e.stopPropagation(); toggleStdPenerimaan(group.label); }}
-                                      className="w-5 h-5 rounded flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold mx-auto shadow-2xs cursor-pointer"
-                                    >
-                                      {isGroupOpen ? <Minus size={10} /> : <Plus size={10} />}
-                                    </button>
-                                  </TableCell>
-                                  <TableCell>
-                                    <div className="font-bold text-gray-900 text-xs sm:text-sm flex items-center gap-2">
-                                      <span>💰</span>
-                                      <span>{group.label}</span>
-                                      <AkunPembentukTooltip label={group.label} rows={group.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
-                                    </div>
-                                  </TableCell>
-                                  <TableCell className="text-center">
-                                    <span className="inline-block px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-bold font-mono border border-emerald-100">
-                                      {group.rows.length.toLocaleString('id-ID')} Baris
-                                    </span>
-                                  </TableCell>
-                                  <TableCell className="text-right">
-                                    <span className="font-black font-mono text-emerald-950 text-sm">
-                                      Rp {formatRp(group.totalPagu)}
-                                    </span>
-                                  </TableCell>
-                                  <TableCell className="text-center">
-                                    <div className="space-y-1 max-w-[110px] mx-auto">
-                                      <div className="text-[11px] font-bold font-mono text-emerald-800 text-right">
-                                        {proporsiPct}%
-                                      </div>
-                                      <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
-                                        <div 
-                                          className="h-full bg-emerald-600 rounded-full"
-                                          style={{ width: `${Math.min(100, parseFloat(proporsiPct))}%` }}
-                                        />
-                                      </div>
-                                    </div>
-                                  </TableCell>
-                                  <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
+                                return (
+                                  <React.Fragment key={group.label || gIdx}>
+                                    <TableRow
                                       onClick={() => toggleStdPenerimaan(group.label)}
-                                      className={`h-8 px-2.5 rounded-xl border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center mx-auto ${
-                                        isGroupOpen
-                                          ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
-                                          : 'border-emerald-200 bg-emerald-50/60 hover:bg-emerald-600 text-emerald-700 hover:text-white'
-                                      }`}
-                                      title={isGroupOpen ? `Tutup rincian penerimaan ${group.label}` : `Buka rincian penerimaan ${group.label}`}
+                                      className={`border-b border-gray-100 hover:bg-emerald-50/40 transition-colors cursor-pointer ${isGroupOpen ? 'bg-emerald-50/50' : ''}`}
                                     >
-                                      {isGroupOpen ? <EyeOff size={14} /> : <Eye size={14} />}
-                                      <span className="text-[10px] hidden sm:inline">{isGroupOpen ? 'Tutup' : 'Rincian'}</span>
-                                    </Button>
-                                  </TableCell>
-                                </TableRow>
+                                      <TableCell className="text-center font-mono font-bold text-gray-400 text-xs">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => { e.stopPropagation(); toggleStdPenerimaan(group.label); }}
+                                          className="w-5 h-5 rounded flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold mx-auto shadow-2xs cursor-pointer"
+                                        >
+                                          {isGroupOpen ? <Minus size={10} /> : <Plus size={10} />}
+                                        </button>
+                                      </TableCell>
+                                      <TableCell>
+                                        <div className="font-bold text-gray-900 text-xs sm:text-sm flex items-center gap-2">
+                                          <span>💰</span>
+                                          <span>{group.label}</span>
+                                          <AkunPembentukTooltip label={group.label} rows={group.rows} rules={rulesList} formatRp={formatRp} type="penerimaan" />
+                                        </div>
+                                      </TableCell>
+                                      <TableCell className="text-center">
+                                        <span className="inline-block px-2.5 py-1 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-bold font-mono border border-emerald-100">
+                                          {group.rows.length.toLocaleString('id-ID')} Baris
+                                        </span>
+                                      </TableCell>
+                                      <TableCell className="text-right">
+                                        <span className="font-black font-mono text-emerald-950 text-sm">
+                                          Rp {formatRp(group.totalPagu)}
+                                        </span>
+                                      </TableCell>
+                                      <TableCell className="text-center">
+                                        <div className="space-y-1 max-w-[110px] mx-auto">
+                                          <div className="text-[11px] font-bold font-mono text-emerald-800 text-right">
+                                            {proporsiPct}%
+                                          </div>
+                                          <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                            <div
+                                              className="h-full bg-emerald-600 rounded-full"
+                                              style={{ width: `${Math.min(100, parseFloat(proporsiPct))}%` }}
+                                            />
+                                          </div>
+                                        </div>
+                                      </TableCell>
+                                      <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => toggleStdPenerimaan(group.label)}
+                                          className={`h-8 px-2.5 rounded-xl border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center mx-auto ${isGroupOpen
+                                            ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                                            : 'border-emerald-200 bg-emerald-50/60 hover:bg-emerald-600 text-emerald-700 hover:text-white'
+                                            }`}
+                                          title={isGroupOpen ? `Tutup rincian penerimaan ${group.label}` : `Buka rincian penerimaan ${group.label}`}
+                                        >
+                                          {isGroupOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+                                          <span className="text-[10px] hidden sm:inline">{isGroupOpen ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
+                                      </TableCell>
+                                    </TableRow>
 
-                                {/* INLINE HIERARCHICAL TABLE COLLAPSE */}
-                                {isGroupOpen && (
-                                  <TableRow className="bg-emerald-50/20 border-b border-emerald-100 p-0">
-                                    <TableCell colSpan={6} className="p-2 sm:p-4">
-                                      <HierarchicalInlineTable
-                                        rows={group.rows}
-                                        type="penerimaan"
-                                        formatRp={formatRp}
-                                      />
+                                    {/* INLINE HIERARCHICAL TABLE COLLAPSE */}
+                                    {isGroupOpen && (
+                                      <TableRow className="bg-emerald-50/20 border-b border-emerald-100 p-0">
+                                        <TableCell colSpan={6} className="p-2 sm:p-4">
+                                          <HierarchicalInlineTable
+                                            rows={group.rows}
+                                            type="penerimaan"
+                                            formatRp={formatRp}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })
+                            )}
+                          </TableBody>
+                          <tfoot className="bg-emerald-50/80 font-bold border-t-2 border-emerald-200">
+                            <tr>
+                              <td colSpan={2} className="p-4 text-xs font-black uppercase tracking-wider text-emerald-950">
+                                TOTAL KESELURUHAN PENERIMAAN ({groupedPenerimaan.length} KELOMPOK)
+                              </td>
+                              <td className="p-4 text-center text-xs font-black font-mono text-emerald-900">
+                                {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Baris
+                              </td>
+                              <td className="p-4 text-right text-sm font-black font-mono text-emerald-950">
+                                Rp {formatRp(grandTotalPenerimaan.totalPagu)}
+                              </td>
+                              <td className="p-4 text-center text-xs font-black font-mono text-emerald-800">
+                                100%
+                              </td>
+                              <td className="p-4 text-center text-gray-400 text-xs font-bold">
+                                -
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </Table>
+                      </CardContent>
+                    </Card>
+
+                    {/* BAGIAN BAWAH: RINGKASAN USULAN PENGELUARAN / BELANJA */}
+                    <Card className="rounded-2xl border-indigo-200/90 shadow-xs overflow-hidden">
+                      <CardHeader className="bg-indigo-50/70 p-4 sm:p-5 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <CardTitle className="text-sm sm:text-base font-black text-indigo-950 flex items-center gap-2">
+                            <span>{activeTabObj?.icon || '📊'}</span>
+                            <span>2. Ringkasan Alokasi Usulan Pengeluaran / Belanja ({activeTabObj?.label || 'Format Laporan'})</span>
+                          </CardTitle>
+                          <CardDescription className="text-xs text-indigo-800 font-medium mt-0.5">
+                            Rekapitulasi total alokasi pagu belanja dan akumulasi item belanja per kelompok akun pelaporan
+                          </CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-indigo-800 border-indigo-200">
+                            {groupedData.length} Group Belanja
+                          </Badge>
+                          <Badge className="bg-indigo-600 text-white text-xs font-bold font-mono">
+                            {grandTotal.totalItems.toLocaleString('id-ID')} Total Baris
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table>
+                          <TableHeader className="bg-indigo-50/40 border-b border-indigo-100 text-indigo-800 font-black uppercase text-[10px] tracking-wider">
+                            <TableRow className="hover:bg-transparent">
+                              <TableHead className="w-12 text-center text-indigo-800 text-xs uppercase font-bold py-1 px-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0) {
+                                      setExpandedStdBelanjaSet(new Set());
+                                    } else {
+                                      setExpandedStdBelanjaSet(new Set(groupedData.map((g: any) => g.label)));
+                                    }
+                                  }}
+                                  className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0
+                                    ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
+                                    : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
+                                    }`}
+                                  title={expandedStdBelanjaSet.size === groupedData.length ? "Tutup Semua Kelompok Belanja" : "Buka Semua Kelompok Belanja"}
+                                >
+                                  {expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0 ? <Minus size={11} /> : <Plus size={11} />}
+                                  <span>#</span>
+                                </button>
+                              </TableHead>
+                              <TableHead className="text-indigo-800 text-xs uppercase font-bold min-w-[280px]">Group Belanja</TableHead>
+                              <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-36">Jumlah Baris</TableHead>
+                              <TableHead className="text-right text-indigo-800 text-xs uppercase font-bold min-w-[180px]">Total Pagu Anggaran</TableHead>
+                              <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-36">% Proporsi Pagu</TableHead>
+                              <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-24">Aksi</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {groupedData.map((group, gIdx) => {
+                              const isGroupOpen = expandedStdBelanjaSet.has(group.label);
+                              const proporsiPct = grandTotal.anggaran > 0
+                                ? ((group.totalAnggaran / grandTotal.anggaran) * 100).toFixed(1)
+                                : '0';
+
+                              return (
+                                <React.Fragment key={group.label || gIdx}>
+                                  <TableRow
+                                    onClick={() => toggleStdBelanja(group.label)}
+                                    className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors cursor-pointer ${isGroupOpen ? 'bg-indigo-50/50' : ''}`}
+                                  >
+                                    <TableCell className="text-center font-mono font-bold text-gray-400 text-xs">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); toggleStdBelanja(group.label); }}
+                                        className="w-5 h-5 rounded flex items-center justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[10px] font-bold mx-auto shadow-2xs cursor-pointer"
+                                      >
+                                        {isGroupOpen ? <Minus size={10} /> : <Plus size={10} />}
+                                      </button>
+                                    </TableCell>
+                                    <TableCell>
+                                      <div className="font-bold text-gray-900 text-xs sm:text-sm flex items-center gap-2">
+                                        <span>🏷️</span>
+                                        <span>{group.label}</span>
+                                        <AkunPembentukTooltip label={group.label} rows={group.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                      <span className="inline-block px-2.5 py-1 bg-indigo-50 text-indigo-800 rounded-lg text-xs font-bold font-mono border border-indigo-100">
+                                        {group.rows.length.toLocaleString('id-ID')} Baris
+                                      </span>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                      <span className="font-black font-mono text-gray-950 text-sm">
+                                        Rp {formatRp(group.totalAnggaran)}
+                                      </span>
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                      <div className="space-y-1 max-w-[110px] mx-auto">
+                                        <div className="text-[11px] font-bold font-mono text-gray-700 text-right">
+                                          {proporsiPct}%
+                                        </div>
+                                        <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
+                                          <div
+                                            className="h-full bg-indigo-600 rounded-full"
+                                            style={{ width: `${Math.min(100, parseFloat(proporsiPct))}%` }}
+                                          />
+                                        </div>
+                                      </div>
+                                    </TableCell>
+                                    <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => toggleStdBelanja(group.label)}
+                                        className={`h-8 px-2.5 rounded-xl border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center mx-auto ${isGroupOpen
+                                          ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                          : 'border-indigo-200 bg-indigo-50/60 hover:bg-indigo-600 text-indigo-700 hover:text-white'
+                                          }`}
+                                        title={isGroupOpen ? `Tutup rincian belanja ${group.label}` : `Buka rincian belanja ${group.label}`}
+                                      >
+                                        {isGroupOpen ? <EyeOff size={14} /> : <Eye size={14} />}
+                                        <span className="text-[10px] hidden sm:inline">{isGroupOpen ? 'Tutup' : 'Rincian'}</span>
+                                      </Button>
                                     </TableCell>
                                   </TableRow>
-                                )}
-                              </React.Fragment>
-                            );
-                          })
-                        )}
-                      </TableBody>
-                      <tfoot className="bg-emerald-50/80 font-bold border-t-2 border-emerald-200">
-                        <tr>
-                          <td colSpan={2} className="p-4 text-xs font-black uppercase tracking-wider text-emerald-950">
-                            TOTAL KESELURUHAN PENERIMAAN ({groupedPenerimaan.length} KELOMPOK)
-                          </td>
-                          <td className="p-4 text-center text-xs font-black font-mono text-emerald-900">
-                            {grandTotalPenerimaan.totalItems.toLocaleString('id-ID')} Baris
-                          </td>
-                          <td className="p-4 text-right text-sm font-black font-mono text-emerald-950">
-                            Rp {formatRp(grandTotalPenerimaan.totalPagu)}
-                          </td>
-                          <td className="p-4 text-center text-xs font-black font-mono text-emerald-800">
-                            100%
-                          </td>
-                          <td className="p-4 text-center text-gray-400 text-xs font-bold">
-                            -
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </Table>
-                  </CardContent>
-                </Card>
 
-                {/* BAGIAN BAWAH: RINGKASAN USULAN PENGELUARAN / BELANJA */}
-                <Card className="rounded-2xl border-indigo-200/90 shadow-xs overflow-hidden">
-                  <CardHeader className="bg-indigo-50/70 p-4 sm:p-5 border-b border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <CardTitle className="text-sm sm:text-base font-black text-indigo-950 flex items-center gap-2">
-                        <span>{activeTabObj?.icon || '📊'}</span>
-                        <span>2. Ringkasan Alokasi Usulan Pengeluaran / Belanja ({activeTabObj?.label || 'Format Laporan'})</span>
-                      </CardTitle>
-                      <CardDescription className="text-xs text-indigo-800 font-medium mt-0.5">
-                        Rekapitulasi total alokasi pagu belanja dan akumulasi item belanja per kelompok akun pelaporan
-                      </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-xs font-bold font-mono bg-white text-indigo-800 border-indigo-200">
-                        {groupedData.length} Group Belanja
-                      </Badge>
-                      <Badge className="bg-indigo-600 text-white text-xs font-bold font-mono">
-                        {grandTotal.totalItems.toLocaleString('id-ID')} Total Baris
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader className="bg-indigo-50/40 border-b border-indigo-100 text-indigo-800 font-black uppercase text-[10px] tracking-wider">
-                        <TableRow className="hover:bg-transparent">
-                          <TableHead className="w-12 text-center text-indigo-800 text-xs uppercase font-bold py-1 px-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0) {
-                                  setExpandedStdBelanjaSet(new Set());
-                                } else {
-                                  setExpandedStdBelanjaSet(new Set(groupedData.map((g: any) => g.label)));
-                                }
-                              }}
-                              className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                                expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0
-                                  ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
-                                  : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                              }`}
-                              title={expandedStdBelanjaSet.size === groupedData.length ? "Tutup Semua Kelompok Belanja" : "Buka Semua Kelompok Belanja"}
-                            >
-                              {expandedStdBelanjaSet.size === groupedData.length && groupedData.length > 0 ? <Minus size={11} /> : <Plus size={11} />}
-                              <span>#</span>
-                            </button>
-                          </TableHead>
-                          <TableHead className="text-indigo-800 text-xs uppercase font-bold min-w-[280px]">Group Belanja</TableHead>
-                          <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-36">Jumlah Baris</TableHead>
-                          <TableHead className="text-right text-indigo-800 text-xs uppercase font-bold min-w-[180px]">Total Pagu Anggaran</TableHead>
-                          <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-36">% Proporsi Pagu</TableHead>
-                          <TableHead className="text-center text-indigo-800 text-xs uppercase font-bold w-24">Aksi</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {groupedData.map((group, gIdx) => {
-                          const isGroupOpen = expandedStdBelanjaSet.has(group.label);
-                          const proporsiPct = grandTotal.anggaran > 0 
-                            ? ((group.totalAnggaran / grandTotal.anggaran) * 100).toFixed(1)
-                            : '0';
-
-                          return (
-                            <React.Fragment key={group.label || gIdx}>
-                              <TableRow 
-                                onClick={() => toggleStdBelanja(group.label)}
-                                className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors cursor-pointer ${isGroupOpen ? 'bg-indigo-50/50' : ''}`}
-                              >
-                                <TableCell className="text-center font-mono font-bold text-gray-400 text-xs">
-                                  <button 
-                                    type="button" 
-                                    onClick={(e) => { e.stopPropagation(); toggleStdBelanja(group.label); }}
-                                    className="w-5 h-5 rounded flex items-center justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[10px] font-bold mx-auto shadow-2xs cursor-pointer"
-                                  >
-                                    {isGroupOpen ? <Minus size={10} /> : <Plus size={10} />}
-                                  </button>
-                                </TableCell>
-                                <TableCell>
-                                  <div className="font-bold text-gray-900 text-xs sm:text-sm flex items-center gap-2">
-                                    <span>🏷️</span>
-                                    <span>{group.label}</span>
-                                    <AkunPembentukTooltip label={group.label} rows={group.rows} rules={rulesList} formatRp={formatRp} type="belanja" />
-                                  </div>
-                                </TableCell>
-                                <TableCell className="text-center">
-                                  <span className="inline-block px-2.5 py-1 bg-indigo-50 text-indigo-800 rounded-lg text-xs font-bold font-mono border border-indigo-100">
-                                    {group.rows.length.toLocaleString('id-ID')} Baris
-                                  </span>
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  <span className="font-black font-mono text-gray-950 text-sm">
-                                    Rp {formatRp(group.totalAnggaran)}
-                                  </span>
-                                </TableCell>
-                                <TableCell className="text-center">
-                                  <div className="space-y-1 max-w-[110px] mx-auto">
-                                    <div className="text-[11px] font-bold font-mono text-gray-700 text-right">
-                                      {proporsiPct}%
-                                    </div>
-                                    <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
-                                      <div 
-                                        className="h-full bg-indigo-600 rounded-full"
-                                        style={{ width: `${Math.min(100, parseFloat(proporsiPct))}%` }}
-                                      />
-                                    </div>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => toggleStdBelanja(group.label)}
-                                    className={`h-8 px-2.5 rounded-xl border text-xs font-bold gap-1 transition-all shadow-2xs cursor-pointer inline-flex items-center justify-center mx-auto ${
-                                      isGroupOpen
-                                        ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
-                                        : 'border-indigo-200 bg-indigo-50/60 hover:bg-indigo-600 text-indigo-700 hover:text-white'
-                                    }`}
-                                    title={isGroupOpen ? `Tutup rincian belanja ${group.label}` : `Buka rincian belanja ${group.label}`}
-                                  >
-                                    {isGroupOpen ? <EyeOff size={14} /> : <Eye size={14} />}
-                                    <span className="text-[10px] hidden sm:inline">{isGroupOpen ? 'Tutup' : 'Rincian'}</span>
-                                  </Button>
-                                </TableCell>
-                              </TableRow>
-
-                              {/* INLINE HIERARCHICAL TABLE COLLAPSE */}
-                              {isGroupOpen && (
-                                <TableRow className="bg-indigo-50/20 border-b border-indigo-100 p-0">
-                                  <TableCell colSpan={6} className="p-2 sm:p-4">
-                                    <HierarchicalInlineTable
-                                      rows={group.rows}
-                                      type="belanja"
-                                      formatRp={formatRp}
-                                    />
-                                  </TableCell>
-                                </TableRow>
-                              )}
-                            </React.Fragment>
-                          );
-                        })}
-                      </TableBody>
-                      <tfoot className="bg-indigo-50/80 font-bold border-t-2 border-indigo-200">
-                        <tr>
-                          <td colSpan={2} className="p-4 text-xs font-black uppercase tracking-wider text-indigo-950">
-                            TOTAL KESELURUHAN PENGELUARAN ({groupedData.length} GROUP BELANJA)
-                          </td>
-                          <td className="p-4 text-center text-xs font-black font-mono text-gray-900">
-                            {grandTotal.totalItems.toLocaleString('id-ID')} Baris
-                          </td>
-                          <td className="p-4 text-right text-sm font-black font-mono text-indigo-950">
-                            Rp {formatRp(grandTotal.anggaran)}
-                          </td>
-                          <td className="p-4 text-center text-xs font-black font-mono text-gray-700">
-                            100%
-                          </td>
-                          <td className="p-4 text-center text-gray-400 text-xs font-bold">
-                            -
-                          </td>
-                        </tr>
-                      </tfoot>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </>
-            )}
+                                  {/* INLINE HIERARCHICAL TABLE COLLAPSE */}
+                                  {isGroupOpen && (
+                                    <TableRow className="bg-indigo-50/20 border-b border-indigo-100 p-0">
+                                      <TableCell colSpan={6} className="p-2 sm:p-4">
+                                        <HierarchicalInlineTable
+                                          rows={group.rows}
+                                          type="belanja"
+                                          formatRp={formatRp}
+                                        />
+                                      </TableCell>
+                                    </TableRow>
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
+                          </TableBody>
+                          <tfoot className="bg-indigo-50/80 font-bold border-t-2 border-indigo-200">
+                            <tr>
+                              <td colSpan={2} className="p-4 text-xs font-black uppercase tracking-wider text-indigo-950">
+                                TOTAL KESELURUHAN PENGELUARAN ({groupedData.length} GROUP BELANJA)
+                              </td>
+                              <td className="p-4 text-center text-xs font-black font-mono text-gray-900">
+                                {grandTotal.totalItems.toLocaleString('id-ID')} Baris
+                              </td>
+                              <td className="p-4 text-right text-sm font-black font-mono text-indigo-950">
+                                Rp {formatRp(grandTotal.anggaran)}
+                              </td>
+                              <td className="p-4 text-center text-xs font-black font-mono text-gray-700">
+                                100%
+                              </td>
+                              <td className="p-4 text-center text-gray-400 text-xs font-bold">
+                                -
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </Table>
+                      </CardContent>
+                    </Card>
+                  </>
+                )}
               </>
             )}
 
@@ -8130,6 +8336,16 @@ export default function RkaLaporanPage() {
           <KajianRisikoRkaView
             tahunFilter={tahunFilter}
             versiFilter={versiFilter}
+          />
+        ) : activeViewTab === 't2_rkt' && isKemen ? (
+          /* ======================================================== */
+          /* TAB VIEW: 9. RENCANA KINERJA TAHUNAN (RKT)               */
+          /* ======================================================== */
+          <RktRkaView
+            dataList={dataList}
+            tahunFilter={tahunFilter}
+            versiFilter={versiFilter}
+            formatRp={formatRp}
           />
         ) : (activeViewTab === 'template2' || activeViewTab.startsWith('t2_')) && isKemen ? (
           /* ======================================================== */
@@ -8151,10 +8367,10 @@ export default function RkaLaporanPage() {
             onAppendExtraExcelSheets={appendRkatRawSheetsToWorkbook}
             controlledSheet={
               activeViewTab === 't2_ringkasan_biaya' ? 'ringkasan_biaya' :
-              activeViewTab === 't2_ringkasan_sumber' ? 'ringkasan_sumber' :
-              activeViewTab === 't2_rincian_biaya' ? 'rincian_biaya' :
-              activeViewTab === 't2_rincian_sumber' ? 'rincian_sumber' :
-              'pengesahan'
+                activeViewTab === 't2_ringkasan_sumber' ? 'ringkasan_sumber' :
+                  activeViewTab === 't2_rincian_biaya' ? 'rincian_biaya' :
+                    activeViewTab === 't2_rincian_sumber' ? 'rincian_sumber' :
+                      'pengesahan'
             }
             onSheetChange={(s) => setActiveViewTab(`t2_${s}` as any)}
           />
@@ -8170,664 +8386,771 @@ export default function RkaLaporanPage() {
               formatRp={formatRp}
             />
           ) : (
-          <Card className="rounded-2xl border-gray-200/80 shadow-xs overflow-hidden">
-            <CardHeader className="bg-gray-50/60 p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div>
-                <CardTitle className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
-                  <Building2 size={18} className="text-indigo-600" />
-                  <span>
-                    {rekapFormat === 'kptu'
-                      ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format KPTU)'
-                      : rekapFormat === 'upu'
-                      ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format UPU)'
-                      : rekapFormat === 'pusdi'
-                      ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format PUSDI)'
-                      : rekapFormat === 'fakultas_alokasi'
-                      ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas - Alokasi Unit)'
-                      : 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas)'}
-                  </span>
-                </CardTitle>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {/* Filter Group Organisasi */}
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRekapGroupFilter('Fakultas');
-                      setRekapFormat('fakultas');
-                    }}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      rekapGroupFilter.toLowerCase() === 'fakultas' && rekapFormat === 'fakultas'
-                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                        : 'text-slate-600 hover:text-indigo-600'
-                    }`}
-                  >
-                    <span>🏛️</span>
-                    <span>Khusus Fakultas</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRekapGroupFilter('Fakultas');
-                      setRekapFormat('fakultas_alokasi');
-                    }}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      rekapFormat === 'fakultas_alokasi'
-                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                        : 'text-slate-600 hover:text-indigo-600'
-                    }`}
-                  >
-                    <span>🏛️</span>
-                    <span>Khusus Fakultas (Alokasi)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRekapGroupFilter('Pusat Studi');
-                      setRekapFormat('pusdi');
-                    }}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      rekapGroupFilter.toLowerCase() === 'pusat studi'
-                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                        : 'text-slate-600 hover:text-indigo-600'
-                    }`}
-                  >
-                    <span>🔬</span>
-                    <span>Khusus PUSDI</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRekapGroupFilter('Unit Penunjang Universitas - UPU');
-                      setRekapFormat('upu');
-                    }}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      rekapGroupFilter.toLowerCase().includes('penunjang') || rekapGroupFilter.toLowerCase().includes('upu')
-                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                        : 'text-slate-600 hover:text-indigo-600'
-                    }`}
-                  >
-                    <span>🏢</span>
-                    <span>Khusus UPU</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRekapGroupFilter('KPTU');
-                      setRekapFormat('kptu');
-                    }}
-                    className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      rekapGroupFilter.toLowerCase() === 'kptu' || rekapFormat === 'kptu'
-                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                        : 'text-slate-600 hover:text-indigo-600'
-                    }`}
-                  >
-                    <span>🏛️</span>
-                    <span>Khusus KPTU</span>
-                  </button>
-                  {groupedByOrg.filter(g => 
-                    g.groupOrg.toLowerCase() !== 'fakultas' && 
-                    g.groupOrg.toLowerCase() !== 'pusat studi' &&
-                    !g.groupOrg.toLowerCase().includes('penunjang') &&
-                    !g.groupOrg.toLowerCase().includes('upu') &&
-                    g.groupOrg.toLowerCase() !== 'kptu'
-                  ).map((g) => (
-                    <button
-                      key={g.groupOrg}
-                      type="button"
-                      onClick={() => setRekapGroupFilter(g.groupOrg)}
-                      className={`px-2.5 py-1 rounded-lg transition-all hidden md:inline-block cursor-pointer ${
-                        rekapGroupFilter.toLowerCase() === g.groupOrg.toLowerCase()
-                          ? 'bg-white text-indigo-700 shadow-2xs font-black'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {g.groupOrg}
-                    </button>
-                  ))}
+            <Card className="rounded-2xl border-gray-200/80 shadow-xs overflow-hidden">
+              <CardHeader className="bg-gray-50/60 p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
+                    <Building2 size={18} className="text-indigo-600" />
+                    <span>
+                      {rekapFormat === 'kptu'
+                        ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format KPTU)'
+                        : rekapFormat === 'upu'
+                          ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format UPU)'
+                          : rekapFormat === 'pusdi'
+                            ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format PUSDI)'
+                            : rekapFormat === 'fakultas_alokasi'
+                              ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas - Alokasi Unit)'
+                              : 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas)'}
+                    </span>
+                  </CardTitle>
                 </div>
 
-                {/* Export Word Landscape Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportWordUnitRekap}
-                  className="h-8 px-2.5 rounded-xl border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-                  title="Export Word (Landscape)"
-                >
-                  <FileText size={13} className="text-sky-600" />
-                  <span>Word</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Filter Group Organisasi */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapGroupFilter('Fakultas');
+                        setRekapFormat('fakultas');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapGroupFilter.toLowerCase() === 'fakultas' && rekapFormat === 'fakultas'
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🏛️</span>
+                      <span>Khusus Fakultas</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapGroupFilter('Fakultas');
+                        setRekapFormat('fakultas_alokasi');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapFormat === 'fakultas_alokasi'
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🏛️</span>
+                      <span>Khusus Fakultas (Alokasi)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapGroupFilter('Pusat Studi');
+                        setRekapFormat('pusdi');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapGroupFilter.toLowerCase() === 'pusat studi'
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🔬</span>
+                      <span>Khusus PUSDI</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapGroupFilter('Unit Penunjang Universitas - UPU');
+                        setRekapFormat('upu');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapGroupFilter.toLowerCase().includes('penunjang') || rekapGroupFilter.toLowerCase().includes('upu')
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🏢</span>
+                      <span>Khusus UPU</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapGroupFilter('KPTU');
+                        setRekapFormat('kptu');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapGroupFilter.toLowerCase() === 'kptu' || rekapFormat === 'kptu'
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🏛️</span>
+                      <span>Khusus KPTU</span>
+                    </button>
+                    {groupedByOrg.filter(g =>
+                      g.groupOrg.toLowerCase() !== 'fakultas' &&
+                      g.groupOrg.toLowerCase() !== 'pusat studi' &&
+                      !g.groupOrg.toLowerCase().includes('penunjang') &&
+                      !g.groupOrg.toLowerCase().includes('upu') &&
+                      g.groupOrg.toLowerCase() !== 'kptu'
+                    ).map((g) => (
+                      <button
+                        key={g.groupOrg}
+                        type="button"
+                        onClick={() => setRekapGroupFilter(g.groupOrg)}
+                        className={`px-2.5 py-1 rounded-lg transition-all hidden md:inline-block cursor-pointer ${rekapGroupFilter.toLowerCase() === g.groupOrg.toLowerCase()
+                          ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                          : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                      >
+                        {g.groupOrg}
+                      </button>
+                    ))}
+                  </div>
 
-                {/* Export Kertas Kerja Lengkap 8 Sheet Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openExcelExportModal('proposal')}
-                  disabled={isExportingKertasKerja}
-                  className="h-8 px-2.5 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-                  title="Export Excel Kertas Kerja Lengkap (Semua DB & 5 Format Rekap Unit)"
-                >
-                  <FileSpreadsheet size={13} className="text-indigo-600" />
-                  <span>Kertas Kerja (8 Sheet)</span>
-                </Button>
+                  {/* Export Word Landscape Button */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportWordUnitRekap}
+                    className="h-8 px-2.5 rounded-xl border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                    title="Export Word (Landscape)"
+                  >
+                    <FileText size={13} className="text-sky-600" />
+                    <span>Word</span>
+                  </Button>
 
-                <Badge variant="outline" className="text-xs font-bold font-mono bg-white">
-                  {displayedRekapTotals.totalUnits} Unit
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0 overflow-x-auto">
-              <Table className={rekapFormat === 'kptu' ? 'min-w-[1350px]' : rekapFormat === 'pusdi' ? 'min-w-[1350px]' : rekapFormat === 'upu' ? 'min-w-[1450px]' : 'min-w-[1550px]'}>
-                <TableHeader className="bg-gray-100/90 border-b border-gray-200 text-gray-600 font-black uppercase text-[10px] tracking-wider">
-                  {rekapFormat === 'kptu' ? (
-                    /* Header Format KPTU (9 Kolom Utama: 0. Unit kerja, 1. Pagu, 2. Kerjasama, 3. Jumlah (1+2), 4. Pengeluaran Operasional, 5. Investasi (Belanja Modal), 6. Total Pengeluaran (4+5), 7. Surplus / Defisit Operasional (3-4), 8. Surplus / Defisit Anggaran (3-6)) */
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
-                        <button
-                          type="button"
-                          onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
-                          className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                            isAllRekapUnitsExpanded
+                  {/* Export Kertas Kerja Lengkap 8 Sheet Button */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleExportKertasKerjaLengkap()}
+                    disabled={isExportingKertasKerja}
+                    className="h-8 px-2.5 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                    title="Export Excel Kertas Kerja Lengkap (Semua DB & 5 Format Rekap Unit)"
+                  >
+                    <FileSpreadsheet size={13} className="text-indigo-600" />
+                    <span>Kertas Kerja (8 Sheet)</span>
+                  </Button>
+
+                  <Badge variant="outline" className="text-xs font-bold font-mono bg-white">
+                    {displayedRekapTotals.totalUnits} Unit
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 overflow-x-auto">
+                <Table className={rekapFormat === 'kptu' ? 'min-w-[1350px]' : rekapFormat === 'pusdi' ? 'min-w-[1350px]' : rekapFormat === 'upu' ? 'min-w-[1450px]' : 'min-w-[1550px]'}>
+                  <TableHeader className="bg-gray-100/90 border-b border-gray-200 text-gray-600 font-black uppercase text-[10px] tracking-wider">
+                    {rekapFormat === 'kptu' ? (
+                      /* Header Format KPTU (9 Kolom Utama: 0. Unit kerja, 1. Pagu, 2. Kerjasama, 3. Jumlah (1+2), 4. Pengeluaran Operasional, 5. Investasi (Belanja Modal), 6. Total Pengeluaran (4+5), 7. Surplus / Defisit Operasional (3-4), 8. Surplus / Defisit Anggaran (3-6)) */
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
+                          <button
+                            type="button"
+                            onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
+                            className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllRekapUnitsExpanded
                               ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
                               : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}
-                          title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
-                        >
-                          {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                          <span>#</span>
-                        </button>
-                      </TableHead>
-                      <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
-                        0. Unit kerja
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[140px]">
-                        1. Pagu
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-700 text-xs uppercase font-bold min-w-[140px]">
-                        2. Kerjasama
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
-                        3. Jumlah (1+2)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
-                        4. Pengeluaran Operasional
-                      </TableHead>
-                      <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
-                        5. Investasi (Belanja Modal)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
-                        6. Total Pengeluaran (4+5)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
-                        7. Surplus / Defisit Operasional (3-4)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
-                        8. Surplus / Defisit Anggaran (3-6)
-                      </TableHead>
-                      <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
-                    </TableRow>
-                  ) : rekapFormat === 'upu' ? (
-                    /* Header Format UPU (10 Kolom Utama: 0 Unit Kerja, 1 Subsidi, 2 Penerimaan, 3 Luncuran, 4 Jml Sumber Pembiayaan, 5 Pengeluaran Ops, 6 Investasi Modal, 7 Total Pengeluaran, 8 Surplus/Defisit Ops, 9 Surplus/Defisit Anggaran) */
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
-                        <button
-                          type="button"
-                          onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
-                          className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                            isAllRekapUnitsExpanded
+                              }`}
+                            title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
+                          >
+                            {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                            <span>#</span>
+                          </button>
+                        </TableHead>
+                        <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
+                          0. Unit kerja
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[140px]">
+                          1. Pagu
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-700 text-xs uppercase font-bold min-w-[140px]">
+                          2. Kerjasama
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
+                          3. Jumlah (1+2)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
+                          4. Pengeluaran Operasional
+                        </TableHead>
+                        <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
+                          5. Investasi (Belanja Modal)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
+                          6. Total Pengeluaran (4+5)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
+                          7. Surplus / Defisit Operasional (3-4)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
+                          8. Surplus / Defisit Anggaran (3-6)
+                        </TableHead>
+                        <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
+                      </TableRow>
+                    ) : rekapFormat === 'upu' ? (
+                      /* Header Format UPU (10 Kolom Utama: 0 Unit Kerja, 1 Subsidi, 2 Penerimaan, 3 Luncuran, 4 Jml Sumber Pembiayaan, 5 Pengeluaran Ops, 6 Investasi Modal, 7 Total Pengeluaran, 8 Surplus/Defisit Ops, 9 Surplus/Defisit Anggaran) */
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
+                          <button
+                            type="button"
+                            onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
+                            className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllRekapUnitsExpanded
                               ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
                               : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}
-                          title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
-                        >
-                          {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                          <span>#</span>
-                        </button>
-                      </TableHead>
-                      <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
-                        0. Unit Kerja
-                      </TableHead>
-                      <TableHead className="text-right text-gray-500 text-xs uppercase font-bold min-w-[120px]">
-                        1. Subsidi
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
-                        2. Penerimaan
-                      </TableHead>
-                      <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
-                        3. Luncuran
-                      </TableHead>
-                      <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
-                        4. Jml Pembiayaan (1+2+3)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
-                        5. Pengeluaran Ops
-                      </TableHead>
-                      <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
-                        6. Investasi (Modal)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
-                        7. Total Pengeluaran (5+6)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
-                        8. Surplus/(Defisit) Ops (1+2-5)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
-                        9. Surplus/(Defisit) Anggaran (4-7)
-                      </TableHead>
-                      <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
-                    </TableRow>
-                  ) : rekapFormat === 'pusdi' ? (
-                    /* Header Format PUSDI (9 Kolom Utama: 0 Unit Kerja, 1 Penerimaan, 2 Luncuran, 3 Jml Sumber Pembiayaan, 4 Pengeluaran Ops, 5 Investasi Modal, 6 Total Pengeluaran, 7 Surplus/Defisit Ops, 8 Surplus/Defisit Anggaran) */
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
-                        <button
-                          type="button"
-                          onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
-                          className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                            isAllRekapUnitsExpanded
+                              }`}
+                            title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
+                          >
+                            {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                            <span>#</span>
+                          </button>
+                        </TableHead>
+                        <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
+                          0. Unit Kerja
+                        </TableHead>
+                        <TableHead className="text-right text-gray-500 text-xs uppercase font-bold min-w-[120px]">
+                          1. Subsidi
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
+                          2. Penerimaan
+                        </TableHead>
+                        <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
+                          3. Luncuran
+                        </TableHead>
+                        <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
+                          4. Jml Pembiayaan (1+2+3)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
+                          5. Pengeluaran Ops
+                        </TableHead>
+                        <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
+                          6. Investasi (Modal)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
+                          7. Total Pengeluaran (5+6)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
+                          8. Surplus/(Defisit) Ops (1+2-5)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
+                          9. Surplus/(Defisit) Anggaran (4-7)
+                        </TableHead>
+                        <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
+                      </TableRow>
+                    ) : rekapFormat === 'pusdi' ? (
+                      /* Header Format PUSDI (9 Kolom Utama: 0 Unit Kerja, 1 Penerimaan, 2 Luncuran, 3 Jml Sumber Pembiayaan, 4 Pengeluaran Ops, 5 Investasi Modal, 6 Total Pengeluaran, 7 Surplus/Defisit Ops, 8 Surplus/Defisit Anggaran) */
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
+                          <button
+                            type="button"
+                            onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
+                            className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllRekapUnitsExpanded
                               ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
                               : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}
-                          title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
-                        >
-                          {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                          <span>#</span>
-                        </button>
-                      </TableHead>
-                      <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
-                        0. Unit Kerja
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
-                        1. Penerimaan
-                      </TableHead>
-                      <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
-                        2. Luncuran
-                      </TableHead>
-                      <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
-                        3. Jml Sumber Pembiayaan (1+2)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
-                        4. Pengeluaran Operasional
-                      </TableHead>
-                      <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
-                        5. Investasi (Belanja Modal)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
-                        6. Total Pengeluaran (4+5)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
-                        7. Surplus/(Defisit) Ops (1-4)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
-                        8. Surplus/(Defisit) Anggaran (3-6)
-                      </TableHead>
-                      <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
-                    </TableRow>
-                  ) : (
-                    /* Header Format Fakultas (11 Kolom Standar: 0 Unit, 1 Pendidikan, 2 Non Pendidikan, 3 Jml Penerimaan, 4 Luncuran, 5 Jml Pembiayaan, 6 Ops, 7 Modal, 8 Total Pengeluaran, 9 S/D Ops, 10 S/D Anggaran) */
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
-                        <button
-                          type="button"
-                          onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
-                          className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${
-                            isAllRekapUnitsExpanded
+                              }`}
+                            title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
+                          >
+                            {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                            <span>#</span>
+                          </button>
+                        </TableHead>
+                        <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[240px]">
+                          0. Unit Kerja
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
+                          1. Penerimaan
+                        </TableHead>
+                        <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
+                          2. Luncuran
+                        </TableHead>
+                        <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
+                          3. Jml Sumber Pembiayaan (1+2)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
+                          4. Pengeluaran Operasional
+                        </TableHead>
+                        <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
+                          5. Investasi (Belanja Modal)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
+                          6. Total Pengeluaran (4+5)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
+                          7. Surplus/(Defisit) Ops (1-4)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
+                          8. Surplus/(Defisit) Anggaran (3-6)
+                        </TableHead>
+                        <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
+                      </TableRow>
+                    ) : (
+                      /* Header Format Fakultas (11 Kolom Standar: 0 Unit, 1 Pendidikan, 2 Non Pendidikan, 3 Jml Penerimaan, 4 Luncuran, 5 Jml Pembiayaan, 6 Ops, 7 Modal, 8 Total Pengeluaran, 9 S/D Ops, 10 S/D Anggaran) */
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="w-12 text-center text-gray-500 text-xs uppercase font-bold py-1 px-1">
+                          <button
+                            type="button"
+                            onClick={isAllRekapUnitsExpanded ? collapseAllRekapUnits : expandAllRekapUnits}
+                            className={`px-1.5 py-1 mx-auto rounded-md flex items-center justify-center gap-1 font-black text-[11px] transition-all shadow-2xs cursor-pointer border ${isAllRekapUnitsExpanded
                               ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
                               : 'bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}
-                          title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
-                        >
-                          {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                          <span>#</span>
-                        </button>
-                      </TableHead>
-                      <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[230px]">
-                        0. Unit Kerja
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[140px]">
-                        {rekapFormat === 'fakultas_alokasi' ? '1. Pen. Pendidikan (Alokasi)' : '1. Pen. Pendidikan'}
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-700 text-xs uppercase font-bold min-w-[140px]">
-                        {rekapFormat === 'fakultas_alokasi' ? '2. Pen. Non Pendidikan (Alokasi)' : '2. Pen. Non Pendidikan'}
-                      </TableHead>
-                      <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
-                        3. Jml Penerimaan (1+2)
-                      </TableHead>
-                      <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
-                        4. Luncuran
-                      </TableHead>
-                      <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
-                        5. Jml Pembiayaan (3+4)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
-                        6. Pengeluaran Ops
-                      </TableHead>
-                      <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
-                        7. Investasi (Modal)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
-                        8. Total Pengeluaran (6+7)
-                      </TableHead>
-                      <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
-                        9. Surplus/(Defisit) Ops (3-6)
-                      </TableHead>
-                      <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
-                        10. Surplus/(Defisit) Anggaran (5-8)
-                      </TableHead>
-                      <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
-                    </TableRow>
-                  )}
-                </TableHeader>
-                <TableBody>
-                  {displayedRekapGroups.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={rekapFormat === 'kptu' ? 11 : rekapFormat === 'upu' ? 12 : rekapFormat === 'pusdi' ? 11 : 13} className="text-center py-12 text-gray-400 font-medium">
-                        Tidak ada data unit kerja yang sesuai kriteria filter.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    displayedRekapGroups.map((group) => {
-                      return (
-                        <React.Fragment key={group.groupOrg}>
-                          {/* Header Group Organisasi dari Master gov_units */}
-                          <TableRow className="bg-indigo-50/80 border-t-2 border-b border-indigo-200 hover:bg-indigo-50/90">
-                            <TableCell colSpan={rekapFormat === 'kptu' ? 11 : rekapFormat === 'upu' ? 12 : rekapFormat === 'pusdi' ? 11 : 13} className="px-4 py-2.5">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 font-black text-xs text-indigo-950 uppercase tracking-wide">
-                                  <Building2 size={15} className="text-indigo-600" />
-                                  <span>GROUP: {group.groupOrg}</span>
-                                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
-                                    {group.units.length} Unit Kerja
-                                  </span>
+                              }`}
+                            title={isAllRekapUnitsExpanded ? "Tutup Semua Rincian Unit Kerja" : "Buka Semua Rincian Unit Kerja"}
+                          >
+                            {isAllRekapUnitsExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                            <span>#</span>
+                          </button>
+                        </TableHead>
+                        <TableHead className="text-gray-700 text-xs uppercase font-bold min-w-[230px]">
+                          0. Unit Kerja
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-800 text-xs uppercase font-bold min-w-[140px]">
+                          {rekapFormat === 'fakultas_alokasi' ? '1. Pen. Pendidikan (Alokasi)' : '1. Pen. Pendidikan'}
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-700 text-xs uppercase font-bold min-w-[140px]">
+                          {rekapFormat === 'fakultas_alokasi' ? '2. Pen. Non Pendidikan (Alokasi)' : '2. Pen. Non Pendidikan'}
+                        </TableHead>
+                        <TableHead className="text-right text-emerald-950 text-xs uppercase font-black min-w-[150px] bg-emerald-50/60">
+                          3. Jml Penerimaan (1+2)
+                        </TableHead>
+                        <TableHead className="text-right text-teal-800 text-xs uppercase font-bold min-w-[140px]">
+                          4. Luncuran
+                        </TableHead>
+                        <TableHead className="text-right text-teal-950 text-xs uppercase font-black min-w-[160px] bg-teal-50/60">
+                          5. Jml Pembiayaan (3+4)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-800 text-xs uppercase font-bold min-w-[150px]">
+                          6. Pengeluaran Ops
+                        </TableHead>
+                        <TableHead className="text-right text-amber-800 text-xs uppercase font-bold min-w-[140px]">
+                          7. Investasi (Modal)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[150px] bg-indigo-50/60">
+                          8. Total Pengeluaran (6+7)
+                        </TableHead>
+                        <TableHead className="text-right text-slate-900 text-xs uppercase font-bold min-w-[160px]">
+                          9. Surplus/(Defisit) Ops (3-6)
+                        </TableHead>
+                        <TableHead className="text-right text-indigo-950 text-xs uppercase font-black min-w-[170px] bg-slate-50">
+                          10. Surplus/(Defisit) Anggaran (5-8)
+                        </TableHead>
+                        <TableHead className="text-center text-gray-500 text-xs uppercase font-bold w-14">Aksi</TableHead>
+                      </TableRow>
+                    )}
+                  </TableHeader>
+                  <TableBody>
+                    {displayedRekapGroups.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={rekapFormat === 'kptu' ? 11 : rekapFormat === 'upu' ? 12 : rekapFormat === 'pusdi' ? 11 : 13} className="text-center py-12 text-gray-400 font-medium">
+                          Tidak ada data unit kerja yang sesuai kriteria filter.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      displayedRekapGroups.map((group) => {
+                        return (
+                          <React.Fragment key={group.groupOrg}>
+                            {/* Header Group Organisasi dari Master gov_units */}
+                            <TableRow className="bg-indigo-50/80 border-t-2 border-b border-indigo-200 hover:bg-indigo-50/90">
+                              <TableCell colSpan={rekapFormat === 'kptu' ? 11 : rekapFormat === 'upu' ? 12 : rekapFormat === 'pusdi' ? 11 : 13} className="px-4 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 font-black text-xs text-indigo-950 uppercase tracking-wide">
+                                    <Building2 size={15} className="text-indigo-600" />
+                                    <span>GROUP: {group.groupOrg}</span>
+                                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                                      {group.units.length} Unit Kerja
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] font-bold font-mono text-indigo-900 flex flex-wrap items-center gap-3">
+                                    <span className="text-teal-800 font-black">
+                                      {rekapFormat === 'kptu'
+                                        ? `Jumlah (1+2): Rp ${formatRp(group.totalJumlahKptu || 0)}`
+                                        : `Pembiayaan: Rp ${formatRp(group.totalSumberPembiayaan)}`}
+                                    </span>
+                                    <span>•</span>
+                                    <span className="text-indigo-950 font-black">Pengeluaran: Rp {formatRp(group.totalPengeluaran)}</span>
+                                    <span>•</span>
+                                    <span className={(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran) >= 0 ? 'text-emerald-700 font-black' : 'text-rose-700 font-black'}>
+                                      S/D Anggaran: {(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran) < 0 && '- '}Rp {formatRp(Math.abs(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran))}
+                                    </span>
+                                  </div>
                                 </div>
-                                <div className="text-[11px] font-bold font-mono text-indigo-900 flex flex-wrap items-center gap-3">
-                                  <span className="text-teal-800 font-black">
-                                    {rekapFormat === 'kptu' 
-                                      ? `Jumlah (1+2): Rp ${formatRp(group.totalJumlahKptu || 0)}` 
-                                      : `Pembiayaan: Rp ${formatRp(group.totalSumberPembiayaan)}`}
-                                  </span>
-                                  <span>•</span>
-                                  <span className="text-indigo-950 font-black">Pengeluaran: Rp {formatRp(group.totalPengeluaran)}</span>
-                                  <span>•</span>
-                                  <span className={(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran) >= 0 ? 'text-emerald-700 font-black' : 'text-rose-700 font-black'}>
-                                    S/D Anggaran: {(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran) < 0 && '- '}Rp {formatRp(Math.abs(rekapFormat === 'kptu' ? (group.totalSurplusDefisitAnggaranKptu || 0) : group.totalSurplusDefisitAnggaran))}
-                                  </span>
-                                </div>
-                              </div>
-                            </TableCell>
-                          </TableRow>
+                              </TableCell>
+                            </TableRow>
 
-                          {/* Baris per Unit Kerja dalam Group */}
-                          {group.units.map((item, uIdx) => {
-                            const isUnitExpanded = expandedRekapUnits.has(item.unit);
+                            {/* Baris per Unit Kerja dalam Group */}
+                            {group.units.map((item, uIdx) => {
+                              const isUnitExpanded = expandedRekapUnits.has(item.unit);
 
-                            if (rekapFormat === 'kptu') {
-                              return (
-                                <React.Fragment key={item.unit || uIdx}>
-                                  <TableRow 
-                                    onClick={() => toggleRekapUnit(item.unit)}
-                                    className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
-                                  >
-                                    <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
-                                      <div className="flex items-center justify-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleRekapUnit(item.unit)}
-                                          className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${
-                                            isUnitExpanded
+                              if (rekapFormat === 'kptu') {
+                                return (
+                                  <React.Fragment key={item.unit || uIdx}>
+                                    <TableRow
+                                      onClick={() => toggleRekapUnit(item.unit)}
+                                      className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
+                                    >
+                                      <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
+                                        <div className="flex items-center justify-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleRekapUnit(item.unit)}
+                                            className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${isUnitExpanded
                                               ? 'bg-indigo-600 text-white hover:bg-indigo-700'
                                               : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
-                                          }`}
-                                        >
-                                          {isUnitExpanded ? <Minus size={11} /> : <Plus size={11} />}
-                                        </button>
-                                        <span>{uIdx + 1}</span>
-                                      </div>
-                                    </TableCell>
-                                    <TableCell className="align-middle py-2.5">
-                                      <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
-                                        <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-                                        <div>
-                                          <span>{item.unit}</span>
-                                          <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
-                                            <span>{item.count.toLocaleString('id-ID')} usulan</span>
-                                            <span>•</span>
-                                            <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                              }`}
+                                          >
+                                            {isUnitExpanded ? <Minus size={11} /> : <Plus size={11} />}
+                                          </button>
+                                          <span>{uIdx + 1}</span>
+                                        </div>
+                                      </TableCell>
+                                      <TableCell className="align-middle py-2.5">
+                                        <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
+                                          <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                                          <div>
+                                            <span>{item.unit}</span>
+                                            <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
+                                              <span>{item.count.toLocaleString('id-ID')} usulan</span>
+                                              <span>•</span>
+                                              <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                            </div>
                                           </div>
                                         </div>
-                                      </div>
-                                    </TableCell>
-
-                                    {/* 1. Pagu */}
-                                    <TableCell className="text-right align-middle font-mono text-emerald-800 py-2.5">
-                                      Rp {formatRp(item.pagu || 0)}
-                                    </TableCell>
-
-                                    {/* 2. Kerjasama */}
-                                    <TableCell className="text-right align-middle font-mono text-emerald-700 py-2.5">
-                                      Rp {formatRp(item.kerjasama || 0)}
-                                    </TableCell>
-
-                                    {/* 3. Jumlah (1+2) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-emerald-950 bg-emerald-50/40 py-2.5">
-                                      Rp {formatRp(item.jumlahKptu || 0)}
-                                    </TableCell>
-
-                                    {/* 4. Pengeluaran Operasional */}
-                                    <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
-                                      Rp {formatRp(item.operasional)}
-                                    </TableCell>
-
-                                    {/* 5. Investasi (Belanja Modal) */}
-                                    <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
-                                      Rp {formatRp(item.modal)}
-                                    </TableCell>
-
-                                    {/* 6. Total Pengeluaran (4+5) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
-                                      Rp {formatRp(item.totalPengeluaran)}
-                                    </TableCell>
-
-                                    {/* 7. Surplus / Defisit Operasional (3-4) */}
-                                    <TableCell className="text-right align-middle font-mono font-bold py-2.5">
-                                      <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${
-                                        (item.surplusDefisitOperasionalKptu || 0) >= 0 
-                                          ? 'bg-emerald-50 text-emerald-700' 
-                                          : 'bg-rose-50 text-rose-700'
-                                      }`}>
-                                        {(item.surplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasionalKptu || 0))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* 8. Surplus / Defisit Anggaran (3-6) */}
-                                    <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
-                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${
-                                        (item.surplusDefisitAnggaranKptu || 0) >= 0 
-                                          ? 'bg-emerald-100/80 text-emerald-800 font-black' 
-                                          : 'bg-rose-100/80 text-rose-800 font-black'
-                                      }`}>
-                                        {(item.surplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaranKptu || 0))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* Aksi */}
-                                    <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => toggleRekapUnit(item.unit)}
-                                        className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                          isUnitExpanded 
-                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' 
-                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                        }`}
-                                        title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                      >
-                                        {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                        <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-
-                                  {/* INLINE HIERARCHICAL TABLE PER UNIT (KPTU) */}
-                                  {isUnitExpanded && (
-                                    <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
-                                      <TableCell colSpan={11} className="p-1 sm:p-2">
-                                        <UnitDetailHierarchyTable
-                                          unitData={item}
-                                          rekapFormat="kptu"
-                                          formatRp={formatRp}
-                                          modeLaporan={modeLaporan}
-                                          expandAllTrigger={rekapExpandAllTrigger}
-                                        />
                                       </TableCell>
-                                    </TableRow>
-                                  )}
-                                </React.Fragment>
-                              );
-                            }
 
-                            if (rekapFormat === 'upu') {
-                              return (
-                                <React.Fragment key={item.unit || uIdx}>
-                                  <TableRow 
-                                    onClick={() => toggleRekapUnit(item.unit)}
-                                    className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
-                                  >
-                                    <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
-                                      <div className="flex items-center justify-center gap-1.5">
-                                        <button
-                                          type="button"
+                                      {/* 1. Pagu */}
+                                      <TableCell className="text-right align-middle font-mono text-emerald-800 py-2.5">
+                                        Rp {formatRp(item.pagu || 0)}
+                                      </TableCell>
+
+                                      {/* 2. Kerjasama */}
+                                      <TableCell className="text-right align-middle font-mono text-emerald-700 py-2.5">
+                                        Rp {formatRp(item.kerjasama || 0)}
+                                      </TableCell>
+
+                                      {/* 3. Jumlah (1+2) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-emerald-950 bg-emerald-50/40 py-2.5">
+                                        Rp {formatRp(item.jumlahKptu || 0)}
+                                      </TableCell>
+
+                                      {/* 4. Pengeluaran Operasional */}
+                                      <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
+                                        Rp {formatRp(item.operasional)}
+                                      </TableCell>
+
+                                      {/* 5. Investasi (Belanja Modal) */}
+                                      <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
+                                        Rp {formatRp(item.modal)}
+                                      </TableCell>
+
+                                      {/* 6. Total Pengeluaran (4+5) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
+                                        Rp {formatRp(item.totalPengeluaran)}
+                                      </TableCell>
+
+                                      {/* 7. Surplus / Defisit Operasional (3-4) */}
+                                      <TableCell className="text-right align-middle font-mono font-bold py-2.5">
+                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${(item.surplusDefisitOperasionalKptu || 0) >= 0
+                                          ? 'bg-emerald-50 text-emerald-700'
+                                          : 'bg-rose-50 text-rose-700'
+                                          }`}>
+                                          {(item.surplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasionalKptu || 0))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* 8. Surplus / Defisit Anggaran (3-6) */}
+                                      <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
+                                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${(item.surplusDefisitAnggaranKptu || 0) >= 0
+                                          ? 'bg-emerald-100/80 text-emerald-800 font-black'
+                                          : 'bg-rose-100/80 text-rose-800 font-black'
+                                          }`}>
+                                          {(item.surplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaranKptu || 0))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* Aksi */}
+                                      <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
                                           onClick={() => toggleRekapUnit(item.unit)}
-                                          className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${
-                                            isUnitExpanded
-                                              ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
-                                          }`}
+                                          className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                            }`}
                                           title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
                                         >
-                                          {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
-                                        </button>
-                                        <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
-                                      </div>
-                                    </TableCell>
-
-                                    {/* 0. Unit Kerja */}
-                                    <TableCell className="align-middle py-2.5">
-                                      <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
-                                        <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-                                        <div>
-                                          <span>{item.unit}</span>
-                                          <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
-                                            <span>{item.count.toLocaleString('id-ID')} usulan</span>
-                                            <span>•</span>
-                                            <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </TableCell>
-
-                                    {/* 1. Subsidi (Dari tbl gov_pagu_anggaran Pagu Awal) */}
-                                    <TableCell className="text-right align-middle font-mono text-emerald-800 py-2.5">
-                                      Rp {formatRp(item.subsidi ?? item.pagu ?? 0)}
-                                    </TableCell>
-
-                                    {/* 2. Penerimaan */}
-                                    <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
-                                      Rp {formatRp(item.jumlahPenerimaan)}
-                                    </TableCell>
-
-                                    {/* 3. Luncuran */}
-                                    <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
-                                      Rp {formatRp(item.luncuran)}
-                                    </TableCell>
-
-                                    {/* 4. Jml Sumber Pembiayaan (1+2+3) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
-                                      Rp {formatRp(item.sumberPembiayaanUpu)}
-                                    </TableCell>
-
-                                    {/* 5. Pengeluaran Operasional */}
-                                    <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
-                                      Rp {formatRp(item.operasional)}
-                                    </TableCell>
-
-                                    {/* 6. Investasi (Belanja Modal) */}
-                                    <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
-                                      Rp {formatRp(item.modal)}
-                                    </TableCell>
-
-                                    {/* 7. Total Pengeluaran (5+6) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
-                                      Rp {formatRp(item.totalPengeluaran)}
-                                    </TableCell>
-
-                                    {/* 8. Surplus / (Defisit) Operasional (1+2-5) */}
-                                    <TableCell className="text-right align-middle font-mono font-bold py-2.5">
-                                      <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${
-                                        item.surplusDefisitOperasionalUpu >= 0 
-                                          ? 'bg-emerald-50 text-emerald-700' 
-                                          : 'bg-rose-50 text-rose-700'
-                                      }`}>
-                                        {item.surplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasionalUpu))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* 9. Surplus / (Defisit) Anggaran (4-7) */}
-                                    <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
-                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${
-                                        item.surplusDefisitAnggaranUpu >= 0 
-                                          ? 'bg-emerald-100/80 text-emerald-800 font-black' 
-                                          : 'bg-rose-100/80 text-rose-800 font-black'
-                                      }`}>
-                                        {item.surplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaranUpu))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* Aksi */}
-                                    <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => toggleRekapUnit(item.unit)}
-                                        className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                          isUnitExpanded 
-                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' 
-                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                        }`}
-                                        title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                      >
-                                        {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                        <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-
-                                  {/* INLINE HIERARCHICAL TABLE PER UNIT (UPU) */}
-                                  {isUnitExpanded && (
-                                    <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
-                                      <TableCell colSpan={12} className="p-1 sm:p-2">
-                                        <UnitDetailHierarchyTable
-                                          unitData={item}
-                                          rekapFormat="upu"
-                                          formatRp={formatRp}
-                                          modeLaporan={modeLaporan}
-                                          expandAllTrigger={rekapExpandAllTrigger}
-                                        />
+                                          {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
                                       </TableCell>
                                     </TableRow>
-                                  )}
-                                </React.Fragment>
-                              );
-                            }
 
-                            if (rekapFormat === 'pusdi') {
+                                    {/* INLINE HIERARCHICAL TABLE PER UNIT (KPTU) */}
+                                    {isUnitExpanded && (
+                                      <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
+                                        <TableCell colSpan={11} className="p-1 sm:p-2">
+                                          <UnitDetailHierarchyTable
+                                            unitData={item}
+                                            rekapFormat="kptu"
+                                            formatRp={formatRp}
+                                            modeLaporan={modeLaporan}
+                                            expandAllTrigger={rekapExpandAllTrigger}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              }
+
+                              if (rekapFormat === 'upu') {
+                                return (
+                                  <React.Fragment key={item.unit || uIdx}>
+                                    <TableRow
+                                      onClick={() => toggleRekapUnit(item.unit)}
+                                      className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
+                                    >
+                                      <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
+                                        <div className="flex items-center justify-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleRekapUnit(item.unit)}
+                                            className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                              ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                                              }`}
+                                            title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                          >
+                                            {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                          </button>
+                                          <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
+                                        </div>
+                                      </TableCell>
+
+                                      {/* 0. Unit Kerja */}
+                                      <TableCell className="align-middle py-2.5">
+                                        <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
+                                          <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                                          <div>
+                                            <span>{item.unit}</span>
+                                            <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
+                                              <span>{item.count.toLocaleString('id-ID')} usulan</span>
+                                              <span>•</span>
+                                              <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </TableCell>
+
+                                      {/* 1. Subsidi (Dari tbl gov_pagu_anggaran Pagu Awal) */}
+                                      <TableCell className="text-right align-middle font-mono text-emerald-800 py-2.5">
+                                        Rp {formatRp(item.subsidi ?? item.pagu ?? 0)}
+                                      </TableCell>
+
+                                      {/* 2. Penerimaan */}
+                                      <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
+                                        Rp {formatRp(item.jumlahPenerimaan)}
+                                      </TableCell>
+
+                                      {/* 3. Luncuran */}
+                                      <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
+                                        Rp {formatRp(item.luncuran)}
+                                      </TableCell>
+
+                                      {/* 4. Jml Sumber Pembiayaan (1+2+3) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
+                                        Rp {formatRp(item.sumberPembiayaanUpu)}
+                                      </TableCell>
+
+                                      {/* 5. Pengeluaran Operasional */}
+                                      <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
+                                        Rp {formatRp(item.operasional)}
+                                      </TableCell>
+
+                                      {/* 6. Investasi (Belanja Modal) */}
+                                      <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
+                                        Rp {formatRp(item.modal)}
+                                      </TableCell>
+
+                                      {/* 7. Total Pengeluaran (5+6) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
+                                        Rp {formatRp(item.totalPengeluaran)}
+                                      </TableCell>
+
+                                      {/* 8. Surplus / (Defisit) Operasional (1+2-5) */}
+                                      <TableCell className="text-right align-middle font-mono font-bold py-2.5">
+                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${item.surplusDefisitOperasionalUpu >= 0
+                                          ? 'bg-emerald-50 text-emerald-700'
+                                          : 'bg-rose-50 text-rose-700'
+                                          }`}>
+                                          {item.surplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasionalUpu))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* 9. Surplus / (Defisit) Anggaran (4-7) */}
+                                      <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
+                                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${item.surplusDefisitAnggaranUpu >= 0
+                                          ? 'bg-emerald-100/80 text-emerald-800 font-black'
+                                          : 'bg-rose-100/80 text-rose-800 font-black'
+                                          }`}>
+                                          {item.surplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaranUpu))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* Aksi */}
+                                      <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => toggleRekapUnit(item.unit)}
+                                          className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                            }`}
+                                          title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                        >
+                                          {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
+                                      </TableCell>
+                                    </TableRow>
+
+                                    {/* INLINE HIERARCHICAL TABLE PER UNIT (UPU) */}
+                                    {isUnitExpanded && (
+                                      <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
+                                        <TableCell colSpan={12} className="p-1 sm:p-2">
+                                          <UnitDetailHierarchyTable
+                                            unitData={item}
+                                            rekapFormat="upu"
+                                            formatRp={formatRp}
+                                            modeLaporan={modeLaporan}
+                                            expandAllTrigger={rekapExpandAllTrigger}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              }
+
+                              if (rekapFormat === 'pusdi') {
+                                return (
+                                  <React.Fragment key={item.unit || uIdx}>
+                                    <TableRow
+                                      onClick={() => toggleRekapUnit(item.unit)}
+                                      className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
+                                    >
+                                      <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
+                                        <div className="flex items-center justify-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleRekapUnit(item.unit)}
+                                            className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                              ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                                              }`}
+                                            title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                          >
+                                            {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                          </button>
+                                          <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
+                                        </div>
+                                      </TableCell>
+
+                                      {/* 0. Unit Kerja */}
+                                      <TableCell className="align-middle py-2.5">
+                                        <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
+                                          <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                                          <div>
+                                            <span>{item.unit}</span>
+                                            <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
+                                              <span>{item.count.toLocaleString('id-ID')} usulan</span>
+                                              <span>•</span>
+                                              <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </TableCell>
+
+                                      {/* 1. Penerimaan */}
+                                      <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
+                                        Rp {formatRp(item.jumlahPenerimaan)}
+                                      </TableCell>
+
+                                      {/* 2. Luncuran */}
+                                      <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
+                                        Rp {formatRp(item.luncuran)}
+                                      </TableCell>
+
+                                      {/* 3. Jml Sumber Pembiayaan (1+2) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
+                                        Rp {formatRp(item.sumberPembiayaan)}
+                                      </TableCell>
+
+                                      {/* 4. Pengeluaran Operasional */}
+                                      <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
+                                        Rp {formatRp(item.operasional)}
+                                      </TableCell>
+
+                                      {/* 5. Investasi (Belanja Modal) */}
+                                      <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
+                                        Rp {formatRp(item.modal)}
+                                      </TableCell>
+
+                                      {/* 6. Total Pengeluaran (4+5) */}
+                                      <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
+                                        Rp {formatRp(item.totalPengeluaran)}
+                                      </TableCell>
+
+                                      {/* 7. Surplus / (Defisit) Operasional (1-4) */}
+                                      <TableCell className="text-right align-middle font-mono font-bold py-2.5">
+                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${item.surplusDefisitOperasional >= 0
+                                          ? 'bg-emerald-50 text-emerald-700'
+                                          : 'bg-rose-50 text-rose-700'
+                                          }`}>
+                                          {item.surplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasional))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* 8. Surplus / (Defisit) Anggaran (3-6) */}
+                                      <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
+                                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${item.surplusDefisitAnggaran >= 0
+                                          ? 'bg-emerald-100/80 text-emerald-800 font-black'
+                                          : 'bg-rose-100/80 text-rose-800 font-black'
+                                          }`}>
+                                          {item.surplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaran))}
+                                        </span>
+                                      </TableCell>
+
+                                      {/* Aksi */}
+                                      <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() => toggleRekapUnit(item.unit)}
+                                          className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                                            }`}
+                                          title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                        >
+                                          {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                          <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
+                                        </Button>
+                                      </TableCell>
+                                    </TableRow>
+
+                                    {/* INLINE HIERARCHICAL TABLE PER UNIT (PUSDI) */}
+                                    {isUnitExpanded && (
+                                      <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
+                                        <TableCell colSpan={11} className="p-1 sm:p-2">
+                                          <UnitDetailHierarchyTable
+                                            unitData={item}
+                                            rekapFormat="pusdi"
+                                            formatRp={formatRp}
+                                            modeLaporan={modeLaporan}
+                                            expandAllTrigger={rekapExpandAllTrigger}
+                                          />
+                                        </TableCell>
+                                      </TableRow>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              }
+
+                              // Format Fakultas (Original 11 Kolom)
                               return (
                                 <React.Fragment key={item.unit || uIdx}>
-                                  <TableRow 
+                                  <TableRow
                                     onClick={() => toggleRekapUnit(item.unit)}
                                     className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
                                   >
@@ -8836,611 +9159,462 @@ export default function RkaLaporanPage() {
                                         <button
                                           type="button"
                                           onClick={() => toggleRekapUnit(item.unit)}
-                                          className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${
-                                            isUnitExpanded
-                                              ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                              : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
-                                          }`}
-                                          title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                        >
-                                          {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
-                                        </button>
-                                        <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
-                                      </div>
-                                    </TableCell>
-
-                                    {/* 0. Unit Kerja */}
-                                    <TableCell className="align-middle py-2.5">
-                                      <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
-                                        <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-                                        <div>
-                                          <span>{item.unit}</span>
-                                          <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
-                                            <span>{item.count.toLocaleString('id-ID')} usulan</span>
-                                            <span>•</span>
-                                            <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </TableCell>
-
-                                    {/* 1. Penerimaan */}
-                                    <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
-                                      Rp {formatRp(item.jumlahPenerimaan)}
-                                    </TableCell>
-
-                                    {/* 2. Luncuran */}
-                                    <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
-                                      Rp {formatRp(item.luncuran)}
-                                    </TableCell>
-
-                                    {/* 3. Jml Sumber Pembiayaan (1+2) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
-                                      Rp {formatRp(item.sumberPembiayaan)}
-                                    </TableCell>
-
-                                    {/* 4. Pengeluaran Operasional */}
-                                    <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
-                                      Rp {formatRp(item.operasional)}
-                                    </TableCell>
-
-                                    {/* 5. Investasi (Belanja Modal) */}
-                                    <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
-                                      Rp {formatRp(item.modal)}
-                                    </TableCell>
-
-                                    {/* 6. Total Pengeluaran (4+5) */}
-                                    <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
-                                      Rp {formatRp(item.totalPengeluaran)}
-                                    </TableCell>
-
-                                    {/* 7. Surplus / (Defisit) Operasional (1-4) */}
-                                    <TableCell className="text-right align-middle font-mono font-bold py-2.5">
-                                      <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${
-                                        item.surplusDefisitOperasional >= 0 
-                                          ? 'bg-emerald-50 text-emerald-700' 
-                                          : 'bg-rose-50 text-rose-700'
-                                      }`}>
-                                        {item.surplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitOperasional))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* 8. Surplus / (Defisit) Anggaran (3-6) */}
-                                    <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
-                                      <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${
-                                        item.surplusDefisitAnggaran >= 0 
-                                          ? 'bg-emerald-100/80 text-emerald-800 font-black' 
-                                          : 'bg-rose-100/80 text-rose-800 font-black'
-                                      }`}>
-                                        {item.surplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(item.surplusDefisitAnggaran))}
-                                      </span>
-                                    </TableCell>
-
-                                    {/* Aksi */}
-                                    <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => toggleRekapUnit(item.unit)}
-                                        className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                          isUnitExpanded 
-                                            ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' 
-                                            : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                        }`}
-                                        title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                      >
-                                        {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                        <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
-                                      </Button>
-                                    </TableCell>
-                                  </TableRow>
-
-                                  {/* INLINE HIERARCHICAL TABLE PER UNIT (PUSDI) */}
-                                  {isUnitExpanded && (
-                                    <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
-                                      <TableCell colSpan={11} className="p-1 sm:p-2">
-                                        <UnitDetailHierarchyTable
-                                          unitData={item}
-                                          rekapFormat="pusdi"
-                                          formatRp={formatRp}
-                                          modeLaporan={modeLaporan}
-                                          expandAllTrigger={rekapExpandAllTrigger}
-                                        />
-                                      </TableCell>
-                                    </TableRow>
-                                  )}
-                                </React.Fragment>
-                              );
-                            }
-
-                            // Format Fakultas (Original 11 Kolom)
-                            return (
-                              <React.Fragment key={item.unit || uIdx}>
-                                <TableRow 
-                                  onClick={() => toggleRekapUnit(item.unit)}
-                                  className={`border-b border-gray-100 hover:bg-indigo-50/40 transition-colors text-xs cursor-pointer ${isUnitExpanded ? 'bg-indigo-50/50 font-medium' : ''}`}
-                                >
-                                  <TableCell className="text-center font-mono font-bold text-gray-400 align-middle py-2 px-1" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex items-center justify-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleRekapUnit(item.unit)}
-                                        className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${
-                                          isUnitExpanded
+                                          className={`w-5 h-5 rounded flex items-center justify-center text-[10px] font-bold transition-all shadow-2xs cursor-pointer ${isUnitExpanded
                                             ? 'bg-indigo-600 text-white hover:bg-indigo-700'
                                             : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
-                                        }`}
-                                        title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                      >
-                                        {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
-                                      </button>
-                                      <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
-                                    </div>
-                                  </TableCell>
+                                            }`}
+                                          title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                        >
+                                          {isUnitExpanded ? <Minus size={10} /> : <Plus size={10} />}
+                                        </button>
+                                        <span className="text-[10px] text-gray-400 font-mono hidden sm:inline">{uIdx + 1}</span>
+                                      </div>
+                                    </TableCell>
 
-                                  {/* 0. Unit Kerja */}
-                                  <TableCell className="align-middle py-2.5">
-                                    <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
-                                      <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-                                      <div>
-                                        <span>{item.unit}</span>
-                                        <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
-                                          <span>{item.count.toLocaleString('id-ID')} usulan</span>
-                                          <span>•</span>
-                                          <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                    {/* 0. Unit Kerja */}
+                                    <TableCell className="align-middle py-2.5">
+                                      <div className="font-bold text-gray-900 text-xs flex items-start gap-1.5">
+                                        <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
+                                        <div>
+                                          <span>{item.unit}</span>
+                                          <div className="text-[10px] text-gray-400 font-mono font-medium flex items-center gap-1.5">
+                                            <span>{item.count.toLocaleString('id-ID')} usulan</span>
+                                            <span>•</span>
+                                            <span className="text-emerald-700 font-semibold">{item.penerimaanCount.toLocaleString('id-ID')} penerimaan</span>
+                                          </div>
                                         </div>
                                       </div>
-                                    </div>
-                                  </TableCell>
+                                    </TableCell>
 
-                                  {/* 1. Penerimaan Pendidikan */}
-                                  <TableCell className="text-right align-middle font-mono text-gray-800 py-2.5">
-                                    Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.pendidikanAlokasi : item.pendidikan)}
-                                  </TableCell>
+                                    {/* 1. Penerimaan Pendidikan */}
+                                    <TableCell className="text-right align-middle font-mono text-gray-800 py-2.5">
+                                      Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.pendidikanAlokasi : item.pendidikan)}
+                                    </TableCell>
 
-                                  {/* 2. Penerimaan Non Pendidikan */}
-                                  <TableCell className="text-right align-middle font-mono text-gray-800 py-2.5">
-                                    Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.nonPendidikanAlokasi : item.nonPendidikan)}
-                                  </TableCell>
+                                    {/* 2. Penerimaan Non Pendidikan */}
+                                    <TableCell className="text-right align-middle font-mono text-gray-800 py-2.5">
+                                      Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.nonPendidikanAlokasi : item.nonPendidikan)}
+                                    </TableCell>
 
-                                  {/* 3. Jumlah Penerimaan (1+2) */}
-                                  <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
-                                    Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.jumlahPenerimaanAlokasi : item.jumlahPenerimaan)}
-                                  </TableCell>
+                                    {/* 3. Jumlah Penerimaan (1+2) */}
+                                    <TableCell className="text-right align-middle font-mono font-bold text-emerald-900 bg-emerald-50/30 py-2.5">
+                                      Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.jumlahPenerimaanAlokasi : item.jumlahPenerimaan)}
+                                    </TableCell>
 
-                                  {/* 4. Luncuran */}
-                                  <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
-                                    Rp {formatRp(item.luncuran)}
-                                  </TableCell>
+                                    {/* 4. Luncuran */}
+                                    <TableCell className="text-right align-middle font-mono text-teal-800 py-2.5">
+                                      Rp {formatRp(item.luncuran)}
+                                    </TableCell>
 
-                                  {/* 5. Jml Sumber Pembiayaan (3+4) */}
-                                  <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
-                                    Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.sumberPembiayaanAlokasi : item.sumberPembiayaan)}
-                                  </TableCell>
+                                    {/* 5. Jml Sumber Pembiayaan (3+4) */}
+                                    <TableCell className="text-right align-middle font-mono font-black text-teal-950 bg-teal-50/40 py-2.5">
+                                      Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? item.sumberPembiayaanAlokasi : item.sumberPembiayaan)}
+                                    </TableCell>
 
-                                  {/* 6. Pengeluaran Operasional */}
-                                  <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
-                                    Rp {formatRp(item.operasional)}
-                                  </TableCell>
+                                    {/* 6. Pengeluaran Operasional */}
+                                    <TableCell className="text-right align-middle font-mono text-slate-800 py-2.5">
+                                      Rp {formatRp(item.operasional)}
+                                    </TableCell>
 
-                                  {/* 7. Investasi (Belanja Modal) */}
-                                  <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
-                                    Rp {formatRp(item.modal)}
-                                  </TableCell>
+                                    {/* 7. Investasi (Belanja Modal) */}
+                                    <TableCell className="text-right align-middle font-mono text-amber-900 py-2.5">
+                                      Rp {formatRp(item.modal)}
+                                    </TableCell>
 
-                                  {/* 8. Total Pengeluaran (6+7) */}
-                                  <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
-                                    Rp {formatRp(item.totalPengeluaran)}
-                                  </TableCell>
+                                    {/* 8. Total Pengeluaran (6+7) */}
+                                    <TableCell className="text-right align-middle font-mono font-black text-indigo-950 bg-indigo-50/30 py-2.5">
+                                      Rp {formatRp(item.totalPengeluaran)}
+                                    </TableCell>
 
-                                  {/* 9. Surplus / (Defisit) Operasional (3-6) */}
-                                  <TableCell className="text-right align-middle font-mono font-bold py-2.5">
-                                    {(() => {
-                                      const sdo = rekapFormat === 'fakultas_alokasi' ? item.surplusDefisitOperasionalAlokasi : item.surplusDefisitOperasional;
-                                      return (
-                                        <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${
-                                          sdo >= 0 
-                                            ? 'bg-emerald-50 text-emerald-700' 
+                                    {/* 9. Surplus / (Defisit) Operasional (3-6) */}
+                                    <TableCell className="text-right align-middle font-mono font-bold py-2.5">
+                                      {(() => {
+                                        const sdo = rekapFormat === 'fakultas_alokasi' ? item.surplusDefisitOperasionalAlokasi : item.surplusDefisitOperasional;
+                                        return (
+                                          <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] ${sdo >= 0
+                                            ? 'bg-emerald-50 text-emerald-700'
                                             : 'bg-rose-50 text-rose-700'
-                                        }`}>
-                                          {sdo < 0 && '- '}Rp {formatRp(Math.abs(sdo))}
-                                        </span>
-                                      );
-                                    })()}
-                                  </TableCell>
+                                            }`}>
+                                            {sdo < 0 && '- '}Rp {formatRp(Math.abs(sdo))}
+                                          </span>
+                                        );
+                                      })()}
+                                    </TableCell>
 
-                                  {/* 10. Surplus / (Defisit) Anggaran (5-8) */}
-                                  <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
-                                    {(() => {
-                                      const sda = rekapFormat === 'fakultas_alokasi' ? item.surplusDefisitAnggaranAlokasi : item.surplusDefisitAnggaran;
-                                      return (
-                                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${
-                                          sda >= 0 
-                                            ? 'bg-emerald-100/80 text-emerald-800 font-black' 
+                                    {/* 10. Surplus / (Defisit) Anggaran (5-8) */}
+                                    <TableCell className="text-right align-middle font-mono font-black bg-slate-50/80 py-2.5">
+                                      {(() => {
+                                        const sda = rekapFormat === 'fakultas_alokasi' ? item.surplusDefisitAnggaranAlokasi : item.surplusDefisitAnggaran;
+                                        return (
+                                          <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${sda >= 0
+                                            ? 'bg-emerald-100/80 text-emerald-800 font-black'
                                             : 'bg-rose-100/80 text-rose-800 font-black'
-                                        }`}>
-                                          {sda < 0 && '- '}Rp {formatRp(Math.abs(sda))}
-                                        </span>
-                                      );
-                                    })()}
-                                  </TableCell>
+                                            }`}>
+                                            {sda < 0 && '- '}Rp {formatRp(Math.abs(sda))}
+                                          </span>
+                                        );
+                                      })()}
+                                    </TableCell>
 
-                                  {/* Aksi */}
-                                  <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => toggleRekapUnit(item.unit)}
-                                      className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${
-                                        isUnitExpanded 
-                                          ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' 
+                                    {/* Aksi */}
+                                    <TableCell className="text-center align-middle py-2.5" onClick={(e) => e.stopPropagation()}>
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => toggleRekapUnit(item.unit)}
+                                        className={`h-7 px-2 text-xs font-bold rounded-lg border gap-1 transition-all shadow-2xs cursor-pointer ${isUnitExpanded
+                                          ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
                                           : 'border-slate-200 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
-                                      }`}
-                                      title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
-                                    >
-                                      {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
-                                      <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
-                                    </Button>
-                                  </TableCell>
-                                </TableRow>
-
-                                {/* INLINE HIERARCHICAL TABLE PER UNIT (FAKULTAS) */}
-                                {isUnitExpanded && (
-                                  <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
-                                    <TableCell colSpan={13} className="p-1 sm:p-2">
-                                      <UnitDetailHierarchyTable
-                                        unitData={item}
-                                        rekapFormat="fakultas"
-                                        formatRp={formatRp}
-                                        modeLaporan={modeLaporan}
-                                        expandAllTrigger={rekapExpandAllTrigger}
-                                      />
+                                          }`}
+                                        title={isUnitExpanded ? `Tutup rincian ${item.unit}` : `Buka rincian ${item.unit}`}
+                                      >
+                                        {isUnitExpanded ? <EyeOff size={13} /> : <Eye size={13} />}
+                                        <span className="text-[10px] hidden sm:inline">{isUnitExpanded ? 'Tutup' : 'Rincian'}</span>
+                                      </Button>
                                     </TableCell>
                                   </TableRow>
-                                )}
-                              </React.Fragment>
-                            );
-                          })}
 
-                          {/* Subtotal Baris per Group Org */}
-                          {rekapFormat === 'kptu' ? (
-                            <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
-                              <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
-                                SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
-                                Rp {formatRp(group.totalPagu || 0)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-700">
-                                Rp {formatRp(group.totalKerjasama || 0)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
-                                Rp {formatRp(group.totalJumlahKptu || 0)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
-                                Rp {formatRp(group.totalOperasional)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
-                                Rp {formatRp(group.totalModal)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
-                                Rp {formatRp(group.totalPengeluaran)}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-bold font-mono ${
-                                (group.totalSurplusDefisitOperasionalKptu || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                              }`}>
-                                {(group.totalSurplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasionalKptu || 0))}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${
-                                (group.totalSurplusDefisitAnggaranKptu || 0) >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                              }`}>
-                                {(group.totalSurplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaranKptu || 0))}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
-                            </TableRow>
-                          ) : rekapFormat === 'upu' ? (
-                            <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
-                              <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
-                                SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
-                                Rp {formatRp(group.totalSubsidi || group.totalPagu || 0)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
-                                Rp {formatRp(group.totalJumlahPenerimaan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
-                                Rp {formatRp(group.totalLuncuran)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
-                                Rp {formatRp(group.totalSumberPembiayaanUpu)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
-                                Rp {formatRp(group.totalOperasional)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
-                                Rp {formatRp(group.totalModal)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
-                                Rp {formatRp(group.totalPengeluaran)}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-bold font-mono ${
-                                group.totalSurplusDefisitOperasionalUpu >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                              }`}>
-                                {group.totalSurplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasionalUpu))}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${
-                                group.totalSurplusDefisitAnggaranUpu >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                              }`}>
-                                {group.totalSurplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaranUpu))}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
-                            </TableRow>
-                          ) : rekapFormat === 'pusdi' ? (
-                            <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
-                              <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
-                                SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
-                                Rp {formatRp(group.totalJumlahPenerimaan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
-                                Rp {formatRp(group.totalLuncuran)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
-                                Rp {formatRp(group.totalSumberPembiayaan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
-                                Rp {formatRp(group.totalOperasional)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
-                                Rp {formatRp(group.totalModal)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
-                                Rp {formatRp(group.totalPengeluaran)}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-bold font-mono ${
-                                group.totalSurplusDefisitOperasional >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                              }`}>
-                                {group.totalSurplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasional))}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${
-                                group.totalSurplusDefisitAnggaran >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                              }`}>
-                                {group.totalSurplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaran))}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
-                            </TableRow>
-                          ) : (
-                            <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
-                              <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
-                                SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-900">
-                                Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalPendidikanAlokasi : group.totalPendidikan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
-                                Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalNonPendidikanAlokasi : group.totalNonPendidikan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
-                                Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalJumlahPenerimaanAlokasi : group.totalJumlahPenerimaan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
-                                Rp {formatRp(group.totalLuncuran)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
-                                Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalSumberPembiayaanAlokasi : group.totalSumberPembiayaan)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
-                                Rp {formatRp(group.totalOperasional)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
-                                Rp {formatRp(group.totalModal)}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
-                                Rp {formatRp(group.totalPengeluaran)}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-bold font-mono ${
-                                (rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitOperasionalAlokasi : group.totalSurplusDefisitOperasional) >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                              }`}>
-                                {(() => {
-                                  const val = rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitOperasionalAlokasi : group.totalSurplusDefisitOperasional;
-                                  return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
-                                })()}
-                              </TableCell>
-                              <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${
-                                (rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitAnggaranAlokasi : group.totalSurplusDefisitAnggaran) >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                              }`}>
-                                {(() => {
-                                  const val = rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitAnggaranAlokasi : group.totalSurplusDefisitAnggaran;
-                                  return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
-                                })()}
-                              </TableCell>
-                              <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
-                            </TableRow>
-                          )}
-                        </React.Fragment>
-                      );
-                    })
+                                  {/* INLINE HIERARCHICAL TABLE PER UNIT (FAKULTAS) */}
+                                  {isUnitExpanded && (
+                                    <TableRow className="bg-slate-50/70 border-b-2 border-indigo-200">
+                                      <TableCell colSpan={13} className="p-1 sm:p-2">
+                                        <UnitDetailHierarchyTable
+                                          unitData={item}
+                                          rekapFormat="fakultas"
+                                          formatRp={formatRp}
+                                          modeLaporan={modeLaporan}
+                                          expandAllTrigger={rekapExpandAllTrigger}
+                                        />
+                                      </TableCell>
+                                    </TableRow>
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
+
+                            {/* Subtotal Baris per Group Org */}
+                            {rekapFormat === 'kptu' ? (
+                              <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
+                                <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
+                                  SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
+                                  Rp {formatRp(group.totalPagu || 0)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-700">
+                                  Rp {formatRp(group.totalKerjasama || 0)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
+                                  Rp {formatRp(group.totalJumlahKptu || 0)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
+                                  Rp {formatRp(group.totalOperasional)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
+                                  Rp {formatRp(group.totalModal)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
+                                  Rp {formatRp(group.totalPengeluaran)}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-bold font-mono ${(group.totalSurplusDefisitOperasionalKptu || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                                  }`}>
+                                  {(group.totalSurplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasionalKptu || 0))}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${(group.totalSurplusDefisitAnggaranKptu || 0) >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                                  }`}>
+                                  {(group.totalSurplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaranKptu || 0))}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
+                              </TableRow>
+                            ) : rekapFormat === 'upu' ? (
+                              <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
+                                <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
+                                  SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
+                                  Rp {formatRp(group.totalSubsidi || group.totalPagu || 0)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
+                                  Rp {formatRp(group.totalJumlahPenerimaan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
+                                  Rp {formatRp(group.totalLuncuran)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
+                                  Rp {formatRp(group.totalSumberPembiayaanUpu)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
+                                  Rp {formatRp(group.totalOperasional)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
+                                  Rp {formatRp(group.totalModal)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
+                                  Rp {formatRp(group.totalPengeluaran)}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-bold font-mono ${group.totalSurplusDefisitOperasionalUpu >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                                  }`}>
+                                  {group.totalSurplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasionalUpu))}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${group.totalSurplusDefisitAnggaranUpu >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                                  }`}>
+                                  {group.totalSurplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaranUpu))}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
+                              </TableRow>
+                            ) : rekapFormat === 'pusdi' ? (
+                              <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
+                                <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
+                                  SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
+                                  Rp {formatRp(group.totalJumlahPenerimaan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
+                                  Rp {formatRp(group.totalLuncuran)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
+                                  Rp {formatRp(group.totalSumberPembiayaan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
+                                  Rp {formatRp(group.totalOperasional)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
+                                  Rp {formatRp(group.totalModal)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
+                                  Rp {formatRp(group.totalPengeluaran)}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-bold font-mono ${group.totalSurplusDefisitOperasional >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                                  }`}>
+                                  {group.totalSurplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitOperasional))}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${group.totalSurplusDefisitAnggaran >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                                  }`}>
+                                  {group.totalSurplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(group.totalSurplusDefisitAnggaran))}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
+                              </TableRow>
+                            ) : (
+                              <TableRow className="bg-slate-100/90 font-bold border-b-2 border-slate-300 text-slate-900 text-xs">
+                                <TableCell colSpan={2} className="px-3 py-2 text-[11px] font-black uppercase text-right tracking-wider">
+                                  SUBTOTAL {group.groupOrg.toUpperCase()} ({group.units.length} UNIT)
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-900">
+                                  Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalPendidikanAlokasi : group.totalPendidikan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-emerald-800">
+                                  Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalNonPendidikanAlokasi : group.totalNonPendidikan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-emerald-950 bg-emerald-100/50">
+                                  Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalJumlahPenerimaanAlokasi : group.totalJumlahPenerimaan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-teal-800">
+                                  Rp {formatRp(group.totalLuncuran)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-teal-950 bg-teal-100/50">
+                                  Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? group.totalSumberPembiayaanAlokasi : group.totalSumberPembiayaan)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-slate-900">
+                                  Rp {formatRp(group.totalOperasional)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-bold font-mono text-amber-900">
+                                  Rp {formatRp(group.totalModal)}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-right font-black font-mono text-indigo-950 bg-indigo-100/50">
+                                  Rp {formatRp(group.totalPengeluaran)}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-bold font-mono ${(rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitOperasionalAlokasi : group.totalSurplusDefisitOperasional) >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                                  }`}>
+                                  {(() => {
+                                    const val = rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitOperasionalAlokasi : group.totalSurplusDefisitOperasional;
+                                    return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
+                                  })()}
+                                </TableCell>
+                                <TableCell className={`px-3 py-2 text-right font-black font-mono bg-slate-200/60 ${(rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitAnggaranAlokasi : group.totalSurplusDefisitAnggaran) >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                                  }`}>
+                                  {(() => {
+                                    const val = rekapFormat === 'fakultas_alokasi' ? group.totalSurplusDefisitAnggaranAlokasi : group.totalSurplusDefisitAnggaran;
+                                    return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
+                                  })()}
+                                </TableCell>
+                                <TableCell className="px-3 py-2 text-center text-gray-300">-</TableCell>
+                              </TableRow>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </TableBody>
+
+                  {/* Footer Total Keseluruhan */}
+                  {rekapFormat === 'kptu' ? (
+                    <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
+                      <tr>
+                        <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
+                          TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-emerald-800">
+                          Rp {formatRp(displayedRekapTotals.pagu || 0)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-emerald-700">
+                          Rp {formatRp(displayedRekapTotals.kerjasama || 0)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
+                          Rp {formatRp(displayedRekapTotals.jumlahKptu || 0)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-slate-900">
+                          Rp {formatRp(displayedRekapTotals.operasional)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-amber-900">
+                          Rp {formatRp(displayedRekapTotals.modal)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
+                          Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
+                        </td>
+                        <td className={`p-3 text-right font-bold font-mono ${(displayedRekapTotals.surplusDefisitOperasionalKptu || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                          }`}>
+                          {(displayedRekapTotals.surplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalKptu || 0))}
+                        </td>
+                        <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${(displayedRekapTotals.surplusDefisitAnggaranKptu || 0) >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                          }`}>
+                          {(displayedRekapTotals.surplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranKptu || 0))}
+                        </td>
+                        <td className="p-3 text-center text-gray-400 font-bold">
+                          -
+                        </td>
+                      </tr>
+                    </tfoot>
+                  ) : rekapFormat === 'upu' ? (
+                    <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
+                      <tr>
+                        <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
+                          TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-emerald-800">
+                          Rp {formatRp(displayedRekapTotals.subsidi || displayedRekapTotals.pagu || 0)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
+                          Rp {formatRp(displayedRekapTotals.jumlahPenerimaan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-teal-800">
+                          Rp {formatRp(displayedRekapTotals.luncuran)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
+                          Rp {formatRp(displayedRekapTotals.sumberPembiayaanUpu)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-slate-900">
+                          Rp {formatRp(displayedRekapTotals.operasional)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-amber-900">
+                          Rp {formatRp(displayedRekapTotals.modal)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
+                          Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
+                        </td>
+                        <td className={`p-3 text-right font-bold font-mono ${displayedRekapTotals.surplusDefisitOperasionalUpu >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                          }`}>
+                          {displayedRekapTotals.surplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalUpu))}
+                        </td>
+                        <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${displayedRekapTotals.surplusDefisitAnggaranUpu >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                          }`}>
+                          {displayedRekapTotals.surplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranUpu))}
+                        </td>
+                        <td className="p-3 text-center text-gray-400 font-bold">
+                          -
+                        </td>
+                      </tr>
+                    </tfoot>
+                  ) : rekapFormat === 'pusdi' ? (
+                    <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
+                      <tr>
+                        <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
+                          TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
+                          Rp {formatRp(displayedRekapTotals.jumlahPenerimaan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-teal-800">
+                          Rp {formatRp(displayedRekapTotals.luncuran)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
+                          Rp {formatRp(displayedRekapTotals.sumberPembiayaan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-slate-900">
+                          Rp {formatRp(displayedRekapTotals.operasional)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-amber-900">
+                          Rp {formatRp(displayedRekapTotals.modal)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
+                          Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
+                        </td>
+                        <td className={`p-3 text-right font-bold font-mono ${displayedRekapTotals.surplusDefisitOperasional >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                          }`}>
+                          {displayedRekapTotals.surplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}
+                        </td>
+                        <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${displayedRekapTotals.surplusDefisitAnggaran >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                          }`}>
+                          {displayedRekapTotals.surplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}
+                        </td>
+                        <td className="p-3 text-center text-gray-400 font-bold">
+                          -
+                        </td>
+                      </tr>
+                    </tfoot>
+                  ) : (
+                    <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
+                      <tr>
+                        <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
+                          TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-emerald-900">
+                          Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.pendidikanAlokasi : displayedRekapTotals.pendidikan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-emerald-800">
+                          Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.nonPendidikanAlokasi : displayedRekapTotals.nonPendidikan)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
+                          Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.jumlahPenerimaanAlokasi : displayedRekapTotals.jumlahPenerimaan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-teal-800">
+                          Rp {formatRp(displayedRekapTotals.luncuran)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
+                          Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.sumberPembiayaanAlokasi : displayedRekapTotals.sumberPembiayaan)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-slate-900">
+                          Rp {formatRp(displayedRekapTotals.operasional)}
+                        </td>
+                        <td className="p-3 text-right font-bold font-mono text-amber-900">
+                          Rp {formatRp(displayedRekapTotals.modal)}
+                        </td>
+                        <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
+                          Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
+                        </td>
+                        <td className={`p-3 text-right font-bold font-mono ${(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitOperasionalAlokasi : displayedRekapTotals.surplusDefisitOperasional) >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                          }`}>
+                          {(() => {
+                            const val = rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitOperasionalAlokasi : displayedRekapTotals.surplusDefisitOperasional;
+                            return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
+                          })()}
+                        </td>
+                        <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitAnggaranAlokasi : displayedRekapTotals.surplusDefisitAnggaran) >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                          }`}>
+                          {(() => {
+                            const val = rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitAnggaranAlokasi : displayedRekapTotals.surplusDefisitAnggaran;
+                            return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
+                          })()}
+                        </td>
+                        <td className="p-3 text-center text-gray-400 font-bold">
+                          -
+                        </td>
+                      </tr>
+                    </tfoot>
                   )}
-                </TableBody>
-
-                {/* Footer Total Keseluruhan */}
-                {rekapFormat === 'kptu' ? (
-                  <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
-                        TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-emerald-800">
-                        Rp {formatRp(displayedRekapTotals.pagu || 0)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-emerald-700">
-                        Rp {formatRp(displayedRekapTotals.kerjasama || 0)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
-                        Rp {formatRp(displayedRekapTotals.jumlahKptu || 0)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-slate-900">
-                        Rp {formatRp(displayedRekapTotals.operasional)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-amber-900">
-                        Rp {formatRp(displayedRekapTotals.modal)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
-                        Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
-                      </td>
-                      <td className={`p-3 text-right font-bold font-mono ${
-                        (displayedRekapTotals.surplusDefisitOperasionalKptu || 0) >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                      }`}>
-                        {(displayedRekapTotals.surplusDefisitOperasionalKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalKptu || 0))}
-                      </td>
-                      <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${
-                        (displayedRekapTotals.surplusDefisitAnggaranKptu || 0) >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                      }`}>
-                        {(displayedRekapTotals.surplusDefisitAnggaranKptu || 0) < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranKptu || 0))}
-                      </td>
-                      <td className="p-3 text-center text-gray-400 font-bold">
-                        -
-                      </td>
-                    </tr>
-                  </tfoot>
-                ) : rekapFormat === 'upu' ? (
-                  <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
-                        TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-emerald-800">
-                        Rp {formatRp(displayedRekapTotals.subsidi || displayedRekapTotals.pagu || 0)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
-                        Rp {formatRp(displayedRekapTotals.jumlahPenerimaan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-teal-800">
-                        Rp {formatRp(displayedRekapTotals.luncuran)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
-                        Rp {formatRp(displayedRekapTotals.sumberPembiayaanUpu)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-slate-900">
-                        Rp {formatRp(displayedRekapTotals.operasional)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-amber-900">
-                        Rp {formatRp(displayedRekapTotals.modal)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
-                        Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
-                      </td>
-                      <td className={`p-3 text-right font-bold font-mono ${
-                        displayedRekapTotals.surplusDefisitOperasionalUpu >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                      }`}>
-                        {displayedRekapTotals.surplusDefisitOperasionalUpu < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasionalUpu))}
-                      </td>
-                      <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${
-                        displayedRekapTotals.surplusDefisitAnggaranUpu >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                      }`}>
-                        {displayedRekapTotals.surplusDefisitAnggaranUpu < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaranUpu))}
-                      </td>
-                      <td className="p-3 text-center text-gray-400 font-bold">
-                        -
-                      </td>
-                    </tr>
-                  </tfoot>
-                ) : rekapFormat === 'pusdi' ? (
-                  <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
-                        TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
-                        Rp {formatRp(displayedRekapTotals.jumlahPenerimaan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-teal-800">
-                        Rp {formatRp(displayedRekapTotals.luncuran)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
-                        Rp {formatRp(displayedRekapTotals.sumberPembiayaan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-slate-900">
-                        Rp {formatRp(displayedRekapTotals.operasional)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-amber-900">
-                        Rp {formatRp(displayedRekapTotals.modal)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
-                        Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
-                      </td>
-                      <td className={`p-3 text-right font-bold font-mono ${
-                        displayedRekapTotals.surplusDefisitOperasional >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                      }`}>
-                        {displayedRekapTotals.surplusDefisitOperasional < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitOperasional))}
-                      </td>
-                      <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${
-                        displayedRekapTotals.surplusDefisitAnggaran >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                      }`}>
-                        {displayedRekapTotals.surplusDefisitAnggaran < 0 && '- '}Rp {formatRp(Math.abs(displayedRekapTotals.surplusDefisitAnggaran))}
-                      </td>
-                      <td className="p-3 text-center text-gray-400 font-bold">
-                        -
-                      </td>
-                    </tr>
-                  </tfoot>
-                ) : (
-                  <tfoot className="bg-slate-200/90 font-bold border-t-2 border-slate-400 text-slate-900 text-xs">
-                    <tr>
-                      <td colSpan={2} className="p-3 text-xs font-black uppercase tracking-wider text-slate-900">
-                        TOTAL {rekapGroupFilter === 'ALL' ? 'KESELURUHAN' : rekapGroupFilter.toUpperCase()} ({displayedRekapTotals.totalUnits} UNIT KERJA)
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-emerald-900">
-                        Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.pendidikanAlokasi : displayedRekapTotals.pendidikan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-emerald-800">
-                        Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.nonPendidikanAlokasi : displayedRekapTotals.nonPendidikan)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-emerald-950 bg-emerald-100/70">
-                        Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.jumlahPenerimaanAlokasi : displayedRekapTotals.jumlahPenerimaan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-teal-800">
-                        Rp {formatRp(displayedRekapTotals.luncuran)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-teal-950 bg-teal-100/70">
-                        Rp {formatRp(rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.sumberPembiayaanAlokasi : displayedRekapTotals.sumberPembiayaan)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-slate-900">
-                        Rp {formatRp(displayedRekapTotals.operasional)}
-                      </td>
-                      <td className="p-3 text-right font-bold font-mono text-amber-900">
-                        Rp {formatRp(displayedRekapTotals.modal)}
-                      </td>
-                      <td className="p-3 text-right font-black font-mono text-indigo-950 bg-indigo-100/70">
-                        Rp {formatRp(displayedRekapTotals.totalPengeluaran)}
-                      </td>
-                      <td className={`p-3 text-right font-bold font-mono ${
-                        (rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitOperasionalAlokasi : displayedRekapTotals.surplusDefisitOperasional) >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                      }`}>
-                        {(() => {
-                          const val = rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitOperasionalAlokasi : displayedRekapTotals.surplusDefisitOperasional;
-                          return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
-                        })()}
-                      </td>
-                      <td className={`p-3 text-right font-black font-mono bg-slate-300/80 ${
-                        (rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitAnggaranAlokasi : displayedRekapTotals.surplusDefisitAnggaran) >= 0 ? 'text-emerald-800' : 'text-rose-800'
-                      }`}>
-                        {(() => {
-                          const val = rekapFormat === 'fakultas_alokasi' ? displayedRekapTotals.surplusDefisitAnggaranAlokasi : displayedRekapTotals.surplusDefisitAnggaran;
-                          return `${val < 0 ? '- ' : ''}Rp ${formatRp(Math.abs(val))}`;
-                        })()}
-                      </td>
-                      <td className="p-3 text-center text-gray-400 font-bold">
-                        -
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </Table>
-            </CardContent>
-          </Card>
+                </Table>
+              </CardContent>
+            </Card>
           )
         ) : (
           /* ======================================================== */
@@ -9478,11 +9652,10 @@ export default function RkaLaporanPage() {
                       setActiveDetailSubtab('belanja');
                       setCurrentAkunPage(1);
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      activeDetailSubtab === 'belanja'
-                        ? 'bg-white text-indigo-950 shadow-xs font-black'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${activeDetailSubtab === 'belanja'
+                      ? 'bg-white text-indigo-950 shadow-xs font-black'
+                      : 'text-slate-600 hover:text-slate-900'
+                      }`}
                   >
                     📋 Rincian Belanja ({allDetailRows.length.toLocaleString('id-ID')})
                   </button>
@@ -10219,12 +10392,14 @@ export default function RkaLaporanPage() {
                 </div>
               </div>
 
-              {/* 2. Pembanding Versi & Acuan Selisih (khusus jika RKAT Pengeluaran dicentang) */}
-              {excelSelectedSheets.includes('RKAT Pengeluaran') && excelExportVersions.length > 1 && (
+              {/* 2. Pembanding Versi & Acuan Selisih (RKAT Pengeluaran & RKAT Penerimaan untuk RKA Kemen) */}
+              {(excelSelectedSheets.includes('RKAT Pengeluaran') || (excelExportMode === 'kemen' && excelSelectedSheets.includes('RKAT Penerimaan'))) && excelExportVersions.length > 1 && (
                 <div className="space-y-3 p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-200">
                   <div>
                     <label className="text-xs font-black text-indigo-950 uppercase tracking-wider block mb-1.5">
-                      2. Kolom Versi Pembanding di Sheet &quot;RKAT Pengeluaran&quot;
+                      {excelExportMode === 'kemen'
+                        ? '2. Kolom Versi Pembanding di Sheet "RKAT Penerimaan" & "RKAT Pengeluaran"'
+                        : '2. Kolom Versi Pembanding di Sheet "RKAT Pengeluaran"'}
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {excelExportVersions.map(v => {

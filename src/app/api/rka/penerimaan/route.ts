@@ -14,6 +14,7 @@ export async function GET(request: Request) {
     const search = searchParams.get('search');
     const status = searchParams.get('status');
     const versiParam = searchParams.get('versi') || 'v1';
+    const slim = searchParams.get('slim') === 'true';
 
     // Probe apakah kolom versi_anggaran sudah ada di schema rkat_penerimaan (hanya saat awal runtime)
     let hasVersiColumn = true;
@@ -40,8 +41,12 @@ export async function GET(request: Request) {
     let lastId = 0;
     let hasMore = true;
 
+    const selectCols = slim
+      ? 'id, renterima_id, unit_kerja, nama_akun_penerimaan, keterangan, renterima_pagu, renterima_jumlah, renterima_is_aktif'
+      : '*';
+
     while (hasMore) {
-      let q = supabaseAdmin.from('rkat_penerimaan').select('*');
+      let q = supabaseAdmin.from('rkat_penerimaan').select(selectCols);
       if (tahun && tahun !== 'ALL') {
         q = q.eq('tahun', parseInt(tahun));
       }

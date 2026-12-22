@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { loadKajianRisikoRows } from './kajianRisikoData';
 import { loadKinerjaRows } from './kinerjaData';
+import { computeRktData } from './rktData';
 
 export interface ExportTemplate2Params {
   template2Data: any;
@@ -156,7 +157,8 @@ function computeAutoRowHeight(
   row: ExcelJS.Row,
   colWidths: number[],
   minHeight = 20,
-  lineHeight = 15
+  lineHeight = 15,
+  padding = 6
 ): number {
   let maxLines = 1;
   row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
@@ -171,7 +173,7 @@ function computeAutoRowHeight(
     });
     if (lines > maxLines) maxLines = lines;
   });
-  return Math.max(minHeight, maxLines * lineHeight + 6);
+  return Math.max(minHeight, maxLines * lineHeight + padding);
 }
 
 function styleHeaderRow(row: ExcelJS.Row, colWidths?: number[]) {
@@ -427,23 +429,73 @@ export async function exportTemplate2ExcelJS({
     const hdr = ws6.addRow(s6Headers);
     styleHeaderRow(hdr, w6);
 
-    (rows || []).forEach((r: any, idx: number) => {
+    const listRows = rows || [];
+    const sumCols = {
+      dukManajemen: 0,
+      bpptnbh: 0,
+      puapt: 0,
+      plnHln: 0,
+      diktiLain: 0,
+      eselonLain: 0,
+      klLain: 0,
+      selainApbn: 0,
+      total: 0,
+    };
+
+    listRows.forEach((r: any, idx: number) => {
+      const duk = Number(r.dukManajemen) || 0;
+      const bpp = Number(r.bpptnbh) || 0;
+      const pua = Number(r.puapt) || 0;
+      const pln = Number(r.plnHln) || 0;
+      const dik = Number(r.diktiLain) || 0;
+      const ese = Number(r.eselonLain) || 0;
+      const kl = Number(r.klLain) || 0;
+      const non = Number(r.selainApbn) || 0;
+      const tot = Number(r.total) || 0;
+
+      sumCols.dukManajemen += duk;
+      sumCols.bpptnbh += bpp;
+      sumCols.puapt += pua;
+      sumCols.plnHln += pln;
+      sumCols.diktiLain += dik;
+      sumCols.eselonLain += ese;
+      sumCols.klLain += kl;
+      sumCols.selainApbn += non;
+      sumCols.total += tot;
+
       const row = ws6.addRow([
         r.no ?? '',
         r.komponen ?? '',
-        Number(r.dukManajemen) || 0,
-        Number(r.bpptnbh) || 0,
-        Number(r.puapt) || 0,
-        Number(r.plnHln) || 0,
-        Number(r.diktiLain) || 0,
-        Number(r.eselonLain) || 0,
-        Number(r.klLain) || 0,
-        Number(r.selainApbn) || 0,
-        Number(r.total) || 0,
+        duk,
+        bpp,
+        pua,
+        pln,
+        dik,
+        ese,
+        kl,
+        non,
+        tot,
         `${(Number(r.proporsi) || 0).toFixed(2)}%`,
       ]);
       styleDataRow(row, idx, [3, 4, 5, 6, 7, 8, 9, 10, 11], [12], r.komponen, r.no, w6);
     });
+
+    // Baris JUMLAH / TOTAL di bawah setiap tabel (sama seperti di web)
+    const totalRow6 = ws6.addRow([
+      '',
+      'TOTAL',
+      sumCols.dukManajemen,
+      sumCols.bpptnbh,
+      sumCols.puapt,
+      sumCols.plnHln,
+      sumCols.diktiLain,
+      sumCols.eselonLain,
+      sumCols.klLain,
+      sumCols.selainApbn,
+      sumCols.total,
+      sumCols.total > 0 ? '100.00%' : '0.00%',
+    ]);
+    styleDataRow(totalRow6, listRows.length, [3, 4, 5, 6, 7, 8, 9, 10, 11], [12], 'TOTAL', 'TOTAL', w6);
 
     ws6.addRow([]);
   };
@@ -506,6 +558,7 @@ export async function exportTemplate2ExcelJS({
   });
   const totalSarprasRow = ws8.addRow(['', 'TOTAL', totalSarprasNominal]);
   styleDataRow(totalSarprasRow, sarprasRows.length, [3], [], 'TOTAL', '', w8);
+  ws8.autoFilter = { from: { row: h8.number, column: 1 }, to: { row: h8.number, column: 3 } };
   ws8.columns = w8.map((width) => ({ width }));
   }
 
@@ -539,25 +592,235 @@ export async function exportTemplate2ExcelJS({
   });
   const kajianRisikoRows = loadKajianRisikoRows(tahunFilter, versiFilter);
   kajianRisikoRows.forEach((r, idx) => {
+    const levelText = r.level_risiko || '(Rendah/ Sedang/ Tinggi)';
     const row = wsRisiko.addRow([
       r.no,
       r.iku,
       r.uraian_risiko || '',
-      r.level_risiko || '(Rendah/ Sedang/ Tinggi)',
+      levelText,
       r.rencana_penanganan || '',
     ]);
     styleDataRow(row, idx, [], [], r.iku, r.no, wRisiko);
-    row.getCell(4).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    // Tinggi baris dibuat mepet/compact agar tidak terlalu lebar
+    row.height = computeAutoRowHeight(row, wRisiko, 16, 12.5, 2);
+
+    const levelCell = row.getCell(4);
+    levelCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    const lvLower = String(levelText || '').trim().toLowerCase();
+    if (lvLower === 'rendah' || (lvLower.includes('rendah') && !lvLower.includes('/'))) {
+      levelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'DCFCE7' } };
+      levelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: '166534' } };
+    } else if (lvLower === 'sedang' || (lvLower.includes('sedang') && !lvLower.includes('/'))) {
+      levelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEF9C3' } };
+      levelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: '854D0E' } };
+    } else if (lvLower === 'tinggi' || (lvLower.includes('tinggi') && !lvLower.includes('/'))) {
+      levelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEE2E2' } };
+      levelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: '991B1B' } };
+    }
   });
+  wsRisiko.autoFilter = { from: { row: hRisiko.number, column: 1 }, to: { row: hRisiko.number, column: 5 } };
   wsRisiko.columns = wRisiko.map((width) => ({ width }));
   }
 
-  // 8. Sheet: 10. Lampiran RKA (100% sama dengan web + warna beda per blok + default collapse detail SELAIN APBN)
+  // 8b. Sheet: 9. RKT (Rencana Kinerja Tahunan — Pemetaan IKU 1-13 & Kegiatan RKAT Pengeluaran)
+  if (includeSheet('9. RKT')) {
+    const w9 = [8, 46, 12, 8, 44, 18, 18, 18, 18, 18, 18, 22, 22, 22];
+    const ws9 = wb.addWorksheet('9. RKT', {
+      views: [{ state: 'frozen', ySplit: 7 }],
+      properties: { outlineLevelRow: 1, outlineProperties: { summaryBelow: false, summaryRight: false } },
+    });
+    addTitleBlock(
+      ws9,
+      `Rencana Kinerja Tahun ${tahunN} (RKT)`,
+      `Universitas Gadjah Mada — Pemetaan IKU (Acuan Referensi /iku) • Versi ${(versiFilter || 'AWAL').toUpperCase()}`,
+      14
+    );
+
+    const rktSummary = computeRktData(dataList || []);
+
+    // Baris 4: Header Tingkat 1
+    const h9a = ws9.addRow([
+      'No',
+      'Indikator Kinerja Utama (Rincian IKU menyesuaikan Perjanjian Kinerja antara Pimpinan PTN dan Dirjen Dikti)',
+      'Target IKU',
+      'No',
+      'Rincian Kegiatan',
+      'Biaya', '', '', '', '', '', '',
+      'Total Biaya Per Kegiatan',
+      'Total Biaya Per Indikator',
+    ]);
+    // Baris 5: Header Tingkat 2
+    const h9b = ws9.addRow([
+      '', '', '', '', '',
+      'APBN', '', '', '', '', '', 'Selain APBN',
+      '', '',
+    ]);
+    // Baris 6: Header Tingkat 3
+    const h9c = ws9.addRow([
+      '', '', '', '', '',
+      '(7734) Dukungan Manajemen',
+      'Alokasi BPPTNBH',
+      'PLN/HLN/RMP/SBSN/KPBU',
+      'Pendanaan Ditjen Dikti Lainnya',
+      'Unit Eselon I Lain',
+      'Pendanaan K/L Lain',
+      '',
+      '', '',
+    ]);
+    // Baris 7: Nomor Kolom (1)..(14)
+    const h9num = ws9.addRow([
+      '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)', '(14)'
+    ]);
+
+    const rStart = h9a.number;
+    // Merge header vertikal & horizontal
+    [1, 2, 3, 4, 5, 13, 14].forEach((c) => ws9.mergeCells(rStart, c, rStart + 2, c));
+    ws9.mergeCells(rStart, 6, rStart, 12); // Biaya
+    ws9.mergeCells(rStart + 1, 6, rStart + 1, 11); // APBN
+    ws9.mergeCells(rStart + 1, 12, rStart + 2, 12); // Selain APBN
+
+    [h9a, h9b, h9c].forEach((hr, idx) => {
+      hr.height = idx === 2 ? 32 : 22;
+      hr.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: colNumber === 12 && idx >= 1 ? '065F46' : (idx === 0 ? '1E293B' : '334155') },
+        };
+        cell.font = { name: 'Calibri', size: idx === 2 ? 9 : 10, bold: true, color: { argb: 'FFFFFF' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = THIN_BORDER;
+      });
+    });
+    h9num.height = 18;
+    h9num.eachCell({ includeEmpty: true }, (cell) => {
+      cell.fill = SUBHEADER_FILL;
+      cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: '334155' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = THIN_BORDER;
+    });
+
+    rktSummary.groups.forEach((grp) => {
+      const ikuText = grp.uraian ? `${grp.iku}\nCatatan: ${grp.uraian}` : grp.iku;
+      const gRow = ws9.addRow([
+        grp.no,
+        ikuText,
+        0,
+        '',
+        `${grp.kegiatanRows.length} kelompok kegiatan (${grp.totalRows.toLocaleString('id-ID')} baris)`,
+        0, 0, 0, 0, 0, 0,
+        grp.totalIndikator,
+        '',
+        grp.totalIndikator,
+      ]);
+      gRow.height = Math.max(26, computeAutoRowHeight(gRow, w9, 26, 14));
+      gRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 12 ? 'D1FAE5' : 'EEF2FF' } };
+        cell.font = {
+          name: 'Calibri',
+          size: 10,
+          bold: true,
+          color: { argb: colNumber === 12 ? '065F46' : '1E1B4B' },
+        };
+        cell.border = THIN_BORDER;
+        if (colNumber === 1 || colNumber === 3 || colNumber === 4) {
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        } else if (colNumber >= 6) {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+        } else {
+          cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        }
+      });
+
+      grp.kegiatanRows.forEach((kr, idx) => {
+        const kRow = ws9.addRow([
+          '',
+          '',
+          '',
+          idx + 1,
+          `${kr.kegiatan} (${kr.count} brs)`,
+          kr.dukman,
+          kr.bpptnbh,
+          kr.pln,
+          kr.diktiLain,
+          kr.eselonLain,
+          kr.klLain,
+          kr.selainApbn,
+          kr.totalKegiatan,
+          '',
+        ]);
+        kRow.height = Math.max(20, computeAutoRowHeight(kRow, w9, 20, 14));
+        kRow.outlineLevel = 1;
+        kRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+          if (idx % 2 === 1) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'F8FAFC' } };
+          }
+          cell.font = {
+            name: 'Calibri',
+            size: 9.5,
+            bold: colNumber === 12 || colNumber === 13,
+            color: { argb: colNumber === 12 ? '047857' : '1E293B' },
+          };
+          cell.border = THIN_BORDER;
+          if (colNumber === 1 || colNumber === 3 || colNumber === 4) {
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          } else if (colNumber >= 6) {
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+          } else {
+            cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+          }
+        });
+      });
+    });
+
+    // Baris TOTAL
+    const tot9 = ws9.addRow([
+      'TOTAL', '', '', '',
+      `Total Terpetakan: ${rktSummary.totalMatchedRows.toLocaleString('id-ID')} baris` +
+      (rktSummary.totalUnmappedRows > 0 ? ` (${rktSummary.totalUnmappedRows.toLocaleString('id-ID')} baris belum terpetakan)` : ''),
+      0, 0, 0, 0, 0, 0,
+      rktSummary.grandTotalSelainApbn,
+      rktSummary.grandTotal,
+      rktSummary.grandTotal,
+    ]);
+    ws9.mergeCells(tot9.number, 1, tot9.number, 4);
+    tot9.height = 26;
+    tot9.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'E2E8F0' } };
+      cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: '0F172A' } };
+      cell.border = {
+        top: { style: 'medium', color: { argb: '64748B' } },
+        bottom: { style: 'double', color: { argb: '0F172A' } },
+        left: { style: 'thin', color: { argb: 'CBD5E1' } },
+        right: { style: 'thin', color: { argb: 'CBD5E1' } },
+      };
+      if (colNumber >= 6) {
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        if (typeof cell.value === 'number') cell.numFmt = '#,##0';
+      } else {
+        cell.alignment = { horizontal: colNumber <= 4 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+      }
+    });
+
+    // Catatan kaki referensi /iku
+    ws9.addRow([]);
+    const note9 = ws9.addRow([
+      'Catatan: Pemetaan kegiatan ke IKU 1–13 mengikuti referensi pemetaan IKU (https://portalkeu.vercel.app/iku). Penjumlahan anggaran kegiatan ditempatkan pada kolom Selain APBN (L).'
+    ]);
+    ws9.mergeCells(note9.number, 1, note9.number, 14);
+    note9.font = { name: 'Calibri', size: 9, italic: true, color: { argb: '475569' } };
+
+    ws9.columns = w9.map((width) => ({ width }));
+  }
+
+  // 9. Sheet: 10. Lampiran RKA (100% sama dengan web + warna beda per blok + default collapse detail SELAIN APBN)
   if (includeSheet('10. Lampiran RKA')) {
   const w10 = [10, 58, 12, 14, 20, 22];
   const ws10 = wb.addWorksheet('10. Lampiran RKA', {
     views: [{ state: 'frozen', ySplit: 4 }],
-    properties: { outlineLevelRow: 1 },
+    properties: { outlineLevelRow: 1, outlineProperties: { summaryBelow: false, summaryRight: false } },
   });
   addTitleBlock(
     ws10,
