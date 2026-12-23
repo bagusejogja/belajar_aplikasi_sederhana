@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const isSlim = searchParams.get('slim') === 'true';
     
     // Probe apakah kolom db_id dan versi_anggaran sudah ada di schema Supabase (hanya probe 1x saat runtime)
-    let selectFields = 'id, db_id, unit, tahun_anggaran, kelompok_indikator_program, program, kegiatan, lingkup_kegiatan, uraian_belanja, akun_detail, prioritas, anggaran, realisasi, laporan_kementerian, laporan_webometrics, identifikasi_lain, tags, sumber_dana_nama, versi_anggaran';
+    let selectFields = 'id, db_id, unit, tahun_anggaran, tujuan, sasaran, kelompok_indikator_program, program, kegiatan, lingkup_kegiatan, uraian_belanja, akun_detail, prioritas, anggaran, realisasi, laporan_kementerian, laporan_webometrics, identifikasi_lain, tags, sumber_dana_nama, versi_anggaran';
     let hasDbIdColumn = true;
     let hasVersiColumn = true;
     let hasNullVersiRows = false;

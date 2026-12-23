@@ -26,7 +26,9 @@ import {
 import { exportTemplate2ExcelJS } from '@/lib/rka/exportTemplate2Excel';
 import { exportTemplate2Word } from '@/lib/rka/exportTemplate2Word';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
+import { computeRktData } from '@/lib/rka/rktData';
 import { hasKajianRisikoFilled, saveKajianRisikoRows, KajianRisikoRow } from '@/lib/rka/kajianRisikoData';
+import { DEFAULT_KINERJA_ROWS, hasKinerjaFilled, saveKinerjaRows, KinerjaRow } from '@/lib/rka/kinerjaData';
 
 interface TemplateLaporan2ViewProps {
   dataList: any[];
@@ -364,6 +366,45 @@ export default function TemplateLaporan2View({
               });
             if (hasKajianRisikoFilled(parsedKr)) {
               saveKajianRisikoRows(tahunFilter, versiFilter, parsedKr);
+            }
+          }
+        } catch {}
+
+        // Sinkronkan juga Tab 2. Kinerja dari DB ke localStorage agar Export Excel & Word selalu mutakhir
+        try {
+          const kinDbAll = rowsDb.filter((r: any) => String(r.sheet_no) === 'kinerja' && Number(r.tahun) === tahunN);
+          if (kinDbAll.length > 0) {
+            const vKey = (versiFilter || 'v1').toLowerCase();
+            let kinMatched = kinDbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === vKey);
+            if (kinMatched.length === 0) {
+              const vList = Array.from(new Set(kinDbAll.map((r: any) => String(r.sumber_dana || '').toLowerCase()))).sort().reverse();
+              if (vList.length > 0) kinMatched = kinDbAll.filter((r: any) => String(r.sumber_dana || '').toLowerCase() === vList[0]);
+            }
+            const dedup = new Map<string, any>();
+            kinMatched.forEach((r: any) => {
+              const k = String(r.kode_pos || '').trim();
+              const prev = dedup.get(k);
+              if (!prev || (Number(r.id) || 0) > (Number(prev.id) || 0)) dedup.set(k, r);
+            });
+            const parsedKin: KinerjaRow[] = Array.from(dedup.values())
+              .sort((a: any, b: any) => (Number(a.nilai) || 0) - (Number(b.nilai) || 0))
+              .map((r: any, idx: number) => {
+                let extra: any = {};
+                try { extra = r.keterangan ? JSON.parse(r.keterangan) : {}; } catch {}
+                const def = DEFAULT_KINERJA_ROWS[idx] || DEFAULT_KINERJA_ROWS[0];
+                return {
+                  no_sasaran: extra.no_sasaran ?? def?.no_sasaran ?? '',
+                  sasaran: extra.sasaran ?? def?.sasaran ?? '',
+                  no_iku: extra.no_iku ?? r.sub_pos ?? def?.no_iku ?? '',
+                  iku: extra.iku || r.nama_pos || def?.iku || '',
+                  satuan: extra.satuan ?? def?.satuan ?? '',
+                  target_2026: String(extra.target_2026 ?? ''),
+                  prognosis_2026: String(extra.prognosis_2026 ?? ''),
+                  target_2027: String(extra.target_2027 ?? ''),
+                };
+              });
+            if (hasKinerjaFilled(parsedKin)) {
+              saveKinerjaRows(tahunFilter, versiFilter, parsedKin);
             }
           }
         } catch {}
@@ -721,6 +762,37 @@ export default function TemplateLaporan2View({
     return computeTemplateLaporan2Data(dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList, rulesList);
   }, [dataList, penyesuaianList, realisasiTahunanList, lampiranRkaData, tahunN, penerimaanList, rulesList]);
 
+  // Ringkasan QA ringan (hanya baca, tidak mengubah angka apapun): cek balance & cakupan mapping IKU / penerimaan
+  const qaStatus = useMemo(() => {
+    const rkt = computeRktData(dataList || []);
+    const totalBelanja = template2Data.totals.totalBelanjaN;
+    const totalSumber = template2Data.totals.totalSumberPembiayaanN;
+    const selisih = template2Data.totals.selisihBalance;
+
+    const mappedPenIds = new Set<string>();
+    (template2Data.sheet7 || []).forEach((row) => {
+      if (row.isHeader || !Array.isArray(row.detailRows)) return;
+      row.detailRows.forEach((dr: any) => {
+        if (dr?.id !== undefined && dr?.id !== null) mappedPenIds.add(String(dr.id));
+      });
+    });
+    const activePenRows = (penerimaanList || []).filter(
+      (p: any) => p?.renterima_is_aktif !== 0 && (Number(p?.renterima_pagu) || Number(p?.renterima_jumlah) || 0) > 0
+    );
+    const unmappedPenCount = activePenRows.filter((p: any) => !mappedPenIds.has(String(p.id))).length;
+
+    return {
+      totalBelanja,
+      totalSumber,
+      selisih,
+      isBalanced: Math.abs(selisih) < 1,
+      unmappedIkuCount: rkt.totalUnmappedRows,
+      matchedIkuCount: rkt.totalMatchedRows,
+      unmappedPenCount,
+      totalActivePen: activePenRows.length,
+    };
+  }, [dataList, penerimaanList, template2Data]);
+
   const handleCopySql = () => {
     navigator.clipboard.writeText(SQL_MIGRATION_TEXT);
     setCopiedSql(true);
@@ -849,6 +921,52 @@ export default function TemplateLaporan2View({
             <div className="text-[10px] text-gray-500 font-medium">APBN + Selain APBN</div>
           </CardContent>
         </Card>
+      </div>
+
+      {/* BAR REKONSILIASI & KUALITAS MAPPING (INFO SAJA, TIDAK MENGUBAH PERHITUNGAN) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200/90 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-black text-slate-700 uppercase tracking-wider text-[10px]">
+            Status Rekonsiliasi:
+          </span>
+          {qaStatus.isBalanced ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold">
+              ✅ Belanja vs Sumber Pembiayaan Balance (Rp 0)
+            </span>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-bold"
+              title={`Total Sumber Pembiayaan (Tab 4/6): Rp ${formatRp(qaStatus.totalSumber)} vs Total Belanja (Tab 3/5/10): Rp ${formatRp(qaStatus.totalBelanja)}`}
+            >
+              ⚠️ Selisih Sumber vs Belanja: {qaStatus.selisih >= 0 ? '+' : '-'}Rp {formatRp(Math.abs(qaStatus.selisih))}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold ${
+              qaStatus.unmappedPenCount === 0
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-800 border-amber-200'
+            }`}
+            title="Jumlah baris penerimaan aktif yang belum masuk pos Tab 6"
+          >
+            {qaStatus.unmappedPenCount === 0
+              ? `✅ Penerimaan Terpetakan (${qaStatus.totalActivePen.toLocaleString('id-ID')})`
+              : `⚠️ ${qaStatus.unmappedPenCount.toLocaleString('id-ID')} Baris Penerimaan Belum Terpetakan`}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold ${
+              qaStatus.unmappedIkuCount === 0
+                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+            title="Cakupan pemetaan kegiatan belanja ke IKU 1-13 pada Tab 9. RKT"
+          >
+            🎯 IKU Terpetakan: {qaStatus.matchedIkuCount.toLocaleString('id-ID')} brs
+            {qaStatus.unmappedIkuCount > 0 ? ` (${qaStatus.unmappedIkuCount.toLocaleString('id-ID')} tanpa kode IKU)` : ''}
+          </span>
+        </div>
       </div>
 
       {/* 2. SUB-SHEET SWITCHER & EXPORT BUTTON */}

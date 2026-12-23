@@ -176,13 +176,37 @@ export function getKinerjaStorageKey(tahun: string | number, versi: string) {
   return `rka_kemen_kinerja_v2_${tahun}_${(versi || 'awal').toLowerCase()}`;
 }
 
+export function hasKinerjaFilled(rows: KinerjaRow[]): boolean {
+  return (rows || []).some(
+    (r) =>
+      String(r.target_2026 || '').trim() !== '' ||
+      String(r.prognosis_2026 || '').trim() !== '' ||
+      String(r.target_2027 || '').trim() !== ''
+  );
+}
+
 export function loadKinerjaRows(tahun: string | number, versi: string): KinerjaRow[] {
   if (typeof window === 'undefined') return DEFAULT_KINERJA_ROWS.map((r) => ({ ...r }));
   try {
     const raw = localStorage.getItem(getKinerjaStorageKey(tahun, versi));
-    if (!raw) return DEFAULT_KINERJA_ROWS.map((r) => ({ ...r }));
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0 && hasKinerjaFilled(parsed)) return parsed;
+    }
+    // Fallback: cari versi lain pada tahun yang sama jika versi ini masih kosong
+    const prefix = `rka_kemen_kinerja_v2_${tahun}_`;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) {
+        const altRaw = localStorage.getItem(k);
+        if (altRaw) {
+          const altParsed = JSON.parse(altRaw);
+          if (Array.isArray(altParsed) && altParsed.length > 0 && hasKinerjaFilled(altParsed)) {
+            return altParsed;
+          }
+        }
+      }
+    }
   } catch (e) {
     console.warn('Gagal memuat kinerja dari localStorage:', e);
   }

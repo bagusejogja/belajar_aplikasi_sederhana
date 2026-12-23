@@ -32,6 +32,13 @@ import TemplateLaporan2View from '@/components/rka/TemplateLaporan2View';
 import KinerjaRkaView from '@/components/rka/KinerjaRkaView';
 import KajianRisikoRkaView from '@/components/rka/KajianRisikoRkaView';
 import RktRkaView from '@/components/rka/RktRkaView';
+import TujuanSasaranProgramView from '@/components/rka/TujuanSasaranProgramView';
+import { appendTujuanSasaranProgramWorksheet, exportTujuanSasaranProgramWord } from '@/lib/rka/tujuanSasaranProgram';
+import {
+  exportRekapGroupWordMultiSection,
+  REKAP_WORD_SECTION_OPTIONS,
+  RekapWordSectionKey,
+} from '@/lib/rka/exportRekapUnitWord';
 import { getIkuLabelByKegiatan } from '@/lib/rka/rktData';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 import EfisiensiSimulatorModal from '@/components/rka/EfisiensiSimulatorModal';
@@ -1364,7 +1371,7 @@ export default function RkaLaporanPage() {
   const [pageSize, setPageSize] = useState<number | 'ALL'>(50);
   const [summaryStyle, setSummaryStyle] = useState<'ppt' | 'standard'>('ppt');
   const [rekapGroupFilter, setRekapGroupFilter] = useState<string>('Fakultas');
-  const [rekapFormat, setRekapFormat] = useState<'fakultas' | 'fakultas_alokasi' | 'pusdi' | 'upu' | 'kptu'>('fakultas');
+  const [rekapFormat, setRekapFormat] = useState<'fakultas' | 'fakultas_alokasi' | 'pusdi' | 'upu' | 'kptu' | 'tujuan_sasaran_program'>('fakultas');
   const [paguAwalList, setPaguAwalList] = useState<any[]>([]);
   const [isExportingKertasKerja, setIsExportingKertasKerja] = useState(false);
 
@@ -5075,7 +5082,8 @@ export default function RkaLaporanPage() {
         return toast.error('Tidak ada data unit kerja yang sesuai filter untuk diexport');
       }
 
-      buildRekapWorksheet(wb, sheetName, rekapFormat, displayGroups);
+      const excelFmt = rekapFormat === 'tujuan_sasaran_program' ? 'fakultas' : rekapFormat;
+      buildRekapWorksheet(wb, sheetName, excelFmt, displayGroups);
 
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -5147,8 +5155,9 @@ export default function RkaLaporanPage() {
 
     const otherVersions = versions.filter((v: any) => v.kode.toLowerCase() !== activeLower).slice(0, 5);
     const baseVersiKodeChoice = cfg?.diffBaseVersi || versions[0]?.kode || 'v1';
+    const failedFetchNotes: string[] = [];
 
-    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan + Sandingan Multi-Versi khusus RKA Kemen)
+    // Sheet: RKAT Penerimaan (DB + Distribusi Laporan + Sandingan Multi-Versi khusus RKA Kemen + Cache Memori)
     if (includePenerimaan) {
       let penVersionComparison:
         | {
@@ -5160,7 +5169,17 @@ export default function RkaLaporanPage() {
 
       if (isKemen && versions.length > 1) {
         const penPaguMaps: Record<string, Map<string, number>> = {};
+        const penProgressId = otherVersions.length > 0
+          ? toast.loading(`[1/2] Menyiapkan pembanding versi RKAT Penerimaan (${otherVersions.map(v => v.kode.toUpperCase()).join(', ')})...`)
+          : null;
         for (const v of otherVersions) {
+          const cacheKey = `pen|${tahunFilter}|${v.kode.toLowerCase()}|${unitFilter}|${sertakanPenyesuaian ? 1 : 0}`;
+          const cached = versionPaguCacheRef.current.get(cacheKey);
+          if (cached) {
+            penPaguMaps[v.kode] = cached;
+            continue;
+          }
+          let fetchedOk = false;
           for (let attempt = 0; attempt < 2; attempt++) {
             try {
               let uPen = `/api/rka/penerimaan?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
@@ -5204,12 +5223,18 @@ export default function RkaLaporanPage() {
                 });
               }
               penPaguMaps[v.kode] = m;
+              versionPaguCacheRef.current.set(cacheKey, m);
+              fetchedOk = true;
               break;
             } catch (e) {
               if (attempt === 0) continue;
             }
           }
+          if (!fetchedOk) {
+            failedFetchNotes.push(`Penerimaan ${v.kode.toUpperCase()}`);
+          }
         }
+        if (penProgressId) toast.dismiss(penProgressId);
         penVersionComparison = {
           versions,
           paguMaps: penPaguMaps,
@@ -5220,7 +5245,12 @@ export default function RkaLaporanPage() {
       buildPenerimaanRawWorksheet(wb, t2Data, penVersionComparison);
     }
 
-    if (!includePengeluaran) return;
+    if (!includePengeluaran) {
+      if (failedFetchNotes.length > 0) {
+        toast(`Sebagian versi pembanding gagal dimuat (timeout): ${failedFetchNotes.join(', ')}. Coba ulangi agar angkanya lengkap.`, { icon: '⚠️', duration: 6000 });
+      }
+      return;
+    }
 
     let versionComparison:
       | {
@@ -5232,9 +5262,19 @@ export default function RkaLaporanPage() {
 
     if (versions.length > 0) {
       const paguMaps: Record<string, Map<string, number>> = {};
+      const pengProgressId = otherVersions.length > 0
+        ? toast.loading(`[2/2] Menyiapkan pembanding versi RKAT Pengeluaran (${otherVersions.map(v => v.kode.toUpperCase()).join(', ')})...`)
+        : null;
 
-      // Fetch versi pembanding selain versi aktif secara berurutan + mode slim (ringan & anti-timeout Supabase)
+      // Fetch versi pembanding selain versi aktif secara berurutan + mode slim + cache memori (ringan & anti-timeout Supabase)
       for (const v of otherVersions) {
+        const cacheKey = `peng|${tahunFilter}|${v.kode.toLowerCase()}|${unitFilter}|${sertakanPenyesuaian ? 1 : 0}`;
+        const cached = versionPaguCacheRef.current.get(cacheKey);
+        if (cached) {
+          paguMaps[v.kode] = cached;
+          continue;
+        }
+        let fetchedOk = false;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             let u = `/api/rka/pengeluaran?tahun=${encodeURIComponent(tahunFilter)}&versi=${encodeURIComponent(v.kode)}&slim=true`;
@@ -5277,17 +5317,27 @@ export default function RkaLaporanPage() {
               });
             }
             paguMaps[v.kode] = m;
+            versionPaguCacheRef.current.set(cacheKey, m);
+            fetchedOk = true;
             break;
           } catch (e) {
             if (attempt === 0) continue;
           }
         }
+        if (!fetchedOk) {
+          failedFetchNotes.push(`Pengeluaran ${v.kode.toUpperCase()}`);
+        }
       }
+      if (pengProgressId) toast.dismiss(pengProgressId);
       versionComparison = {
         versions,
         paguMaps,
         baseVersiKode: baseVersiKodeChoice,
       };
+    }
+
+    if (failedFetchNotes.length > 0) {
+      toast(`Sebagian versi pembanding gagal dimuat (timeout): ${failedFetchNotes.join(', ')}. Coba ulangi agar angkanya lengkap.`, { icon: '⚠️', duration: 6000 });
     }
 
     // Sheet: RKAT Pengeluaran (DB + Sumber Dana + Sandingan Multi-Versi)
@@ -5308,7 +5358,7 @@ export default function RkaLaporanPage() {
     const inc = (name: string) => !chosen || chosen.includes(name);
 
     setIsExportingKertasKerja(true);
-    const toastId = toast.loading(`Menyusun Excel Proposal RKAT (${chosen ? chosen.length : 8} Sheet)...`);
+    const toastId = toast.loading(`Menyusun Excel Proposal RKAT (${chosen ? chosen.length : 9} Sheet)...`);
 
     try {
       const wb = new ExcelJS.Workbook();
@@ -5398,6 +5448,16 @@ export default function RkaLaporanPage() {
         );
       }
 
+      // Sheet 9: Tujuan, Sasaran dan Program
+      if (inc('Tujuan, Sasaran dan Program')) {
+        appendTujuanSasaranProgramWorksheet(wb, {
+          dataList,
+          tahunFilter,
+          versiFilter,
+          unitFilter,
+        });
+      }
+
       const sheetTotal = wb.worksheets.length;
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -5421,6 +5481,24 @@ export default function RkaLaporanPage() {
 
   // Export Word Landscape Rekap Unit Kerja (Menggunakan docx: Orientasi Landscape, Pas 1 Halaman Lebar, kebawah multi halaman)
   const handleExportWordUnitRekap = async () => {
+    if (rekapFormat === 'tujuan_sasaran_program') {
+      if (dataList.length === 0) return toast.error('Tidak ada data untuk diexport');
+      try {
+        await exportTujuanSasaranProgramWord({
+          dataList,
+          tahunFilter,
+          versiFilter,
+          unitFilter,
+          formatRp,
+        });
+        toast.success('File Word (Tujuan, Sasaran, dan Program) berhasil diexport!');
+      } catch (err: any) {
+        console.error('Export Word TSP error:', err);
+        toast.error('Gagal export Word: ' + (err?.message || 'Terjadi kesalahan'));
+      }
+      return;
+    }
+
     if (unitRekapData.length === 0) return toast.error('Tidak ada data untuk diexport');
 
     try {
@@ -6490,7 +6568,45 @@ export default function RkaLaporanPage() {
     'Khusus PUSDI',
     'Khusus UPU',
     'Khusus KPTU',
+    'Tujuan, Sasaran dan Program',
   ];
+  const [showRekapWordModal, setShowRekapWordModal] = useState(false);
+  const [selectedWordSections, setSelectedWordSections] = useState<RekapWordSectionKey[]>(
+    REKAP_WORD_SECTION_OPTIONS.map(o => o.key)
+  );
+  const [isExportingRekapWord, setIsExportingRekapWord] = useState(false);
+
+  const openRekapWordModal = () => {
+    setSelectedWordSections(REKAP_WORD_SECTION_OPTIONS.map(o => o.key));
+    setShowRekapWordModal(true);
+  };
+
+  const handleConfirmRekapWordExport = async () => {
+    if (selectedWordSections.length === 0) {
+      toast.error('Pilih minimal 1 bagian untuk diunduh.');
+      return;
+    }
+    setIsExportingRekapWord(true);
+    setShowRekapWordModal(false);
+    const toastId = toast.loading(`Menyusun Dokumen Word (${selectedWordSections.length} Bagian)...`);
+    try {
+      await exportRekapGroupWordMultiSection({
+        selectedSections: selectedWordSections,
+        groupedByOrg,
+        dataList,
+        tahunFilter,
+        versiFilter,
+        unitFilter,
+        formatRp,
+      });
+      toast.success(`Dokumen Word (${selectedWordSections.length} Bagian) berhasil diexport!`, { id: toastId });
+    } catch (err: any) {
+      console.error('Export Word multi-section error:', err);
+      toast.error('Gagal export Word: ' + (err?.message || 'Terjadi kesalahan'), { id: toastId });
+    } finally {
+      setIsExportingRekapWord(false);
+    }
+  };
   const KEMEN_EXCEL_SHEETS = [
     '1. Pengesahan',
     '2. Kinerja',
@@ -6517,6 +6633,8 @@ export default function RkaLaporanPage() {
     compareVersiCodes?: string[];
     diffBaseVersi?: string;
   }>({});
+  // Cache sementara di memori browser untuk pagu versi pembanding (hemat Disk IO Supabase & 5-10x lebih cepat)
+  const versionPaguCacheRef = React.useRef<Map<string, Map<string, number>>>(new Map());
 
   const openExcelExportModal = async (mode: 'proposal' | 'kemen') => {
     setExcelExportMode(mode);
@@ -7106,7 +7224,7 @@ export default function RkaLaporanPage() {
                       ) : (
                         <Download size={14} />
                       )}
-                      <span>Export Excel (8 Sheet)</span>
+                      <span>Export Excel (9 Sheet)</span>
                     </button>
                   </div>
                 </>
@@ -8392,15 +8510,17 @@ export default function RkaLaporanPage() {
                   <CardTitle className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
                     <Building2 size={18} className="text-indigo-600" />
                     <span>
-                      {rekapFormat === 'kptu'
-                        ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format KPTU)'
-                        : rekapFormat === 'upu'
-                          ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format UPU)'
-                          : rekapFormat === 'pusdi'
-                            ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format PUSDI)'
-                            : rekapFormat === 'fakultas_alokasi'
-                              ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas - Alokasi Unit)'
-                              : 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas)'}
+                      {rekapFormat === 'tujuan_sasaran_program'
+                        ? 'Rekapitulasi Usulan RKAT — Tujuan, Sasaran, dan Program'
+                        : rekapFormat === 'kptu'
+                          ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format KPTU)'
+                          : rekapFormat === 'upu'
+                            ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format UPU)'
+                            : rekapFormat === 'pusdi'
+                              ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format PUSDI)'
+                              : rekapFormat === 'fakultas_alokasi'
+                                ? 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas - Alokasi Unit)'
+                                : 'Rekapitulasi Usulan RKAT per Unit Kerja (Format Fakultas)'}
                     </span>
                   </CardTitle>
                 </div>
@@ -8470,13 +8590,26 @@ export default function RkaLaporanPage() {
                         setRekapGroupFilter('KPTU');
                         setRekapFormat('kptu');
                       }}
-                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapGroupFilter.toLowerCase() === 'kptu' || rekapFormat === 'kptu'
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapFormat === 'kptu'
                         ? 'bg-white text-indigo-700 shadow-2xs font-black'
                         : 'text-slate-600 hover:text-indigo-600'
                         }`}
                     >
                       <span>🏛️</span>
                       <span>Khusus KPTU</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRekapFormat('tujuan_sasaran_program');
+                      }}
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${rekapFormat === 'tujuan_sasaran_program'
+                        ? 'bg-white text-indigo-700 shadow-2xs font-black'
+                        : 'text-slate-600 hover:text-indigo-600'
+                        }`}
+                    >
+                      <span>🎯</span>
+                      <span>Tujuan, Sasaran dan Program</span>
                     </button>
                     {groupedByOrg.filter(g =>
                       g.groupOrg.toLowerCase() !== 'fakultas' &&
@@ -8499,29 +8632,30 @@ export default function RkaLaporanPage() {
                     ))}
                   </div>
 
-                  {/* Export Word Landscape Button */}
+                  {/* Export Word Landscape Button (Dengan Modal Pilih Bagian) */}
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={handleExportWordUnitRekap}
+                    onClick={openRekapWordModal}
+                    disabled={isExportingRekapWord}
                     className="h-8 px-2.5 rounded-xl border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-                    title="Export Word (Landscape)"
+                    title="Export Word (Landscape) — Pilih Bagian yang Akan Diunduh"
                   >
                     <FileText size={13} className="text-sky-600" />
                     <span>Word</span>
                   </Button>
 
-                  {/* Export Kertas Kerja Lengkap 8 Sheet Button */}
+                  {/* Export Kertas Kerja Lengkap 9 Sheet Button */}
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleExportKertasKerjaLengkap()}
+                    onClick={() => openExcelExportModal('proposal')}
                     disabled={isExportingKertasKerja}
                     className="h-8 px-2.5 rounded-xl border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shadow-2xs cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-                    title="Export Excel Kertas Kerja Lengkap (Semua DB & 5 Format Rekap Unit)"
+                    title="Export Excel Kertas Kerja Lengkap (9 Sheet: DB, Ringkasan, 5 Format Rekap Unit, & Tujuan Sasaran Program)"
                   >
                     <FileSpreadsheet size={13} className="text-indigo-600" />
-                    <span>Kertas Kerja (8 Sheet)</span>
+                    <span>Kertas Kerja (9 Sheet)</span>
                   </Button>
 
                   <Badge variant="outline" className="text-xs font-bold font-mono bg-white">
@@ -8530,6 +8664,9 @@ export default function RkaLaporanPage() {
                 </div>
               </CardHeader>
               <CardContent className="p-0 overflow-x-auto">
+                {rekapFormat === 'tujuan_sasaran_program' ? (
+                  <TujuanSasaranProgramView dataList={dataList} formatRp={formatRp} />
+                ) : (
                 <Table className={rekapFormat === 'kptu' ? 'min-w-[1350px]' : rekapFormat === 'pusdi' ? 'min-w-[1350px]' : rekapFormat === 'upu' ? 'min-w-[1450px]' : 'min-w-[1550px]'}>
                   <TableHeader className="bg-gray-100/90 border-b border-gray-200 text-gray-600 font-black uppercase text-[10px] tracking-wider">
                     {rekapFormat === 'kptu' ? (
@@ -9613,6 +9750,7 @@ export default function RkaLaporanPage() {
                     </tfoot>
                   )}
                 </Table>
+                )}
               </CardContent>
             </Card>
           )
@@ -10348,6 +10486,32 @@ export default function RkaLaporanPage() {
                     1. Pilih Sheet yang Akan Diunduh ({excelSelectedSheets.length}/{(excelExportMode === 'kemen' ? KEMEN_EXCEL_SHEETS : PROPOSAL_EXCEL_SHEETS).length})
                   </label>
                   <div className="flex items-center gap-2">
+                    {excelExportMode === 'kemen' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExcelSelectedSheets(
+                              KEMEN_EXCEL_SHEETS.filter(s => s !== 'RKAT Penerimaan' && s !== 'RKAT Pengeluaran')
+                            )
+                          }
+                          className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                          title="Hanya 10 sheet laporan resmi tanpa raw data 25.000+ baris (download super cepat < 2 detik)"
+                        >
+                          Laporan Resmi (1–10)
+                        </button>
+                        <span className="text-slate-300">|</span>
+                        <button
+                          type="button"
+                          onClick={() => setExcelSelectedSheets(['RKAT Penerimaan', 'RKAT Pengeluaran'])}
+                          className="text-[11px] font-bold text-amber-700 hover:underline cursor-pointer"
+                          title="Hanya sheet RKAT Penerimaan & RKAT Pengeluaran"
+                        >
+                          Raw Saja
+                        </button>
+                        <span className="text-slate-300">|</span>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => setExcelSelectedSheets(excelExportMode === 'kemen' ? [...KEMEN_EXCEL_SHEETS] : [...PROPOSAL_EXCEL_SHEETS])}
@@ -10486,6 +10650,110 @@ export default function RkaLaporanPage() {
               >
                 <Download size={14} />
                 <span>Download Excel ({excelSelectedSheets.length} Sheet)</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PILIH BAGIAN EXPORT WORD (REKAP GROUP UNIT KERJA & TUJUAN SASARAN PROGRAM) */}
+      {showRekapWordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-5 py-4 bg-gradient-to-r from-sky-700 to-indigo-700 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <FileText size={18} />
+                <div>
+                  <h3 className="text-sm font-black tracking-tight">Pilih Bagian Export Word (.docx)</h3>
+                  <p className="text-[11px] text-sky-100">
+                    Proposal RKAT • TA {tahunFilter} ({versiFilter.toUpperCase()}) • Orientasi Landscape
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRekapWordModal(false)}
+                className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                  Bagian yang Akan Diunduh ({selectedWordSections.length}/{REKAP_WORD_SECTION_OPTIONS.length})
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedWordSections(REKAP_WORD_SECTION_OPTIONS.map(o => o.key))}
+                    className="text-[11px] font-bold text-sky-700 hover:underline cursor-pointer"
+                  >
+                    Pilih Semua
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedWordSections([])}
+                    className="text-[11px] font-bold text-slate-500 hover:underline cursor-pointer"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                {REKAP_WORD_SECTION_OPTIONS.map(opt => {
+                  const checked = selectedWordSections.includes(opt.key);
+                  return (
+                    <label
+                      key={opt.key}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-sky-50 text-sky-950 border border-sky-300'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedWordSections(prev =>
+                            prev.includes(opt.key) ? prev.filter(k => k !== opt.key) : [...prev, opt.key]
+                          )
+                        }
+                        className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                      />
+                      <span className="truncate">{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Setiap bagian yang dicentang akan otomatis disusun pada halaman tersendiri dalam 1 file Word Landscape.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowRekapWordModal(false)}
+                className="text-xs font-bold"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={selectedWordSections.length === 0 || isExportingRekapWord}
+                onClick={handleConfirmRekapWordExport}
+                className="text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white gap-1.5 cursor-pointer"
+              >
+                <Download size={14} />
+                <span>Download Word ({selectedWordSections.length} Bagian)</span>
               </Button>
             </div>
           </div>
