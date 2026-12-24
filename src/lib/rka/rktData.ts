@@ -1,6 +1,55 @@
 import ikuKegiatanMapRaw from '@/data/iku-kegiatan-map.json';
+import { isExcludedByKemenRules } from './lampiranRkaTemplate';
 
-const IKU_KEGIATAN_MAP: Record<string, string> = ikuKegiatanMapRaw as Record<string, string>;
+const BASE_IKU_KEGIATAN_MAP: Record<string, string> = ikuKegiatanMapRaw as Record<string, string>;
+let liveMergedIkuMap: Record<string, string> | null = null;
+let liveIkuLoadPromise: Promise<Record<string, string>> | null = null;
+
+function parseRefIkuToNo(refIku: string): string {
+  const s = String(refIku || '').trim();
+  if (!s) return '';
+  const m = s.match(/IKU\s*(\d+(?:[-.]?[a-d])?)/i);
+  if (m) return m[1].replace('-', '.').toLowerCase();
+  const lower = s.toLowerCase();
+  if (lower.includes('nilai kinerja anggaran')) return '13';
+  return '';
+}
+
+export function getActiveIkuKegiatanMap(): Record<string, string> {
+  return liveMergedIkuMap || BASE_IKU_KEGIATAN_MAP;
+}
+
+export async function loadLiveIkuMap(forceRefresh = false): Promise<Record<string, string>> {
+  if (typeof window === 'undefined') return BASE_IKU_KEGIATAN_MAP;
+  if (!forceRefresh && liveMergedIkuMap) return liveMergedIkuMap;
+  if (!forceRefresh && liveIkuLoadPromise) return liveIkuLoadPromise;
+
+  const p = (async () => {
+    try {
+      const res = await fetch('/api/iku?tahun=2026&mode=map', { cache: 'no-store' });
+      const json = await res.json();
+      if (json?.success && json?.map && typeof json.map === 'object') {
+        const merged: Record<string, string> = { ...BASE_IKU_KEGIATAN_MAP };
+        Object.entries(json.map).forEach(([kode, refIku]) => {
+          const no = parseRefIkuToNo(String(refIku || ''));
+          if (kode && no) {
+            merged[kode.trim()] = no;
+          }
+        });
+        liveMergedIkuMap = merged;
+        return merged;
+      }
+    } catch (err) {
+      console.warn('Gagal memuat mapping IKU live dari /api/iku, menggunakan fallback lokal:', err);
+    }
+    return liveMergedIkuMap || BASE_IKU_KEGIATAN_MAP;
+  })();
+
+  liveIkuLoadPromise = p;
+  const result = await p;
+  if (liveIkuLoadPromise === p) liveIkuLoadPromise = null;
+  return result;
+}
 
 export interface RktIkuDef {
   no: string;
@@ -132,7 +181,7 @@ function extractKegiatanKode(kegiatan: string): string {
 export function getIkuLabelByKegiatan(kegiatan: string): string {
   const kode = extractKegiatanKode(kegiatan);
   if (!kode) return '-';
-  const ikuNo = IKU_KEGIATAN_MAP[kode];
+  const ikuNo = getActiveIkuKegiatanMap()[kode];
   if (!ikuNo) return '-';
   const def = RKT_IKU_BY_NO.get(ikuNo);
   return def ? `IKU ${def.no}. ${def.iku}` : `IKU ${ikuNo}`;
@@ -176,7 +225,7 @@ export function getIkuLabelForPenerimaan(row: any, jenisDistribusi?: string): st
   return '-';
 }
 
-export function computeRktData(dataList: any[] = []): RktSummary {
+export function computeRktData(dataList: any[] = [], rulesList: any[] = []): RktSummary {
   const groupMaps = new Map<string, Map<string, RktKegiatanRow>>();
   RKT_IKU_LIST.forEach((def) => {
     groupMaps.set(def.no, new Map());
@@ -185,10 +234,15 @@ export function computeRktData(dataList: any[] = []): RktSummary {
   let totalMatchedRows = 0;
   let totalUnmappedRows = 0;
 
+  const activeMap = getActiveIkuKegiatanMap();
+
   (dataList || []).forEach((row) => {
+    // Baris yang dikecualikan di RKA Kementerian (mis. 56101/56102 selain 2 baris PRIME STeP DPU) tidak ditarik ke Tab 9. RKT
+    if (isExcludedByKemenRules(row, rulesList)) return;
+
     const kegiatanRaw = String(row?.kegiatan || '').trim();
     const kode = extractKegiatanKode(kegiatanRaw);
-    const ikuNo = kode ? IKU_KEGIATAN_MAP[kode] : undefined;
+    const ikuNo = kode ? activeMap[kode] : undefined;
     const nominal = Number(row?.anggaran) || 0;
 
     if (!ikuNo || !groupMaps.has(ikuNo)) {

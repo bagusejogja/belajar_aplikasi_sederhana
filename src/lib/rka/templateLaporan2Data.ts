@@ -380,21 +380,33 @@ export function computeTemplateLaporan2Data(
     validPenerimaan.forEach((p: any) => {
       const val = getPenerimaanNominal(p);
       const akunRaw = String(p.nama_akun_penerimaan || '').trim();
+      const akunLower = akunRaw.toLowerCase();
       const code = extractAkunCode(akunRaw);
       const text = `${akunRaw} ${p.keterangan || ''} ${p.sumber_dana || ''}`.toLowerCase();
 
-      // PRIORITAS #0 (Khusus RKA Kementerian Tab 6): Pemetaan langsung berdasarkan KELOMPOK PENERIMAAN di rkat_penerimaan
+      // PENGECUALIAN EKSPLISIT RKA KEMENTERIAN (Tab 6): 40101, 42701, 42701.01 tidak masuk akumulasi Sumber Pembiayaan
+      if (
+        code === '40101' ||
+        code.startsWith('40101.') ||
+        akunLower.includes('surplus anggaran tahun sebelumnya') ||
+        code === '42701' ||
+        code.startsWith('42701.') ||
+        akunLower.includes('penerimaan transfer rekening antar unit') ||
+        akunLower.includes('subsidi universitas')
+      ) {
+        return;
+      }
+
+      // PRIORITAS #0 (Khusus RKA Kementerian Tab 6): Pemetaan langsung berdasarkan KELOMPOK PENERIMAAN & kode akun 42503* di rkat_penerimaan
       const kelPenerimaanNorm = String(p?.kelompok_penerimaan || p?.format_proposal || '').trim().toLowerCase();
       if (
         kelPenerimaanNorm === 'hibah science techno park -adb' ||
         kelPenerimaanNorm === 'hibah science techno park-adb' ||
-        kelPenerimaanNorm.includes('hibah science techno park')
+        kelPenerimaanNorm.includes('hibah science techno park') ||
+        kelPenerimaanNorm === 'beasiswa dan kontrak kerjasama pemerintah' ||
+        code === '42503' ||
+        code.startsWith('42503.')
       ) {
-        sPlnPrimeStepPenerimaan += val;
-        pushBucket('pln_prime_step', p);
-        return;
-      }
-      if (kelPenerimaanNorm === 'beasiswa dan kontrak kerjasama pemerintah') {
         sKlBeasiswaPenerimaan += val;
         pushBucket('kl_beasiswa', p);
         return;
@@ -535,6 +547,63 @@ export function computeTemplateLaporan2Data(
         sKekayaanPtnbh += val; pushBucket('kekayaan_ptnbh', p);
       } else {
         sDanaMasyarakat += val; pushBucket('dana_masyarakat', p);
+      }
+    });
+
+    // Terapkan juga penyesuaian modul 'penerimaan' untuk Target Laporan 'RKA Kementrian' atau 'semua' (dinamis dari /rka/penyesuaian, tanpa hardcode!)
+    (penyesuaianList || []).forEach((adj: any) => {
+      if (String(adj?.modul || '').toLowerCase().trim() !== 'penerimaan') return;
+      const tgt = String(adj?.target_laporan || 'semua').toLowerCase().trim();
+      const isKemenOrAll = tgt === '' || tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kementr') || tgt.includes('kementer');
+      if (!isKemenOrAll) return;
+
+      const val = (adj.jenis_penyesuaian === 'kurang' ? -1 : 1) * Math.abs(Number(adj.nilai_penyesuaian) || 0);
+      if (!val) return;
+
+      const adjAkun = String(adj.nama_akun || '').trim();
+      const adjText = `${adjAkun} ${adj.uraian || ''} ${adj.keterangan || ''}`.toLowerCase();
+      // Skip EQUITY / Gaji PNS / BPPTNBH karena sudah di-handle oleh sumber APBN dari Tab 10 (hindari double count)
+      if (adjText.includes('equity') || adjText.includes('gaji dan tunjangan pns') || adjText.includes('bpptnbh')) {
+        return;
+      }
+      const adjRow = {
+        id: `adj-pen-${adj.id}`,
+        unit_kerja: adj.unit_kerja || 'Direktorat Keuangan',
+        nama_akun_penerimaan: adjAkun || 'Penyesuaian Penerimaan',
+        keterangan: `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-) KURANG' : '(+) TAMBAH'}] ${adj.keterangan || adj.uraian || adjAkun}`,
+        renterima_pagu: val,
+        renterima_jumlah: val,
+        sumber_dana: adj.sumber_dana || 'Penyesuaian SK',
+        is_penyesuaian: true,
+      };
+
+      if (
+        adjText.includes('42503') ||
+        adjText.includes('beasiswa') ||
+        adjText.includes('kontrak dan kerjasama') ||
+        adjText.includes('hilirisasi') ||
+        adjText.includes('science techno park')
+      ) {
+        sKlBeasiswaPenerimaan += val;
+        pushBucket('kl_beasiswa', adjRow);
+      } else if (adjText.includes('dana abadi')) {
+        sDanaAbadi += val;
+        pushBucket('dana_abadi', adjRow);
+      } else if (adjText.includes('hibah')) {
+        sKerjasamaHibah += val;
+        pushBucket('kerja_hibah', adjRow);
+      } else if (adjText.includes('kerjasama')) {
+        sKerjasamaMurni += val;
+        pushBucket('kerja_kerjasama', adjRow);
+      } else if (adjText.includes('jasa universitas')) {
+        sUsahaJasa += val;
+        pushBucket('usaha_jasa', adjRow);
+      } else if (adjText.includes('upu') || adjText.includes('unit pendukung')) {
+        sUsahaUpu += val;
+        pushBucket('usaha_upu', adjRow);
+      } else if (adjText.includes('aset')) {
+        sUsahaAset += val;
+        pushBucket('usaha_aset', adjRow);
       }
     });
   } else {

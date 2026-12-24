@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ClipboardList, Search, ChevronDown, ChevronRight, Info, ExternalLink } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { computeRktData } from '@/lib/rka/rktData';
+import { computeRktData, loadLiveIkuMap } from '@/lib/rka/rktData';
 
 interface RktRkaViewProps {
   dataList: any[];
@@ -23,8 +23,19 @@ export default function RktRkaView({
   const [search, setSearch] = useState('');
   const [expandedSet, setExpandedSet] = useState<Set<string>>(() => new Set(['1']));
   const [showCatatanIku, setShowCatatanIku] = useState(true);
+  const [liveMapRev, setLiveMapRev] = useState(0);
 
-  const rktSummary = useMemo(() => computeRktData(dataList), [dataList]);
+  useEffect(() => {
+    let active = true;
+    loadLiveIkuMap(true).then(() => {
+      if (active) setLiveMapRev((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const rktSummary = useMemo(() => computeRktData(dataList), [dataList, liveMapRev]);
 
   const toggleGroup = (no: string) => {
     setExpandedSet((prev) => {

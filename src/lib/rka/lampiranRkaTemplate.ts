@@ -2370,10 +2370,110 @@ export interface LampiranRkaResult {
   grandCount: number;
 }
 
+export function isExcludedByKemenRules(
+  row: any,
+  rulesList: any[] = [],
+  rawClassVal?: string
+): boolean {
+  const clsLower = String(rawClassVal || '').trim().toLowerCase();
+  if (
+    clsLower === 'dikecualikan' ||
+    clsLower === 'kecualikan' ||
+    clsLower === 'tidak masuk' ||
+    clsLower === 'exclude'
+  ) {
+    return true;
+  }
+
+  const akunRaw = String(row?.akun_detail || row?.nama_akun || row?.akun || '').trim();
+  const akunLower = akunRaw.toLowerCase();
+  const m = akunRaw.match(/([0-9]+(?:\.[0-9]+)*)/);
+  const code = m ? m[1] : '';
+  // Pengecualian khusus (whitelist): 2 baris 56101 PRIME STeP pada 010810 Direktorat Pengembangan Usaha tetap masuk I.B. (Selain APBN)
+  const unitWhitelist = String(row?.unit || row?.unit_kerja || '').toLowerCase();
+  const lingkupWhitelist = String(row?.lingkup_kegiatan || '').toLowerCase();
+  const uraianWhitelist = String(row?.uraian_belanja || '').toLowerCase();
+  const isPrimeStepDpuException =
+    unitWhitelist.includes('010810') &&
+    lingkupWhitelist.includes('prime step') &&
+    (uraianWhitelist.includes('sewa ruangan') || uraianWhitelist.includes('sewa auditorium'));
+  if (isPrimeStepDpuException) {
+    return false;
+  }
+
+  if (
+    code === '40101' ||
+    code.startsWith('40101.') ||
+    akunLower.includes('40101') ||
+    akunLower.includes('surplus anggaran tahun sebelumnya') ||
+    code === '42701' ||
+    code.startsWith('42701.') ||
+    akunLower.includes('42701') ||
+    akunLower.includes('penerimaan transfer rekening antar unit') ||
+    akunLower.includes('subsidi universitas') ||
+    code === '56101' ||
+    code.startsWith('56101.') ||
+    akunLower.includes('56101') ||
+    akunLower.includes('pengeluaran transfer rekening antar unit') ||
+    code === '56102' ||
+    code.startsWith('56102.') ||
+    akunLower.includes('56102') ||
+    akunLower.includes('pengeluaran transfer aset antar satuan akuntansi')
+  ) {
+    return true;
+  }
+
+  // Evaluasi LIVE terhadap semua rule DIKECUALIKAN di rka_rules (modul pengeluaran, target RKA Kementrian)
+  if (!Array.isArray(rulesList) || rulesList.length === 0) return false;
+  const excludeRules = rulesList.filter((r: any) => {
+    const mod = String(r?.modul || 'pengeluaran').toLowerCase().trim();
+    const tf = String(r?.target_field || '').toLowerCase().trim();
+    const out = String(r?.nilai_klasifikasi || '').toLowerCase().trim();
+    const isKemenTarget = tf === 'laporan_kementerian' || tf.includes('kementr') || tf.includes('kementer');
+    const isExcludeOut = out === 'dikecualikan' || out === 'kecualikan' || out === 'tidak masuk' || out === 'exclude';
+    return (mod === 'pengeluaran' || mod === 'semua') && isKemenTarget && isExcludeOut;
+  });
+  if (excludeRules.length === 0) return false;
+
+  const unitLower = String(row?.unit || row?.unit_kerja || '').trim().toLowerCase();
+  const textAll = `${akunLower} ${String(row?.kegiatan || '').toLowerCase()} ${String(row?.uraian_belanja || '').toLowerCase()} ${String(row?.program || '').toLowerCase()}`;
+
+  for (const rule of excludeRules) {
+    const rUnit = String(rule.unit || '*').trim();
+    if (rUnit && rUnit !== '*' && rUnit.toUpperCase() !== 'ALL') {
+      const units = rUnit.split(/[,|]/).map((u: string) => u.replace(/\*/g, '').trim().toLowerCase()).filter(Boolean);
+      if (units.length > 0 && !units.some((u: string) => unitLower.includes(u))) continue;
+    }
+
+    const rAkun = String(rule.akun || '*').trim();
+    if (rAkun && rAkun !== '*' && rAkun.toUpperCase() !== 'ALL') {
+      const akuns = rAkun.split(/[,|]/).map((a: string) => a.trim().toLowerCase()).filter(Boolean);
+      const akunMatched = akuns.some((pattern: string) => {
+        const clean = pattern.replace(/\*/g, '').trim();
+        if (!clean) return true;
+        if (pattern.startsWith('*')) return akunLower.includes(clean);
+        return akunLower.startsWith(clean) || akunLower.includes(clean);
+      });
+      if (!akunMatched) continue;
+    }
+
+    const rKw = String(rule.kata_kunci || '*').trim();
+    if (rKw && rKw !== '*' && rKw.toUpperCase() !== 'ALL') {
+      const kws = rKw.split(/[,|]/).map((k: string) => k.replace(/\*/g, '').trim().toLowerCase()).filter(Boolean);
+      if (kws.length > 0 && !kws.some((k: string) => textAll.includes(k))) continue;
+    }
+
+    return true;
+  }
+
+  return false;
+}
+
 export function computeLampiranRka(
   dataList: any[],
   getRowClassification?: (row: any, target: string) => string | null,
-  penyesuaianList: any[] = []
+  penyesuaianList: any[] = [],
+  rulesList: any[] = []
 ): LampiranRkaResult {
   const directMap = new Map<string, ComputedLampiranRkaRow>();
   const unmappedRows: any[] = [];
@@ -2591,6 +2691,8 @@ export function computeLampiranRka(
     const rawVal = getRowClassification 
       ? getRowClassification(row, 'RKA Kementrian') 
       : (row.tags?.['RKA Kementrian'] || row.tags?.['rka kementrian'] || row.laporan_kementerian || '');
+
+    if (isExcludedByKemenRules(row, rulesList, rawVal || '')) return;
     
     if (!rawVal || !String(rawVal).trim()) return;
 
@@ -2614,14 +2716,41 @@ export function computeLampiranRka(
     if (!pagu) return;
 
     const rawUraian = String(adj.uraian || adj.nama_akun || '');
-    const match = findBestMatch(rawUraian, adj);
+    const adjAllText = `${rawUraian} ${adj.keterangan || ''} ${adj.nama_akun || ''}`.toLowerCase();
+    let match: LampiranRkaRow | null = null;
+    // Pemetaan eksplisit penyesuaian tercatat khusus RKA Kementerian
+    if (adjAllText.includes('gaji dan tunjangan tendik')) {
+      match = templateWithInfo.find(t => t.id === 'lrka_90') || null;
+    } else if (adjAllText.includes('tenaga kependidikan non pns') || adjAllText.includes('tendik non pns')) {
+      match = templateWithInfo.find(t => t.id === 'lrka_119') || null;
+    } else if (
+      adjAllText.includes('52808') ||
+      adjAllText.includes('applied research grant') ||
+      adjAllText.includes('publikasi jurnal') ||
+      adjAllText.includes('i.b.') ||
+      adjAllText.includes('reputasi akademik')
+    ) {
+      match = templateWithInfo.find(t => t.id === 'lrka_114') || null;
+    } else {
+      match = findBestMatch(rawUraian, adj);
+    }
+    // Khusus penyesuaian IKD / IBK / Insentif Kinerja (mis. pengurangan IKD SDM -98.724.737.196) -> SELAIN APBN >> VI. REMUNERASI >> VI.D (lrka_136)
+    if (!match && (adjAllText.includes('ikd') || adjAllText.includes('ibk') || adjAllText.includes('insentif kinerja'))) {
+      match = templateWithInfo.find(t => t.id === 'lrka_136') || templateWithInfo.find(t => t.id === 'lrka_132') || null;
+    }
 
+    const adjSumber =
+      match?.id === 'lrka_90'
+        ? 'BPPTNBH (Penyesuaian)'
+        : match?.id === 'lrka_114' || match?.id === 'lrka_119' || match?.id === 'lrka_136' || match?.id === 'lrka_132'
+          ? 'Selain APBN (Penyesuaian)'
+          : 'Rupiah Murni (RM)';
     const adjRow = {
       id: `adj_${adj.id}`,
       unit: adj.unit_kerja,
-      uraian_belanja: `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-)' : '(+)'}] ${adj.uraian || adj.nama_akun}`,
+      uraian_belanja: `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-)' : '(+)'}] ${adj.keterangan || adj.uraian || adj.nama_akun}`,
       anggaran: pagu,
-      sumber_dana_nama: 'Rupiah Murni (RM)',
+      sumber_dana_nama: adjSumber,
       akun_detail: adj.nama_akun,
       is_penyesuaian: true,
       no_sk: adj.no_sk,
@@ -2639,13 +2768,17 @@ export function computeLampiranRka(
     }
   });
 
-  // 1.c. Jurnal Reklasifikasi Tercatat Khusus RKA Kementerian (Net 0, tidak mempengaruhi Proposal RKAT / DB)
-  // Koreksi "1. Gaji dan tunjangan tendik" (lrka_90) menjadi tepat 100.909.450.832,
-  // dan selisihnya (+20.353.482.288) dipindahkan ke SELAIN APBN -> III. BIAYA TENAGA KEPENDIDIKAN NON PNS (lrka_119).
+  // 1.c. Fallback Reklasifikasi Net 0 Khusus RKA Kementerian:
+  // Hanya berjalan jika user BELUM menginput penyesuaian pengurang Gaji Tendik di /rka/penyesuaian.
+  // Begitu sudah diinput di /rka/penyesuaian, fallback otomatis nonaktif agar tidak dobel.
   const TARGET_GAJI_TENDIK_BPPTNBH = 100909450832;
   const entryTendikBpptnbh = directMap.get('lrka_90');
   const entryTendikSelainApbn = directMap.get('lrka_119');
+  const hasManualTendikAdj = Boolean(
+    entryTendikBpptnbh?.directRows?.some((r: any) => r?.is_penyesuaian)
+  );
   if (
+    !hasManualTendikAdj &&
     entryTendikBpptnbh &&
     entryTendikSelainApbn &&
     entryTendikBpptnbh.directPagu > TARGET_GAJI_TENDIK_BPPTNBH
@@ -2656,28 +2789,28 @@ export function computeLampiranRka(
     entryTendikBpptnbh.directCount += 1;
     entryTendikBpptnbh.directRows.push({
       id: 'reklas_kemen_tendik_minus',
-      unit: 'Universitas Gadjah Mada',
+      unit: '010804 Direktorat Sumber Daya Manusia',
       kegiatan: 'Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
-      uraian_belanja: '[REKLASIFIKASI (-)] Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      uraian_belanja: '[REKLASIFIKASI (-)] Reklasifikasi sebagian Gaji Tendik BPPTNBH ke Selain APBN',
       anggaran: -selisihReklas,
       sumber_dana_nama: 'BPPTNBH',
-      akun_detail: 'Reklasifikasi Khusus RKA Kementerian',
+      akun_detail: '51101 Gaji Pokok - Pegawai UGM',
       is_penyesuaian: true,
-      keterangan: 'Pengurang tercatat khusus RKA Kementerian agar pos 1. Gaji dan tunjangan tendik menjadi Rp 100.909.450.832',
+      keterangan: 'Fallback otomatis sampai dicatat di /rka/penyesuaian agar 1. Gaji dan tunjangan tendik = Rp 100.909.450.832',
     });
 
     entryTendikSelainApbn.directPagu += selisihReklas;
     entryTendikSelainApbn.directCount += 1;
     entryTendikSelainApbn.directRows.push({
       id: 'reklas_kemen_tendik_plus',
-      unit: 'Universitas Gadjah Mada',
+      unit: '010804 Direktorat Sumber Daya Manusia',
       kegiatan: 'Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
-      uraian_belanja: '[REKLASIFIKASI (+)] Reklasifikasi Gaji Tendik ke Non-PNS (Khusus RKA Kementerian)',
+      uraian_belanja: '[REKLASIFIKASI (+)] Reklasifikasi sebagian Gaji Tendik dari BPPTNBH ke Selain APBN',
       anggaran: selisihReklas,
       sumber_dana_nama: 'Selain APBN',
-      akun_detail: 'Reklasifikasi Khusus RKA Kementerian',
+      akun_detail: '51101 Gaji Pokok - Pegawai UGM',
       is_penyesuaian: true,
-      keterangan: 'Penambah tercatat khusus RKA Kementerian dari selisih pos 1. Gaji dan tunjangan tendik (Net 0)',
+      keterangan: 'Fallback otomatis Net 0 sampai dicatat di /rka/penyesuaian',
     });
   }
 

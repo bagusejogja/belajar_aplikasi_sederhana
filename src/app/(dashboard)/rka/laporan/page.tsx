@@ -42,7 +42,7 @@ import {
 import { getIkuLabelByKegiatan } from '@/lib/rka/rktData';
 import AkunPembentukTooltip from '@/components/rka/AkunPembentukTooltip';
 import EfisiensiSimulatorModal from '@/components/rka/EfisiensiSimulatorModal';
-import { computeLampiranRka, LampiranRkaResult } from '@/lib/rka/lampiranRkaTemplate';
+import { computeLampiranRka, isExcludedByKemenRules, LampiranRkaResult } from '@/lib/rka/lampiranRkaTemplate';
 
 // Definisi Struktur Template Slide / PPT Proposal RKAT
 // Definisi Struktur Template Slide / PPT Proposal RKAT (3 Jenjang: 1. Subtotal Kelompok, 2. Pos / Subtotal Anaknya, 3. Rincian Data)
@@ -1341,8 +1341,23 @@ export default function RkaLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [isRunningEngine, setIsRunningEngine] = useState(false);
 
-  // Filter States
-  const [versiFilter, setVersiFilter] = useState<string>('v1');
+  // Filter States (ingat versi terakhir di localStorage agar saat refresh tidak balik ke v1)
+  const [versiFilter, setVersiFilter] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('rka_laporan_last_versi');
+        if (saved && saved.trim()) return saved.trim();
+      } catch {}
+    }
+    return 'v4';
+  });
+  useEffect(() => {
+    if (typeof window !== 'undefined' && versiFilter) {
+      try {
+        localStorage.setItem('rka_laporan_last_versi', versiFilter);
+      } catch {}
+    }
+  }, [versiFilter]);
   const [modeLaporan, setModeLaporan] = useState<string>('proposal rkat');
   const [tahunFilter, setTahunFilter] = useState<string>('2027');
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
@@ -1696,7 +1711,11 @@ export default function RkaLaporanPage() {
     if (sertakanPenyesuaian && penyesuaianData.list && penyesuaianData.list.length > 0) {
       penyesuaianData.list.forEach(adj => {
         if (adj.modul !== 'penerimaan') return;
-        const isTargetMatch = !adj.target_laporan || adj.target_laporan === 'semua' || adj.target_laporan.toLowerCase().trim() === modeLaporan.toLowerCase().trim();
+        const adjTgt = String(adj.target_laporan || 'semua').toLowerCase().trim();
+        const modeLower = modeLaporan.toLowerCase().trim();
+        const isModeKemen = modeLower === 'laporan_kementerian' || modeLower.includes('kementr') || modeLower.includes('kementer');
+        const isAdjKemen = adjTgt === 'laporan_kementerian' || adjTgt.includes('kementr') || adjTgt.includes('kementer');
+        const isTargetMatch = !adj.target_laporan || adjTgt === 'semua' || adjTgt === modeLower || (isModeKemen && isAdjKemen);
         if (!isTargetMatch) return;
         const isUnitMatch = unitFilter === 'ALL' || unitFilter === '*' || !adj.unit_kerja || adj.unit_kerja === 'ALL' || adj.unit_kerja === unitFilter || adj.unit_kerja.includes(unitFilter) || unitFilter.includes(adj.unit_kerja);
         if (!isUnitMatch) return;
@@ -4434,7 +4453,97 @@ export default function RkaLaporanPage() {
     const baseVersiKode = baseVersiObj?.kode || 'v1';
     const baseVersiIdx = Math.max(0, compVersions.findIndex(v => v.kode.toLowerCase() === baseVersiKode.toLowerCase()));
 
-    const countRows = allDetailPenerimaanRows.length;
+    const isExcludedKemenPenerimaanAkun = (row: any): boolean => {
+      const akunRaw = String(row?.nama_akun_penerimaan || row?.akun || '').trim();
+      const akunLower = akunRaw.toLowerCase();
+      const m = akunRaw.match(/^([0-9]+(?:\.[0-9]+)*)/);
+      const code = m ? m[1] : '';
+      return (
+        code === '40101' ||
+        code.startsWith('40101.') ||
+        akunLower.includes('surplus anggaran tahun sebelumnya') ||
+        code === '42701' ||
+        code.startsWith('42701.') ||
+        akunLower.includes('penerimaan transfer rekening antar unit') ||
+        akunLower.includes('subsidi universitas')
+      );
+    };
+
+    const hasSpecificEquityInAll =
+      isKemen &&
+      (allDetailPenerimaanRows.some((r: any) => {
+        const t = `${r?.nama_akun_penerimaan || ''} ${r?.keterangan || ''} ${r?.kelompok_penerimaan || ''}`.toLowerCase();
+        const u = String(r?.unit_kerja || '').trim().toLowerCase();
+        return t.includes('equity') && u !== '' && u !== 'universitas gadjah mada';
+      }) ||
+        (penyesuaianData.list || []).some((a: any) => {
+          if (a.modul !== 'penerimaan') return false;
+          const t = `${a?.nama_akun || ''} ${a?.keterangan || ''} ${a?.uraian || ''}`.toLowerCase();
+          const u = String(a?.unit_kerja || '').trim().toLowerCase();
+          return t.includes('equity') && u !== '' && u !== 'universitas gadjah mada';
+        }));
+    const penerimaanRowsToExport: any[] = hasSpecificEquityInAll
+      ? allDetailPenerimaanRows.filter((r: any) => {
+          const t = `${r?.nama_akun_penerimaan || ''} ${r?.keterangan || ''} ${r?.kelompok_penerimaan || ''}`.toLowerCase();
+          const u = String(r?.unit_kerja || '').trim().toLowerCase();
+          return !(t.includes('equity') && u === 'universitas gadjah mada');
+        })
+      : [...allDetailPenerimaanRows];
+    if (isKemen && sertakanPenyesuaian && penyesuaianData.list && penyesuaianData.list.length > 0) {
+      const existingAdjIds = new Set(penerimaanRowsToExport.map(r => String(r?.id || '')));
+      const hasSpecificEquity =
+        penerimaanRowsToExport.some((r: any) => {
+          const t = `${r?.nama_akun_penerimaan || ''} ${r?.keterangan || ''} ${r?.kelompok_penerimaan || ''}`.toLowerCase();
+          const u = String(r?.unit_kerja || '').trim().toLowerCase();
+          return t.includes('equity') && u !== '' && u !== 'universitas gadjah mada';
+        }) ||
+        penyesuaianData.list.some((a: any) => {
+          if (a.modul !== 'penerimaan') return false;
+          const t = `${a?.nama_akun || ''} ${a?.keterangan || ''} ${a?.uraian || ''}`.toLowerCase();
+          const u = String(a?.unit_kerja || '').trim().toLowerCase();
+          return t.includes('equity') && u !== '' && u !== 'universitas gadjah mada';
+        });
+
+      penyesuaianData.list.forEach((adj: any) => {
+        if (adj.modul !== 'penerimaan') return;
+        const adjRowId = `adj-pen-${adj.id}`;
+        if (existingAdjIds.has(adjRowId)) return;
+        // Hindari duplikasi EQUITY di RKA Kementerian: jika sudah ada baris EQUITY unit spesifik (mis. 010602), skip baris unit "Universitas Gadjah Mada"
+        const adjTxtCheck = `${adj?.nama_akun || ''} ${adj?.keterangan || ''} ${adj?.uraian || ''}`.toLowerCase();
+        const adjUnitCheck = String(adj?.unit_kerja || '').trim().toLowerCase();
+        if (hasSpecificEquity && adjTxtCheck.includes('equity') && adjUnitCheck === 'universitas gadjah mada') {
+          return;
+        }
+        const isUnitMatch =
+          unitFilter === 'ALL' ||
+          unitFilter === '*' ||
+          !adj.unit_kerja ||
+          adj.unit_kerja === 'ALL' ||
+          adj.unit_kerja === unitFilter ||
+          String(adj.unit_kerja).includes(unitFilter) ||
+          unitFilter.includes(String(adj.unit_kerja));
+        if (!isUnitMatch) return;
+
+        const val = (adj.jenis_penyesuaian === 'kurang' ? -1 : 1) * Math.abs(Number(adj.nilai_penyesuaian) || 0);
+        penerimaanRowsToExport.push({
+          id: adjRowId,
+          keterangan: `[PENYESUAIAN ${adj.jenis_penyesuaian === 'kurang' ? '(-) KURANG' : '(+) TAMBAH'}] ${adj.keterangan || adj.uraian || adj.nama_akun}`,
+          nama_akun_penerimaan: adj.nama_akun || 'Penyesuaian Penerimaan',
+          kelompok_penerimaan: adj.kelompok_penerimaan || adj.kategori || adj.nama_akun || 'Penyesuaian Penerimaan',
+          format_proposal: adj.kategori || adj.nama_akun || '',
+          unit_kerja: adj.unit_kerja || 'Direktorat Keuangan',
+          renterima_pagu: val,
+          renterima_volume: 1,
+          renterima_tarif: Math.abs(val),
+          sumber_dana: adj.sumber_dana || 'Penyesuaian SK',
+          status: adj.jenis_penyesuaian === 'kurang' ? 'Kurang' : 'Tambah',
+          tahun: adj.tahun_anggaran || tahunFilter,
+          is_penyesuaian: true,
+        });
+        existingAdjIds.add(adjRowId);
+      });
+    }
+    const countRows = penerimaanRowsToExport.length;
     const infoRow = ws.addRow([
       `Sumber Data: Database rkat_penerimaan  |  Tahun: TA ${tahunFilter}  |  Versi Aktif: ${versiFilter.toUpperCase()}  |  Total: ${countRows.toLocaleString('id-ID')} Baris Data  |  Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`
     ]);
@@ -4566,7 +4675,7 @@ export default function RkaLaporanPage() {
 
     const versionTotalsPen: number[] = versionHeadersPen.map(() => 0);
 
-    allDetailPenerimaanRows.forEach((r, idx) => {
+    penerimaanRowsToExport.forEach((r, idx) => {
       const pagu = Number(r.renterima_pagu) || 0;
       const tarif = Number(r.renterima_tarif) || 0;
       const vol = Number(r.renterima_volume) || 0;
@@ -4577,20 +4686,51 @@ export default function RkaLaporanPage() {
         propStr = String(rowProp).includes('%') ? String(rowProp) : `${rowProp}%`;
       }
 
-      const jenisDistribusi =
-        (r?.id !== undefined && r?.id !== null ? penDistById.get(String(r.id)) : undefined) ||
-        penDistByKey.get(makePenMatchKey(r)) ||
-        (r.tags && (r.tags['RKA Kementrian'] || r.tags['rka kementrian'])) ||
-        r.format_proposal ||
-        r.kelompok_penerimaan ||
-        'Belum Terpetakan';
+      const isExcludedKemen = isKemen && isExcludedKemenPenerimaanAkun(r);
+
+      const adjTextLower = r.is_penyesuaian
+        ? `${r.nama_akun_penerimaan || ''} ${r.keterangan || ''} ${r.kelompok_penerimaan || ''} ${r.format_proposal || ''}`.toLowerCase()
+        : '';
+      let adjKemenDist = '';
+      if (isKemen && r.is_penyesuaian) {
+        if (adjTextLower.includes('equity')) {
+          adjKemenDist = 'APBN >> Pendanaan dari K/L lain (termasuk Dana Abadi LPDP) >> a. Penelitian / EQUITY';
+        } else if (adjTextLower.includes('gaji') || adjTextLower.includes('dukman') || adjTextLower.includes('7734')) {
+          adjKemenDist = 'APBN >> (7734) Dukungan Manajemen dan Pelaksanaan tugas Teknis Lainnya Ditjen Pendidikan Tinggi';
+        } else if (adjTextLower.includes('bpptnbh')) {
+          adjKemenDist = 'APBN >> Alokasi BPPTNBH';
+        } else if (
+          adjTextLower.includes('42503') ||
+          adjTextLower.includes('beasiswa') ||
+          adjTextLower.includes('kontrak dan kerjasama') ||
+          adjTextLower.includes('hilirisasi')
+        ) {
+          adjKemenDist = 'APBN >> Pendanaan dari K/L lain (termasuk Dana Abadi LPDP) >> b. Beasiswa dan Kontrak Kerjasama Pemerintah';
+        } else if (adjTextLower.includes('science techno park') || adjTextLower.includes('adb')) {
+          adjKemenDist = 'APBN >> Pendanaan dari K/L lain (termasuk Dana Abadi LPDP) >> b. Beasiswa dan Kontrak Kerjasama Pemerintah';
+        }
+      }
+
+      const jenisDistribusi = isExcludedKemen
+        ? ''
+        : (
+          adjKemenDist ||
+          (r?.id !== undefined && r?.id !== null ? penDistById.get(String(r.id)) : undefined) ||
+          penDistByKey.get(makePenMatchKey(r)) ||
+          (r.tags && (r.tags['RKA Kementrian'] || r.tags['rka kementrian'])) ||
+          r.format_proposal ||
+          r.kelompok_penerimaan ||
+          'Belum Terpetakan'
+        );
 
       const kelompokBase = String(r.kelompok_penerimaan || r.format_proposal || '').trim();
-      let kelompokPenerimaanDisplay = kelompokBase || '-';
-      if (isKemen) {
+      let kelompokPenerimaanDisplay = isExcludedKemen ? '' : (kelompokBase || '-');
+      if (isKemen && !isExcludedKemen) {
         const distParts = String(jenisDistribusi || '').split('>>').map(s => s.trim()).filter(Boolean);
         const subDetail = distParts.length > 0 ? distParts[distParts.length - 1] : '';
-        if (
+        if (subDetail.toLowerCase() === 'b. beasiswa dan kontrak kerjasama pemerintah') {
+          kelompokPenerimaanDisplay = 'Beasiswa dan Kontrak Kerjasama Pemerintah >> b. Beasiswa dan Kontrak Kerjasama Pemerintah';
+        } else if (
           subDetail &&
           subDetail !== 'Belum Terpetakan' &&
           subDetail.toLowerCase() !== kelompokBase.toLowerCase()
@@ -4683,7 +4823,7 @@ export default function RkaLaporanPage() {
     // Total Row Penerimaan
     const totalRow = ws.addRow([
       '', 'TOTAL KESELURUHAN PENERIMAAN', '', '', '', '', '', '', '',
-      `TOTAL (${allDetailPenerimaanRows.length.toLocaleString('id-ID')} BARIS DATA)`,
+      `TOTAL (${penerimaanRowsToExport.length.toLocaleString('id-ID')} BARIS DATA)`,
       '', '', ...versionTotalsPen
     ]);
     totalRow.height = 26;
@@ -4874,7 +5014,13 @@ export default function RkaLaporanPage() {
           }
           const distLabel = parts.filter(Boolean).join(' >> ');
           it.directRows.forEach((dr: any) => {
-            if (dr?.id !== undefined && dr?.id !== null) distById.set(String(dr.id), distLabel);
+            if (dr?.id !== undefined && dr?.id !== null) {
+              const sid = String(dr.id);
+              distById.set(sid, distLabel);
+              if (sid.startsWith('adj_')) {
+                distById.set(`adj-peng-${sid.slice(4)}`, distLabel);
+              }
+            }
             distByKey.set(makeRowMatchKey(dr), distLabel);
           });
         }
@@ -4901,14 +5047,28 @@ export default function RkaLaporanPage() {
 
     rowsToExport.forEach((r, idx) => {
       const pagu = Number(r.anggaran) || 0;
-      const classification = getRowClassification(r, modeLaporan) || 'Belum Terpetakan';
       const namaAkun = (r.akun_detail || r.nama_akun || r.akun || '-').trim();
       const sumberDana = (r.sumber_dana_nama || r.sumber_dana || '-').trim();
       const rowKey = makeRowMatchKey(r);
-      const jenisDistribusi =
+
+      const rawDist =
         (r?.id !== undefined && r?.id !== null ? distById.get(String(r.id)) : undefined) ||
         distByKey.get(rowKey) ||
-        classification;
+        '';
+      const rawClass = getRowClassification(r, modeLaporan) || '';
+      const isExcludedPeng = isKemen && isExcludedByKemenRules(r, rulesList, rawClass);
+      const isEquityPeng = isKemen && !isExcludedPeng && namaAkun.toLowerCase().includes('equity');
+
+      const classification = isExcludedPeng
+        ? ''
+        : isEquityPeng
+          ? (rawClass || 'Equity')
+          : (rawClass || (isKemen && rawDist ? rawDist.split('>>').pop()?.trim() || rawDist : '') || 'Belum Terpetakan');
+      const jenisDistribusi = isExcludedPeng
+        ? ''
+        : isEquityPeng
+          ? 'ALOKASI DARI K/L LAINNYA >> Equity'
+          : (rawDist || classification);
 
       let moneyValues: number[] = [];
       if (showComparison) {
@@ -4936,7 +5096,7 @@ export default function RkaLaporanPage() {
           namaAkun,
           classification,
           jenisDistribusi,
-          getIkuLabelByKegiatan(r.kegiatan || ''),
+          isExcludedPeng ? '' : getIkuLabelByKegiatan(r.kegiatan || ''),
           r.program || '-',
           r.kegiatan || '-',
           r.lingkup_kegiatan || '-',
@@ -6545,11 +6705,14 @@ export default function RkaLaporanPage() {
       ? penyesuaianData.list.filter(p => {
         if (p.modul !== 'pengeluaran') return false;
         const tgt = (p.target_laporan || 'semua').toLowerCase();
-        return tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kement');
+        const txt = `${p.uraian || ''} ${p.keterangan || ''} ${p.nama_akun || ''}`.toLowerCase();
+        const isIkdAdj = txt.includes('ikd') || txt.includes('ibk') || txt.includes('insentif kinerja');
+        const is52808Adj = txt.includes('52808') || txt.includes('applied research grant') || txt.includes('publikasi jurnal');
+        return tgt === '' || tgt === 'semua' || tgt === 'laporan_kementerian' || tgt.includes('kement') || isIkdAdj || is52808Adj;
       })
       : [];
-    return computeLampiranRka(dataList, getRowClassification, penyesuaianBelanja);
-  }, [isKemen, dataList, sertakanPenyesuaian, penyesuaianData]);
+    return computeLampiranRka(dataList, getRowClassification, penyesuaianBelanja, rulesList);
+  }, [isKemen, dataList, sertakanPenyesuaian, penyesuaianData, rulesList]);
 
   const [t2ExportSignal, setT2ExportSignal] = useState(0);
   const [t2ExportWordSignal, setT2ExportWordSignal] = useState(0);

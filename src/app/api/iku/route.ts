@@ -276,6 +276,22 @@ export async function GET(req: NextRequest) {
       ? Math.round((totalAllRealisasi / totalAllAnggaran) * 10000) / 100 
       : 0;
 
+    // Mode ringan khusus referensi pemetaan kode kegiatan -> ref_iku (dipakai oleh Tab 9. RKT & Export Excel RKA Kementerian)
+    if (mode === 'map') {
+      const map: Record<string, string> = {};
+      filtered.forEach(item => {
+        const kode = String(item.kegiatan_kode || '').trim();
+        const ref = String(item.ref_iku || '').trim();
+        if (kode && ref) map[kode] = ref;
+      });
+      return NextResponse.json({
+        success: true,
+        tahun: tahunParam,
+        total: Object.keys(map).length,
+        map,
+      });
+    }
+
     // Jika mode list (tabel datar)
     if (mode === 'list') {
       const page = parseInt(searchParams.get('page') || '1', 10);

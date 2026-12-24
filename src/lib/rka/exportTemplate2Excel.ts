@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { loadKajianRisikoRows } from './kajianRisikoData';
 import { loadKinerjaRows } from './kinerjaData';
-import { computeRktData } from './rktData';
+import { computeRktData, loadLiveIkuMap } from './rktData';
 
 export interface ExportTemplate2Params {
   template2Data: any;
@@ -267,6 +267,9 @@ export async function exportTemplate2ExcelJS({
   const tahunN = Number(tahunFilter) || 2026;
   const tahunN1 = tahunN - 1;
   const tahunN2 = tahunN - 2;
+
+  // Sinkronkan mapping IKU terbaru secara live dari /api/iku tepat sebelum menyusun sheet 9. RKT & RKAT Pengeluaran
+  await loadLiveIkuMap(true);
   const subtitle = `Universitas Gadjah Mada • Tahun Anggaran ${tahunN} • Versi ${(versiFilter || 'AWAL').toUpperCase()} (dalam Rupiah)`;
 
   const wb = new ExcelJS.Workbook();
