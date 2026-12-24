@@ -130,6 +130,21 @@ function isGroupRow(no: any, label: any): boolean {
   return /^[A-Z]\.?$/.test(n) || s === 'APBN' || s === 'SELAIN APBN';
 }
 
+function addTitleOnlyBlock(
+  ws: ExcelJS.Worksheet,
+  title: string,
+  colCount: number
+) {
+  ws.mergeCells(1, 1, 1, colCount);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = title;
+  titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: '0F172A' } };
+  titleCell.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(1).height = 24;
+
+  ws.getRow(2).height = 8;
+}
+
 function addTitleBlock(
   ws: ExcelJS.Worksheet,
   title: string,
@@ -279,8 +294,8 @@ export async function exportTemplate2ExcelJS({
   // 1. Sheet: 1. Pengesahan
   if (includeSheet('1. Pengesahan')) {
   const w1 = [8, 46, 22, 22];
-  const ws1 = wb.addWorksheet('1. Pengesahan', { views: [{ state: 'frozen', ySplit: 4 }] });
-  addTitleBlock(ws1, 'Tabel Pengesahan Evaluasi Anggaran PTN-BH', subtitle, 4);
+  const ws1 = wb.addWorksheet('1. Pengesahan', { views: [{ state: 'frozen', ySplit: 3 }] });
+  addTitleOnlyBlock(ws1, 'Tabel Pengesahan', 4);
   const h1 = ws1.addRow(['No', 'Sumber Pembiayaan', `Anggaran ${tahunN1}`, `Anggaran ${tahunN}`]);
   styleHeaderRow(h1, w1);
   (template2Data.sheet1 || []).forEach((r: any, idx: number) => {
@@ -296,10 +311,11 @@ export async function exportTemplate2ExcelJS({
   }
 
   // 2. Sheet: 2. Kinerja
+  const kinerjaRowsAll = loadKinerjaRows(tahunFilter, versiFilter);
   if (includeSheet('2. Kinerja')) {
   const w2 = [7, 26, 8, 52, 14, 16, 22, 16];
-  const ws2 = wb.addWorksheet('2. Kinerja', { views: [{ state: 'frozen', ySplit: 5 }] });
-  addTitleBlock(ws2, 'Kinerja', 'Universitas Gadjah Mada', 8);
+  const ws2 = wb.addWorksheet('2. Kinerja', { views: [{ state: 'frozen', ySplit: 4 }] });
+  addTitleOnlyBlock(ws2, 'Kinerja PTN Badan Hukum Universitas Gadjah Mada', 8);
   const h2 = ws2.addRow([
     'No',
     'Sasaran',
@@ -320,8 +336,7 @@ export async function exportTemplate2ExcelJS({
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.border = THIN_BORDER;
   });
-  const kinerjaRows = loadKinerjaRows(tahunFilter, versiFilter);
-  kinerjaRows.forEach((r, idx) => {
+  kinerjaRowsAll.forEach((r, idx) => {
     const row = ws2.addRow([
       r.no_sasaran,
       r.sasaran,
@@ -343,9 +358,9 @@ export async function exportTemplate2ExcelJS({
 
   // 3. Sheet: 3. Ringkasan Biaya
   if (includeSheet('3. Ringkasan Biaya')) {
-  const w3 = [8, 48, 22, 22, 22, 16];
-  const ws3 = wb.addWorksheet('3. Ringkasan Biaya', { views: [{ state: 'frozen', ySplit: 4 }] });
-  addTitleBlock(ws3, 'Ringkasan Biaya', subtitle, 6);
+  const w3 = [8, 48, 22, 22, 22, 18];
+  const ws3 = wb.addWorksheet('3. Ringkasan Biaya', { views: [{ state: 'frozen', ySplit: 3 }] });
+  addTitleOnlyBlock(ws3, 'Ringkasan Biaya', 6);
   const h3 = ws3.addRow([
     'No',
     'Komponen Biaya',
@@ -369,74 +384,113 @@ export async function exportTemplate2ExcelJS({
   ws3.columns = w3.map((width) => ({ width }));
   }
 
-  // 3. Sheet: 4. Ringkasan Sumber Pembiayaan
+  // 4. Sheet: 4. Ringkasan Sumber Pembiayaan
   if (includeSheet('4. Ringkasan Sumber Pembiayaan')) {
-  const w4 = [8, 48, 22, 22, 22, 16];
+  const w4 = [8, 48, 22, 22, 22, 18];
   const ws4 = wb.addWorksheet('4. Ringkasan Sumber Pembiayaan', {
-    views: [{ state: 'frozen', ySplit: 4 }],
+    views: [{ state: 'frozen', ySplit: 3 }],
   });
-  addTitleBlock(ws4, 'Ringkasan Sumber Pembiayaan', subtitle, 6);
+  addTitleOnlyBlock(ws4, 'Ringkasan Sumber Pembiayaan', 6);
   const h4 = ws4.addRow([
     'No',
     'Sumber Pembiayaan',
     `Realisasi ${tahunN2}`,
     `Anggaran ${tahunN1}`,
     `Anggaran ${tahunN}`,
-    `Proporsi ${tahunN} (%)`,
+    `Proporsi anggaran ${tahunN} (%)`,
   ]);
   styleHeaderRow(h4, w4);
+  h4.getCell(6).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   (template2Data.sheet4 || []).forEach((r: any, idx: number) => {
+    const isMergedGroup =
+      Boolean(r.isHeader) ||
+      String(r.no || '').trim().toUpperCase() === 'APBN' ||
+      String(r.no || '').trim().toUpperCase() === 'SELAIN APBN' ||
+      String(r.no || '').trim().toUpperCase() === 'TOTAL';
     const row = ws4.addRow([
-      r.no ?? '',
-      r.sumber ?? '',
+      isMergedGroup ? (r.sumber ?? r.no ?? '') : (r.no ?? ''),
+      isMergedGroup ? '' : (r.sumber ?? ''),
       Number(r.realisasiN2) || 0,
       Number(r.anggaranN1) || 0,
       Number(r.anggaranN) || 0,
       r.proporsiN ? `${Number(r.proporsiN).toFixed(2)}%` : '',
     ]);
     styleDataRow(row, idx, [3, 4, 5], [6], r.sumber, r.no, w4);
+    if (isMergedGroup) {
+      ws4.mergeCells(row.number, 1, row.number, 2);
+      row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    }
   });
   ws4.columns = w4.map((width) => ({ width }));
   }
 
-  // 4. Sheet: 5. Rincian Biaya (3 Tabel: Realisasi N-2, Anggaran N-1, Anggaran N)
+  // 5. Sheet: 5. Rincian Biaya (3 Tabel: Realisasi N-2, Anggaran N-1, Anggaran N — Header 3 Tingkat Sesuai Format Resmi)
   if (includeSheet('5. Rincian Biaya')) {
-  const w6 = [7, 38, 18, 18, 18, 18, 18, 18, 16, 20, 22, 14];
+  const w6 = [7, 38, 18, 18, 20, 20, 26, 18, 20, 22, 14];
   const ws6 = wb.addWorksheet('5. Rincian Biaya', { views: [{ state: 'frozen', ySplit: 5 }] });
-  addTitleBlock(ws6, 'Rincian Biaya', subtitle, 12);
+  addTitleOnlyBlock(ws6, 'Rincian Biaya', 11);
 
-  const s6Headers = [
-    'No',
-    'Komponen Biaya',
-    '(7734) Dukungan Manajemen',
-    'Alokasi BPPTNBH',
-    'PUAPT / PRPTNBH',
-    'PLN / HLN / RMP / SBSN / KPBU',
-    'Ditjen Dikti Lainnya',
-    'Unit Eselon I Lain',
-    'K/L Lain',
-    'Selain APBN',
-    'Total',
-    'Proporsi (%)',
-  ];
+  const GREEN_HDR_FILL: ExcelJS.Fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'C6E0B4' },
+  };
+  const BLACK_THIN_BORDER: Partial<ExcelJS.Borders> = {
+    top: { style: 'thin', color: { argb: '000000' } },
+    left: { style: 'thin', color: { argb: '000000' } },
+    bottom: { style: 'thin', color: { argb: '000000' } },
+    right: { style: 'thin', color: { argb: '000000' } },
+  };
 
-  const appendRincianTable = (tableTitle: string, rows: any[]) => {
-    const titleRow = ws6.addRow([tableTitle]);
-    ws6.mergeCells(titleRow.number, 1, titleRow.number, 12);
-    titleRow.height = 24;
-    const c = titleRow.getCell(1);
-    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: '1E3A8A' } };
-    c.fill = SUBHEADER_FILL;
-    c.alignment = { horizontal: 'left', vertical: 'middle' };
+  const appendRincianTable = (periodTitle: string, rows: any[]) => {
+    // 3-tier header sesuai screenshot resmi
+    const hr1 = ws6.addRow([
+      'No',
+      'Komponen Biaya',
+      periodTitle, '', '', '', '', '', '', '',
+      'Proporsi (%)',
+    ]);
+    const hr2 = ws6.addRow([
+      '', '',
+      'APBN', '', '', '', '', '',
+      'Selain APBN',
+      'Total',
+      '',
+    ]);
+    const hr3 = ws6.addRow([
+      '', '',
+      '(7734) Dukungan Manajemen',
+      'Alokasi BPPTNBH',
+      'PLN/HLN/RMP/SBSN/KPBU',
+      'Pendanaan dari Ditjen Dikti Lainnya',
+      'Pendanaan dari Unit Eselon I Kemendiktisaintek selain Ditjen Dikti',
+      'Pendanaan dari K/L Lain',
+      '', '', '',
+    ]);
 
-    const hdr = ws6.addRow(s6Headers);
-    styleHeaderRow(hdr, w6);
+    const r0 = hr1.number;
+    ws6.mergeCells(r0, 1, r0 + 2, 1); // No
+    ws6.mergeCells(r0, 2, r0 + 2, 2); // Komponen Biaya
+    ws6.mergeCells(r0, 3, r0, 10); // Realisasi 2025 / Anggaran 2026 / Anggaran 2027
+    ws6.mergeCells(r0, 11, r0 + 2, 11); // Proporsi (%)
+    ws6.mergeCells(r0 + 1, 3, r0 + 1, 8); // APBN
+    ws6.mergeCells(r0 + 1, 9, r0 + 2, 9); // Selain APBN
+    ws6.mergeCells(r0 + 1, 10, r0 + 2, 10); // Total
+
+    [hr1, hr2, hr3].forEach((hr, hIdx) => {
+      hr.height = hIdx === 2 ? 42 : 20;
+      hr.eachCell({ includeEmpty: true }, (cell) => {
+        cell.fill = GREEN_HDR_FILL;
+        cell.font = { name: 'Calibri', size: hIdx === 2 ? 9.5 : 10.5, bold: true, color: { argb: '0F172A' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = BLACK_THIN_BORDER;
+      });
+    });
 
     const listRows = rows || [];
     const sumCols = {
       dukManajemen: 0,
       bpptnbh: 0,
-      puapt: 0,
       plnHln: 0,
       diktiLain: 0,
       eselonLain: 0,
@@ -448,9 +502,8 @@ export async function exportTemplate2ExcelJS({
     listRows.forEach((r: any, idx: number) => {
       const duk = Number(r.dukManajemen) || 0;
       const bpp = Number(r.bpptnbh) || 0;
-      const pua = Number(r.puapt) || 0;
       const pln = Number(r.plnHln) || 0;
-      const dik = Number(r.diktiLain) || 0;
+      const dik = (Number(r.diktiLain) || 0) + (Number(r.puapt) || 0);
       const ese = Number(r.eselonLain) || 0;
       const kl = Number(r.klLain) || 0;
       const non = Number(r.selainApbn) || 0;
@@ -458,7 +511,6 @@ export async function exportTemplate2ExcelJS({
 
       sumCols.dukManajemen += duk;
       sumCols.bpptnbh += bpp;
-      sumCols.puapt += pua;
       sumCols.plnHln += pln;
       sumCols.diktiLain += dik;
       sumCols.eselonLain += ese;
@@ -471,7 +523,6 @@ export async function exportTemplate2ExcelJS({
         r.komponen ?? '',
         duk,
         bpp,
-        pua,
         pln,
         dik,
         ese,
@@ -480,7 +531,7 @@ export async function exportTemplate2ExcelJS({
         tot,
         `${(Number(r.proporsi) || 0).toFixed(2)}%`,
       ]);
-      styleDataRow(row, idx, [3, 4, 5, 6, 7, 8, 9, 10, 11], [12], r.komponen, r.no, w6);
+      styleDataRow(row, idx, [3, 4, 5, 6, 7, 8, 9, 10], [11], r.komponen, r.no, w6);
     });
 
     // Baris JUMLAH / TOTAL di bawah setiap tabel (sama seperti di web)
@@ -489,7 +540,6 @@ export async function exportTemplate2ExcelJS({
       'TOTAL',
       sumCols.dukManajemen,
       sumCols.bpptnbh,
-      sumCols.puapt,
       sumCols.plnHln,
       sumCols.diktiLain,
       sumCols.eselonLain,
@@ -498,60 +548,70 @@ export async function exportTemplate2ExcelJS({
       sumCols.total,
       sumCols.total > 0 ? '100.00%' : '0.00%',
     ]);
-    styleDataRow(totalRow6, listRows.length, [3, 4, 5, 6, 7, 8, 9, 10, 11], [12], 'TOTAL', 'TOTAL', w6);
+    styleDataRow(totalRow6, listRows.length, [3, 4, 5, 6, 7, 8, 9, 10], [11], 'TOTAL', 'TOTAL', w6);
 
     ws6.addRow([]);
   };
 
-  appendRincianTable(`TABEL 1: REALISASI TAHUN ${tahunN2}`, template2Data.sheet6_N2 || []);
-  appendRincianTable(`TABEL 2: ANGGARAN TAHUN ${tahunN1}`, template2Data.sheet6_N1 || []);
+  appendRincianTable(`Realisasi ${tahunN2}`, template2Data.sheet6_N2 || []);
+  appendRincianTable(`Anggaran ${tahunN1}`, template2Data.sheet6_N1 || []);
   appendRincianTable(
-    `TABEL 3: ANGGARAN TAHUN ${tahunN}`,
+    `Anggaran ${tahunN}`,
     template2Data.sheet6_N || template2Data.sheet6 || []
   );
 
   ws6.columns = w6.map((width) => ({ width }));
   }
 
-  // 5. Sheet: 6. Rincian Sumber Pembiayaan
+  // 6. Sheet: 6. Rincian Sumber Pembiayaan
   if (includeSheet('6. Rincian Sumber Pembiayaan')) {
-  const w7 = [8, 48, 22, 22, 22, 16];
+  const w7 = [8, 48, 22, 22, 22, 18];
   const ws7 = wb.addWorksheet('6. Rincian Sumber Pembiayaan', {
-    views: [{ state: 'frozen', ySplit: 4 }],
+    views: [{ state: 'frozen', ySplit: 3 }],
   });
-  addTitleBlock(ws7, 'Rincian Sumber Pembiayaan', subtitle, 6);
+  addTitleOnlyBlock(ws7, 'Rincian Sumber Pembiayaan', 6);
   const h7 = ws7.addRow([
     'No',
     'Sumber Pembiayaan',
     `Realisasi ${tahunN2}`,
     `Anggaran ${tahunN1}`,
     `Anggaran ${tahunN}`,
-    `Proporsi ${tahunN} (%)`,
+    `Proporsi anggaran ${tahunN} (%)`,
   ]);
   styleHeaderRow(h7, w7);
+  h7.getCell(6).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   (template2Data.sheet7 || []).forEach((r: any, idx: number) => {
+    const isMergedGroup =
+      Boolean(r.isHeader) ||
+      String(r.no || '').trim().toUpperCase() === 'APBN' ||
+      String(r.no || '').trim().toUpperCase() === 'SELAIN APBN' ||
+      String(r.no || '').trim().toUpperCase() === 'TOTAL';
     const row = ws7.addRow([
-      r.no ?? '',
-      r.sumber ?? '',
+      isMergedGroup ? (r.sumber ?? r.no ?? '') : (r.no ?? ''),
+      isMergedGroup ? '' : (r.sumber ?? ''),
       Number(r.realisasiN2) || 0,
       Number(r.anggaranN1) || 0,
       Number(r.anggaranN) || 0,
       r.proporsiN ? `${Number(r.proporsiN).toFixed(2)}%` : '',
     ]);
     styleDataRow(row, idx, [3, 4, 5], [6], r.sumber, r.no, w7);
+    if (isMergedGroup) {
+      ws7.mergeCells(row.number, 1, row.number, 2);
+      row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+    }
   });
   ws7.columns = w7.map((width) => ({ width }));
   }
 
-  // 6. Sheet: 7. Sarpras (Hanya 3 Kolom: No, Uraian Sarana & Prasarana, Total Anggaran)
+  // 7. Sheet: 7. Sarpras (Hanya 3 Kolom: No, Uraian Sarana & Prasarana, Total Anggaran 2027)
   if (includeSheet('7. Sarpras')) {
   const w8 = [8, 58, 24];
   const sarprasRows = computeSarprasRows(dataList);
   const ws8 = wb.addWorksheet('7. Sarpras', {
-    views: [{ state: 'frozen', ySplit: 4 }],
+    views: [{ state: 'frozen', ySplit: 3 }],
   });
-  addTitleBlock(ws8, 'Rencana Pembangunan dan Pengadaan', 'Universitas Gadjah Mada', 3);
-  const h8 = ws8.addRow(['No', 'Uraian Sarana & Prasarana', 'Total Anggaran']);
+  addTitleOnlyBlock(ws8, 'Rencana Pembangunan dan Pengadaan', 3);
+  const h8 = ws8.addRow(['No', 'Uraian Sarana & Prasarana', `Total Anggaran ${tahunN}`]);
   styleHeaderRow(h8, w8);
   let totalSarprasNominal = 0;
   sarprasRows.forEach((r, idx) => {
@@ -625,9 +685,9 @@ export async function exportTemplate2ExcelJS({
   wsRisiko.columns = wRisiko.map((width) => ({ width }));
   }
 
-  // 8b. Sheet: 9. RKT (Rencana Kinerja Tahunan — Pemetaan IKU 1-13 & Kegiatan RKAT Pengeluaran)
+  // 8b. Sheet: 9. RKT (Rencana Kinerja Tahunan — Pemetaan IKU 1-13 & Kegiatan RKAT Pengeluaran + Kolom O Proporsi + Target IKU dari 2. Kinerja)
   if (includeSheet('9. RKT')) {
-    const w9 = [8, 46, 12, 8, 44, 18, 18, 18, 18, 18, 18, 22, 22, 22];
+    const w9 = [8, 46, 14, 8, 44, 18, 18, 18, 18, 18, 18, 22, 22, 22, 18];
     const ws9 = wb.addWorksheet('9. RKT', {
       views: [{ state: 'frozen', ySplit: 7 }],
       properties: { outlineLevelRow: 1, outlineProperties: { summaryBelow: false, summaryRight: false } },
@@ -636,7 +696,7 @@ export async function exportTemplate2ExcelJS({
       ws9,
       `Rencana Kinerja Tahun ${tahunN} (RKT)`,
       `Universitas Gadjah Mada — Pemetaan IKU (Acuan Referensi /iku) • Versi ${(versiFilter || 'AWAL').toUpperCase()}`,
-      14
+      15
     );
 
     const rktSummary = computeRktData(dataList || []);
@@ -651,12 +711,13 @@ export async function exportTemplate2ExcelJS({
       'Biaya', '', '', '', '', '', '',
       'Total Biaya Per Kegiatan',
       'Total Biaya Per Indikator',
+      'Proporsi Biaya Per Indikator',
     ]);
     // Baris 5: Header Tingkat 2
     const h9b = ws9.addRow([
       '', '', '', '', '',
       'APBN', '', '', '', '', '', 'Selain APBN',
-      '', '',
+      '', '', '',
     ]);
     // Baris 6: Header Tingkat 3
     const h9c = ws9.addRow([
@@ -668,16 +729,16 @@ export async function exportTemplate2ExcelJS({
       'Unit Eselon I Lain',
       'Pendanaan K/L Lain',
       '',
-      '', '',
+      '', '', '',
     ]);
-    // Baris 7: Nomor Kolom (1)..(14)
+    // Baris 7: Nomor Kolom (1)..(15)
     const h9num = ws9.addRow([
-      '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)', '(14)'
+      '(1)', '(2)', '(3)', '(4)', '(5)', '(6)', '(7)', '(8)', '(9)', '(10)', '(11)', '(12)', '(13)', '(14)', '(15)'
     ]);
 
     const rStart = h9a.number;
     // Merge header vertikal & horizontal
-    [1, 2, 3, 4, 5, 13, 14].forEach((c) => ws9.mergeCells(rStart, c, rStart + 2, c));
+    [1, 2, 3, 4, 5, 13, 14, 15].forEach((c) => ws9.mergeCells(rStart, c, rStart + 2, c));
     ws9.mergeCells(rStart, 6, rStart, 12); // Biaya
     ws9.mergeCells(rStart + 1, 6, rStart + 1, 11); // APBN
     ws9.mergeCells(rStart + 1, 12, rStart + 2, 12); // Selain APBN
@@ -703,18 +764,26 @@ export async function exportTemplate2ExcelJS({
       cell.border = THIN_BORDER;
     });
 
-    rktSummary.groups.forEach((grp) => {
+    rktSummary.groups.forEach((grp, gIdx) => {
       const ikuText = grp.uraian ? `${grp.iku}\nCatatan: ${grp.uraian}` : grp.iku;
+      // Ambil Target 2027 (Kolom H) dari Sheet 2. Kinerja (urutan 16 IKU identik 1-to-1)
+      const kinMatch =
+        kinerjaRowsAll[gIdx] ||
+        kinerjaRowsAll.find((k) => String(k.iku || '').trim().toLowerCase() === String(grp.iku || '').trim().toLowerCase());
+      const targetIku2027 = kinMatch?.target_2027 ? String(kinMatch.target_2027).trim() : '';
+      const propIndikator = rktSummary.grandTotal > 0 ? grp.totalIndikator / rktSummary.grandTotal : 0;
+
       const gRow = ws9.addRow([
         grp.no,
         ikuText,
-        0,
+        targetIku2027,
         '',
         `${grp.kegiatanRows.length} kelompok kegiatan (${grp.totalRows.toLocaleString('id-ID')} baris)`,
         0, 0, 0, 0, 0, 0,
         grp.totalIndikator,
         '',
         grp.totalIndikator,
+        propIndikator,
       ]);
       gRow.height = Math.max(26, computeAutoRowHeight(gRow, w9, 26, 14));
       gRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
@@ -728,6 +797,9 @@ export async function exportTemplate2ExcelJS({
         cell.border = THIN_BORDER;
         if (colNumber === 1 || colNumber === 3 || colNumber === 4) {
           cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        } else if (colNumber === 15) {
+          cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          if (typeof cell.value === 'number') cell.numFmt = '0.00%';
         } else if (colNumber >= 6) {
           cell.alignment = { horizontal: 'right', vertical: 'middle' };
           if (typeof cell.value === 'number') cell.numFmt = '#,##0';
@@ -751,6 +823,7 @@ export async function exportTemplate2ExcelJS({
           kr.klLain,
           kr.selainApbn,
           kr.totalKegiatan,
+          '',
           '',
         ]);
         kRow.height = Math.max(20, computeAutoRowHeight(kRow, w9, 20, 14));
@@ -787,6 +860,7 @@ export async function exportTemplate2ExcelJS({
       rktSummary.grandTotalSelainApbn,
       rktSummary.grandTotal,
       rktSummary.grandTotal,
+      rktSummary.grandTotal > 0 ? 1 : 0,
     ]);
     ws9.mergeCells(tot9.number, 1, tot9.number, 4);
     tot9.height = 26;
@@ -799,7 +873,10 @@ export async function exportTemplate2ExcelJS({
         left: { style: 'thin', color: { argb: 'CBD5E1' } },
         right: { style: 'thin', color: { argb: 'CBD5E1' } },
       };
-      if (colNumber >= 6) {
+      if (colNumber === 15) {
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        if (typeof cell.value === 'number') cell.numFmt = '0.00%';
+      } else if (colNumber >= 6) {
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         if (typeof cell.value === 'number') cell.numFmt = '#,##0';
       } else {
@@ -812,7 +889,7 @@ export async function exportTemplate2ExcelJS({
     const note9 = ws9.addRow([
       'Catatan: Pemetaan kegiatan ke IKU 1–13 mengikuti referensi pemetaan IKU (https://portalkeu.vercel.app/iku). Penjumlahan anggaran kegiatan ditempatkan pada kolom Selain APBN (L).'
     ]);
-    ws9.mergeCells(note9.number, 1, note9.number, 14);
+    ws9.mergeCells(note9.number, 1, note9.number, 15);
     note9.font = { name: 'Calibri', size: 9, italic: true, color: { argb: '475569' } };
 
     ws9.columns = w9.map((width) => ({ width }));
