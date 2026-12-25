@@ -417,12 +417,20 @@ export default function TemplateLaporan2View({
     }
   };
 
-  // Inisialisasi nilai form dari data DB (dinamis sesuai tahunN2 & tahunN1)
+  // Inisialisasi nilai form dari data DB (ambil record terbaru / id terbesar jika ada >1 baris)
   const initFormValues = (dbData: any[]) => {
+    const findLatest = (predicate: (r: any) => boolean) => {
+      const matches = dbData.filter(predicate);
+      if (matches.length === 0) return undefined;
+      return matches.reduce((best, cur) =>
+        (Number(cur.id) || 0) >= (Number(best.id) || 0) ? cur : best
+      );
+    };
+
     const s3State: { [key: string]: { n2: number; n1: number } } = {};
     INITIAL_SHEET3_ITEMS.forEach(it => {
-      const rowN2 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
-      const rowN1 = dbData.find(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
+      const rowN2 = findLatest(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = findLatest(r => String(r.sheet_no) === '3' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
       s3State[it.key] = {
         n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
         n1: rowN1 ? Number(rowN1.nilai) : it.defN1
@@ -432,8 +440,8 @@ export default function TemplateLaporan2View({
 
     const s4State: { [key: string]: { n2: number; n1: number } } = {};
     INITIAL_SHEET4_ITEMS.forEach(it => {
-      const rowN2 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
-      const rowN1 = dbData.find(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
+      const rowN2 = findLatest(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = findLatest(r => String(r.sheet_no) === '4' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
       s4State[it.key] = {
         n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
         n1: rowN1 ? Number(rowN1.nilai) : it.defN1
@@ -443,8 +451,8 @@ export default function TemplateLaporan2View({
 
     const s7State: { [key: string]: { n2: number; n1: number } } = {};
     INITIAL_SHEET7_SUB_ITEMS.forEach(it => {
-      const rowN2 = dbData.find(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
-      const rowN1 = dbData.find(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
+      const rowN2 = findLatest(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN2);
+      const rowN1 = findLatest(r => String(r.sheet_no) === '7' && r.kode_pos === it.key && Number(r.tahun) === tahunN1);
       s7State[it.key] = {
         n2: rowN2 ? Number(rowN2.nilai) : it.defN2,
         n1: rowN1 ? Number(rowN1.nilai) : it.defN1
@@ -1738,11 +1746,43 @@ export default function TemplateLaporan2View({
                     </TableHeader>
                     <TableBody className="text-xs divide-y divide-gray-100">
                       {INITIAL_SHEET4_ITEMS.map((item) => {
-                        const curVal = formSheet4[item.key] || { n2: item.defN2, n1: item.defN1 };
+                        const subKeyMap: Record<string, string[]> = {
+                          pln_hln: ['pln_prime_step', 'pln_rsa'],
+                          dikti_lain: ['dikti_iku', 'dikti_penelitian'],
+                          kl_lain: ['kl_equity', 'kl_beasiswa'],
+                          biaya_pendidikan: ['pend_diploma', 'pend_s1', 'pend_s2', 'pend_s3', 'pend_profesi', 'pend_sub_spesialis', 'pend_spesialis', 'pend_ipi', 'pend_lainnya'],
+                          usaha_ptnbh: ['usaha_jasa', 'usaha_upu', 'usaha_aset'],
+                          kerjasama: ['kerja_kerjasama', 'kerja_hibah'],
+                        };
+                        const childKeys = subKeyMap[item.key];
+                        const isRollupParent = Boolean(childKeys);
+                        const curVal = isRollupParent
+                          ? {
+                              n2: childKeys.reduce((acc, ck) => {
+                                const defChild = INITIAL_SHEET7_SUB_ITEMS.find(x => x.key === ck);
+                                return acc + (formSheet7[ck]?.n2 ?? defChild?.defN2 ?? 0);
+                              }, 0),
+                              n1: childKeys.reduce((acc, ck) => {
+                                const defChild = INITIAL_SHEET7_SUB_ITEMS.find(x => x.key === ck);
+                                return acc + (formSheet7[ck]?.n1 ?? defChild?.defN1 ?? 0);
+                              }, 0),
+                            }
+                          : (formSheet4[item.key] || { n2: item.defN2, n1: item.defN1 });
                         return (
-                          <TableRow key={item.key} className="hover:bg-gray-50/60">
+                          <TableRow key={item.key} className={isRollupParent ? 'bg-indigo-50/40 hover:bg-indigo-50/70' : 'hover:bg-gray-50/60'}>
                             <TableCell className="text-center font-bold text-gray-500">{item.no}</TableCell>
-                            <TableCell className="font-semibold text-gray-900">{item.label}</TableCell>
+                            <TableCell className="font-semibold text-gray-900">
+                              <div>{item.label}</div>
+                              {isRollupParent && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEditorSubSheet('sheet7')}
+                                  className="mt-0.5 text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                                >
+                                  Auto-jumlah dari Sub-Rincian Tab 6 → Edit di Sub-Rincian Tab 6
+                                </button>
+                              )}
+                            </TableCell>
                             <TableCell className="text-center">
                               <Badge variant="outline" className={`text-[9px] font-bold ${item.kategori === 'APBN' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}`}>
                                 {item.kategori}
@@ -1752,8 +1792,9 @@ export default function TemplateLaporan2View({
                               <Input
                                 type="number"
                                 value={curVal.n2}
+                                disabled={isRollupParent}
                                 onChange={(e) => handleInputChange('sheet4', item.key, 'n2', e.target.value)}
-                                className="h-8 text-right font-mono font-bold text-xs"
+                                className={`h-8 text-right font-mono font-bold text-xs ${isRollupParent ? 'bg-slate-100 text-indigo-900 cursor-not-allowed' : ''}`}
                               />
                               <div className="text-[10px] text-gray-500 font-mono text-right mt-0.5">
                                 Rp {formatRp(curVal.n2)}
@@ -1763,8 +1804,9 @@ export default function TemplateLaporan2View({
                               <Input
                                 type="number"
                                 value={curVal.n1}
+                                disabled={isRollupParent}
                                 onChange={(e) => handleInputChange('sheet4', item.key, 'n1', e.target.value)}
-                                className="h-8 text-right font-mono font-bold text-xs"
+                                className={`h-8 text-right font-mono font-bold text-xs ${isRollupParent ? 'bg-slate-100 text-indigo-900 cursor-not-allowed' : ''}`}
                               />
                               <div className="text-[10px] text-gray-500 font-mono text-right mt-0.5">
                                 Rp {formatRp(curVal.n1)}

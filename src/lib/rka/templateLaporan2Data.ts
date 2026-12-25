@@ -98,15 +98,19 @@ export function computeTemplateLaporan2Data(
   const tahunN1 = tahunN - 1;
   const tahunN2 = tahunN - 2;
 
-  // Helper pencari nilai dari rkat_realisasi_tahunan secara dinamis (tahunN2 & tahunN1), opsional filter sumber_dana
+  // Helper pencari nilai dari rkat_realisasi_tahunan secara dinamis (ambil record terbaru / id terbesar jika ada >1 baris untuk pos & tahun yang sama)
   const getRealisasiVal = (sheetNo: string, kodePos: string, tahun: number, fallback: number = 0, sumberDana?: string) => {
-    const found = realisasiTahunanList.find(r =>
+    const matches = realisasiTahunanList.filter(r =>
       String(r.sheet_no) === String(sheetNo) &&
       r.kode_pos === kodePos &&
       Number(r.tahun) === Number(tahun) &&
       (sumberDana ? String(r.sumber_dana || '').toLowerCase() === sumberDana.toLowerCase() : true)
     );
-    return found ? Number(found.nilai) : fallback;
+    if (matches.length === 0) return fallback;
+    const latest = matches.reduce((best, cur) =>
+      (Number(cur.id) || 0) >= (Number(best.id) || 0) ? cur : best
+    );
+    return Number(latest.nilai);
   };
 
   // 1. Hitung proporsi Gaji Dosen ASN vs Tendik ASN dari penyesuaian belanja modul pengeluaran (RM Gaji PNS)
