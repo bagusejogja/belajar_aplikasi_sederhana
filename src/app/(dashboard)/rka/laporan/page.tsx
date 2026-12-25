@@ -4459,9 +4459,6 @@ export default function RkaLaporanPage() {
       const m = akunRaw.match(/^([0-9]+(?:\.[0-9]+)*)/);
       const code = m ? m[1] : '';
       return (
-        code === '40101' ||
-        code.startsWith('40101.') ||
-        akunLower.includes('surplus anggaran tahun sebelumnya') ||
         code === '42701' ||
         code.startsWith('42701.') ||
         akunLower.includes('penerimaan transfer rekening antar unit') ||

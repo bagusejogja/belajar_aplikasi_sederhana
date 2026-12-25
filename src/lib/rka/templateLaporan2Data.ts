@@ -384,16 +384,24 @@ export function computeTemplateLaporan2Data(
       const code = extractAkunCode(akunRaw);
       const text = `${akunRaw} ${p.keterangan || ''} ${p.sumber_dana || ''}`.toLowerCase();
 
-      // PENGECUALIAN EKSPLISIT RKA KEMENTERIAN (Tab 6): 40101, 42701, 42701.01 tidak masuk akumulasi Sumber Pembiayaan
+      // PENGECUALIAN EKSPLISIT RKA KEMENTERIAN (Tab 6): 42701 & 42701.01 tidak masuk akumulasi Sumber Pembiayaan
       if (
-        code === '40101' ||
-        code.startsWith('40101.') ||
-        akunLower.includes('surplus anggaran tahun sebelumnya') ||
         code === '42701' ||
         code.startsWith('42701.') ||
         akunLower.includes('penerimaan transfer rekening antar unit') ||
         akunLower.includes('subsidi universitas')
       ) {
+        return;
+      }
+
+      // 40101 Surplus Anggaran Tahun Sebelumnya -> langsung masuk ke 15. Saldo Kas (Tab 4, Tab 6, & RKAT Penerimaan)
+      if (
+        code === '40101' ||
+        code.startsWith('40101.') ||
+        akunLower.includes('surplus anggaran tahun sebelumnya')
+      ) {
+        sSaldoKas += val;
+        pushBucket('saldo_kas', p);
         return;
       }
 
@@ -1131,13 +1139,19 @@ export function computeTemplateLaporan2Data(
     { no: 'TOTAL', sumber: 'TOTAL', kategori: 'TOTAL', isHeader: true, realisasiN2: s7GrandN2, anggaranN1: s7GrandN1, anggaranN: s7GrandN, proporsiN: 100 }
   ];
 
-  // Sinkronkan juga kolom Anggaran N-1 di Sheet 1 (Pengesahan)
+  // Sinkronkan kolom Anggaran N-1 & Anggaran N di Sheet 1 (Pengesahan) 100% dengan Tab 4 / Tab 6 (Sumber Pembiayaan)
   if (sheet1.length >= 8) {
     sheet1[2].anggaranN1 = parentPlnN1;
     sheet1[3].anggaranN1 = parentDiktiN1;
     sheet1[5].anggaranN1 = parentKlN1;
     sheet1[6].anggaranN1 = s7NonApbnN1;
     sheet1[7].anggaranN1 = s7GrandN1;
+
+    sheet1[2].anggaranN = parentPlnN;
+    sheet1[3].anggaranN = parentDiktiN;
+    sheet1[5].anggaranN = parentKlN;
+    sheet1[6].anggaranN = s7NonApbnN;
+    sheet1[7].anggaranN = s7GrandN;
   }
 
   const getLampiranRows = (id: string): any[] => {
